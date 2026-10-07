@@ -1,7 +1,7 @@
-Put your official My Hood Circle logo files in this folder.
+Official My Hood Circle brand assets
 
-Recommended filenames:
-  logo.png          (or logo.svg / logo.webp)
-  logo-mark.png     (icon-only circle / hoop, if you have one)
+Current:
+  logo.png  — approved "My Hood" wordmark + orange circle
 
-Then tell Cursor: "logo already in public/brand"
+If you have a higher-resolution version, replace logo.png
+(PNG or SVG preferred) and tell Cursor.
