@@ -17,7 +17,6 @@ import {
   formatOccurrenceLabel,
   formatRepeatLabel,
 } from "@/lib/filters";
-import { featureFlags } from "@/lib/feature-flags";
 import { Badge } from "@/components/ui/badge";
 
 export default async function ActivityPage({
@@ -115,11 +114,6 @@ export default async function ActivityPage({
             your maps app handles navigation.
           </p>
           <PlaceList places={activity.places} />
-          {!featureFlags.ROUTE_FEATURE_ENABLED && (
-            <p className="mt-3 text-xs text-[#8A9A9B]">
-              Route drawing and trail ordering are not part of Phase 1.
-            </p>
-          )}
         </section>
 
         <section>

@@ -5,8 +5,8 @@ import {
   MapPin,
   Palette,
   ParkingCircle,
+  Toilet,
   TreePine,
-  Users,
 } from "lucide-react";
 import type { PlaceType } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -48,7 +48,7 @@ const meta: Record<
   toilet: {
     label: "Toilets",
     className: "bg-[#4A5568] text-white",
-    Icon: Users,
+    Icon: Toilet,
   },
   trail: {
     label: "Trail point",
