@@ -2,10 +2,16 @@
 
 import { Search, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { TimeTimeline } from "@/components/filters/TimeTimeline";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { categories } from "@/lib/data";
+import {
+  defaultTimelineRange,
+  formatWhenChipLabel,
+  isWhenFilterActive,
+} from "@/lib/filters";
 import { searchLocations } from "@/lib/geo";
 import type { AccessibilityTag, FilterState } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -83,11 +89,16 @@ export function FilterBar({
     };
   }, [panel]);
 
+  const timelineStart =
+    filters.timeStartMinutes ?? defaultTimelineRange.startMinutes;
+  const timelineEnd =
+    filters.timeEndMinutes ?? defaultTimelineRange.endMinutes;
+
   const chips = [
     {
       key: "when" as const,
-      label: whenOptions.find((o) => o.id === filters.when)?.label ?? "When",
-      active: filters.when !== "any",
+      label: formatWhenChipLabel(filters),
+      active: isWhenFilterActive(filters),
     },
     {
       key: "age" as const,
@@ -186,25 +197,74 @@ export function FilterBar({
 
             <div className="overflow-y-auto px-4 py-4 pb-8">
               {panel === "when" && (
-                <div className="grid gap-2">
-                  {whenOptions.map((opt) => (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      onClick={() => {
-                        setFilters({ ...filters, when: opt.id });
-                        close();
+                <div className="space-y-5">
+                  <div className="grid gap-2">
+                    {whenOptions.map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() =>
+                          setFilters({ ...filters, when: opt.id })
+                        }
+                        className={cn(
+                          "rounded-xl border px-4 py-3 text-left text-sm font-medium",
+                          filters.when === opt.id
+                            ? "border-[#167C80] bg-[#E8F4F4] text-[#167C80]"
+                            : "border-[#E3EEEE] bg-white",
+                        )}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="space-y-2 border-t border-[#E3EEEE] pt-4">
+                    <p className="text-sm font-semibold text-[#14383A]">
+                      Time of day
+                    </p>
+                    <TimeTimeline
+                      startMinutes={timelineStart}
+                      endMinutes={timelineEnd}
+                      preset={filters.timePreset}
+                      onChange={({
+                        startMinutes,
+                        endMinutes,
+                        preset,
+                        fromPreset,
+                      }) => {
+                        setFilters({
+                          ...filters,
+                          timeStartMinutes: startMinutes,
+                          timeEndMinutes: endMinutes,
+                          timePreset: fromPreset ? preset : null,
+                        });
                       }}
-                      className={cn(
-                        "rounded-xl border px-4 py-3 text-left text-sm font-medium",
-                        filters.when === opt.id
-                          ? "border-[#167C80] bg-[#E8F4F4] text-[#167C80]"
-                          : "border-[#E3EEEE] bg-white",
-                      )}
-                    >
-                      {opt.label}
-                    </button>
-                  ))}
+                    />
+                    {(filters.timeStartMinutes !== null ||
+                      filters.timePreset !== null) && (
+                      <button
+                        type="button"
+                        className="text-sm font-medium text-[#167C80] underline"
+                        onClick={() =>
+                          setFilters({
+                            ...filters,
+                            timeStartMinutes: null,
+                            timeEndMinutes: null,
+                            timePreset: null,
+                          })
+                        }
+                      >
+                        Clear time range
+                      </button>
+                    )}
+                  </div>
+
+                  <Button
+                    className="w-full bg-[#167C80] hover:bg-[#126568]"
+                    onClick={close}
+                  >
+                    Done
+                  </Button>
                 </div>
               )}
 

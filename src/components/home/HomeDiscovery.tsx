@@ -1,26 +1,41 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useMemo, useSyncExternalStore } from "react";
 import { ActivityCard } from "@/components/activity/ActivityCard";
 import { Logo } from "@/components/brand/Logo";
+import { CouponCard } from "@/components/coupon/CouponCard";
 import { FilterBar } from "@/components/filters/FilterBar";
-import { activities } from "@/lib/data";
+import { PeekCarousel } from "@/components/home/PeekCarousel";
+import { activities, coupons } from "@/lib/data";
 import { defaultFilters, filterActivities } from "@/lib/filters";
-import type { Activity, FilterState } from "@/lib/types";
+import type { Activity } from "@/lib/types";
+import { useDiscoveryFilters } from "@/store/discovery-filters";
+
+const HOME_ACTIVITY_PREVIEW = 3;
+const HOME_COUPON_PREVIEW = 2;
+
+const emptySubscribe = () => () => {};
 
 export function HomeDiscovery({
   title = "What’s happening near you?",
   showBrand = true,
+  mode = "home",
 }: {
   title?: string;
   showBrand?: boolean;
+  /** Home shows a short mobile carousel; full lists every match. */
+  mode?: "home" | "full";
 }) {
-  const [filters, setFilters] = useState<FilterState>(defaultFilters);
-  const [ready, setReady] = useState(false);
-
-  useEffect(() => {
-    setReady(true);
-  }, []);
+  const router = useRouter();
+  const filters = useDiscoveryFilters((s) => s.filters);
+  const setFilters = useDiscoveryFilters((s) => s.setFilters);
+  // Defer date-based filtering until client to avoid SSR/client mismatch.
+  const ready = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false,
+  );
 
   const results = useMemo(() => {
     if (!ready) {
@@ -28,6 +43,14 @@ export function HomeDiscovery({
     }
     return filterActivities(activities, filters);
   }, [filters, ready]);
+
+  const homeActivities = results.slice(0, HOME_ACTIVITY_PREVIEW);
+  const hasMoreActivities =
+    mode === "home" && results.length > HOME_ACTIVITY_PREVIEW;
+
+  const homeCoupons = coupons.slice(0, HOME_COUPON_PREVIEW);
+  const hasMoreCoupons =
+    mode === "home" && coupons.length > HOME_COUPON_PREVIEW;
 
   return (
     <div className="flex flex-1 flex-col gap-5">
@@ -74,6 +97,38 @@ export function HomeDiscovery({
               Reset filters
             </button>
           </div>
+        ) : mode === "home" ? (
+          <>
+            {/* Mobile: one main card + softened peeks */}
+            <div className="md:hidden">
+              <PeekCarousel
+                key={homeActivities.map((a) => a.id).join("|")}
+                items={homeActivities}
+                getKey={(a) => a.id}
+                hasMore={hasMoreActivities}
+                continueLabel="More nearby activities"
+                onContinueBeyond={() => router.push("/activities")}
+                renderItem={(activity) => (
+                  <ActivityCard
+                    activity={activity}
+                    where={filters.where}
+                    distanceMiles={activity.distanceMiles}
+                  />
+                )}
+              />
+            </div>
+            {/* Desktop: compact vertical preview */}
+            <div className="hidden space-y-3 md:block">
+              {homeActivities.map((activity) => (
+                <ActivityCard
+                  key={activity.id}
+                  activity={activity}
+                  where={filters.where}
+                  distanceMiles={activity.distanceMiles}
+                />
+              ))}
+            </div>
+          </>
         ) : (
           results.map((activity) => (
             <ActivityCard
@@ -85,6 +140,36 @@ export function HomeDiscovery({
           ))
         )}
       </section>
+
+      {mode === "home" && (
+        <section className="space-y-3">
+          <div className="flex items-baseline justify-between gap-2">
+            <h2 className="text-sm font-semibold uppercase tracking-wide text-[#6B7C7D]">
+              Coupons
+            </h2>
+            <p className="text-sm text-[#6B7C7D]">
+              {coupons.length} near {filters.where?.label.split(",")[0] ?? "you"}
+            </p>
+          </div>
+
+          <div className="md:hidden">
+            <PeekCarousel
+              key={homeCoupons.map((c) => c.id).join("|")}
+              items={homeCoupons}
+              getKey={(c) => c.id}
+              hasMore={hasMoreCoupons}
+              continueLabel="More nearby coupons"
+              onContinueBeyond={() => router.push("/coupons")}
+              renderItem={(coupon) => <CouponCard coupon={coupon} />}
+            />
+          </div>
+          <div className="hidden space-y-3 md:block">
+            {homeCoupons.map((coupon) => (
+              <CouponCard key={coupon.id} coupon={coupon} />
+            ))}
+          </div>
+        </section>
+      )}
     </div>
   );
 }

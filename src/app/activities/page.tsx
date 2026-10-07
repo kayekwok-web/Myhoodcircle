@@ -8,7 +8,7 @@ export default function ActivitiesPage() {
       <header className="mb-2">
         <Logo compact />
       </header>
-      <HomeDiscovery title="Activities" showBrand={false} />
+      <HomeDiscovery title="Activities" showBrand={false} mode="full" />
     </AppShell>
   );
 }

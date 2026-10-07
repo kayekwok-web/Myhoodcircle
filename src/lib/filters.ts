@@ -1,6 +1,7 @@
 import { format, isSameDay, isSaturday, isSunday, parseISO } from "date-fns";
 import { distanceMiles, formatDistance, primaryPlace } from "@/lib/geo";
 import { formatRecurrence } from "@/lib/recurrence";
+import { formatMinutes, minutesFromDate } from "@/lib/time-range";
 import type { Activity, FilterState, Occurrence, SearchLocation } from "@/lib/types";
 
 export function activityMatchesAges(
@@ -118,6 +119,51 @@ function matchesWhen(
   return start >= now && start <= end;
 }
 
+function matchesTimeOfDay(
+  activity: Activity,
+  filters: FilterState,
+  now = new Date(),
+): boolean {
+  if (filters.timeStartMinutes === null || filters.timeEndMinutes === null) {
+    return true;
+  }
+  const occ = nextRelevantOccurrence(activity, now);
+  if (!occ) return false;
+  const minutes = minutesFromDate(parseISO(occ.startsAt));
+  return (
+    minutes >= filters.timeStartMinutes && minutes <= filters.timeEndMinutes
+  );
+}
+
+export function formatWhenChipLabel(filters: FilterState): string {
+  const dayLabels: Record<FilterState["when"], string> = {
+    any: "When",
+    today: "Today",
+    tomorrow: "Tomorrow",
+    weekend: "This weekend",
+    next7: "Next 7 days",
+  };
+  const day = dayLabels[filters.when];
+  if (filters.timeStartMinutes === null || filters.timeEndMinutes === null) {
+    return day;
+  }
+  if (filters.timePreset === "am") {
+    return filters.when === "any" ? "AM" : `${day} · AM`;
+  }
+  if (filters.timePreset === "pm") {
+    return filters.when === "any" ? "PM" : `${day} · PM`;
+  }
+  const range = `${formatMinutes(filters.timeStartMinutes)}–${formatMinutes(filters.timeEndMinutes)}`;
+  return filters.when === "any" ? range : `${day} · ${range}`;
+}
+
+export function isWhenFilterActive(filters: FilterState): boolean {
+  return (
+    filters.when !== "any" ||
+    (filters.timeStartMinutes !== null && filters.timeEndMinutes !== null)
+  );
+}
+
 export function filterActivities(
   activities: Activity[],
   filters: FilterState,
@@ -128,6 +174,7 @@ export function filterActivities(
 
   const filtered = published.filter((activity) => {
     if (!matchesWhen(activity, filters.when)) return false;
+    if (!matchesTimeOfDay(activity, filters)) return false;
     if (
       !activityMatchesAges(activity, filters.ages, filters.specialAges)
     ) {
@@ -230,6 +277,9 @@ export function locationLabel(
 
 export const defaultFilters: FilterState = {
   when: "any",
+  timeStartMinutes: null,
+  timeEndMinutes: null,
+  timePreset: null,
   ages: [],
   specialAges: [],
   categoryIds: [],
@@ -242,3 +292,9 @@ export const defaultFilters: FilterState = {
     kind: "town",
   },
 };
+
+/** Default timeline handles before the user picks a clock-time filter. */
+export const defaultTimelineRange = {
+  startMinutes: 8 * 60,
+  endMinutes: 12 * 60,
+} as const;

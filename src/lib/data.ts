@@ -556,6 +556,23 @@ export const coupons: Coupon[] = [
     offer: "One free face paint design — surprise drop today",
     distanceMiles: 12.4,
   },
+  {
+    id: "cpn-3",
+    type: "ongoing",
+    title: "10% off trail maps",
+    merchantName: "Wymondham Heritage",
+    offer: "Show MHC for 10% off printed Tree Trail maps",
+    validUntil: "2026-11-30",
+    distanceMiles: 0.4,
+  },
+  {
+    id: "cpn-4",
+    type: "surprise",
+    title: "Buy one bun, get one free",
+    merchantName: "Saturday Bakery Stall",
+    offer: "BOGOF on iced buns while stocks last",
+    distanceMiles: 0.3,
+  },
 ];
 
 export function getActivityByIdOrSlug(idOrSlug: string): Activity | undefined {

@@ -149,8 +149,15 @@ export interface SearchLocation {
   kind: "current" | "postcode" | "town" | "area" | "place";
 }
 
+export type TimePreset = "am" | "pm" | null;
+
 export interface FilterState {
   when: "any" | "today" | "tomorrow" | "weekend" | "next7";
+  /** Minutes from midnight; null means no clock-time filter. */
+  timeStartMinutes: number | null;
+  timeEndMinutes: number | null;
+  /** Which AM/PM preset is selected; cleared on manual timeline drag. */
+  timePreset: TimePreset;
   ages: number[];
   specialAges: ("18+" | "60+" | "65+")[];
   categoryIds: string[];
