@@ -1,0 +1,55 @@
+"use client";
+
+import { useMemo } from "react";
+import { ActivityCard } from "@/components/activity/ActivityCard";
+import { Logo } from "@/components/brand/Logo";
+import { AppShell } from "@/components/layout/AppShell";
+import { activities } from "@/lib/data";
+import { defaultFilters } from "@/lib/filters";
+import { useSavedStore } from "@/store/saved";
+
+export default function SavedPage() {
+  const ids = useSavedStore((s) => s.ids);
+  const saved = useMemo(
+    () => activities.filter((a) => ids.includes(a.id)),
+    [ids],
+  );
+
+  return (
+    <AppShell>
+      <div className="space-y-5">
+        <Logo />
+        <header>
+          <h1 className="font-[family-name:var(--font-display)] text-3xl font-bold text-[#14383A]">
+            Saved
+          </h1>
+          <p className="mt-2 text-sm text-[#5A6A6B]">
+            Your useful activities — hearts save for later. This is not a social
+            like system.
+          </p>
+        </header>
+
+        {saved.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-[#C9DADB] bg-white/70 px-4 py-10 text-center">
+            <p className="font-[family-name:var(--font-display)] text-lg font-bold text-[#14383A]">
+              Nothing saved yet
+            </p>
+            <p className="mt-2 text-sm text-[#5A6A6B]">
+              Tap the heart on an activity card to keep it here.
+            </p>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {saved.map((activity) => (
+              <ActivityCard
+                key={activity.id}
+                activity={activity}
+                where={defaultFilters.where}
+              />
+            ))}
+          </div>
+        )}
+      </div>
+    </AppShell>
+  );
+}

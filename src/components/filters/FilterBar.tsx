@@ -1,0 +1,367 @@
+"use client";
+
+import { Search, X } from "lucide-react";
+import { useMemo, useState } from "react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
+import { categories } from "@/lib/data";
+import { searchLocations } from "@/lib/geo";
+import type { AccessibilityTag, FilterState } from "@/lib/types";
+import { cn } from "@/lib/utils";
+
+const whenOptions: { id: FilterState["when"]; label: string }[] = [
+  { id: "any", label: "Any time" },
+  { id: "today", label: "Today" },
+  { id: "tomorrow", label: "Tomorrow" },
+  { id: "weekend", label: "This weekend" },
+  { id: "next7", label: "Next 7 days" },
+];
+
+const moreOptions: { id: AccessibilityTag; label: string }[] = [
+  { id: "free", label: "Free" },
+  { id: "family", label: "Family" },
+  { id: "sen", label: "SEN" },
+  { id: "walking_independently", label: "Walking independently" },
+  { id: "wheelchair", label: "Wheelchair accessible" },
+  { id: "pushchair", label: "Pushchair friendly" },
+  { id: "indoor", label: "Indoor" },
+  { id: "outdoor", label: "Outdoor" },
+  { id: "quiet", label: "Quiet / low sensory" },
+  { id: "baby_friendly", label: "Baby friendly" },
+  { id: "parking", label: "Parking" },
+  { id: "changing", label: "Changing facilities" },
+  { id: "dogs_welcome", label: "Dogs welcome" },
+];
+
+const specialAges: FilterState["specialAges"] = ["18+", "60+", "65+"];
+const numericAges = Array.from({ length: 18 }, (_, i) => 17 - i);
+
+type Panel = "when" | "age" | "category" | "more" | "where" | null;
+
+export function FilterBar({
+  filters,
+  onChange,
+}: {
+  filters: FilterState;
+  onChange: (next: FilterState) => void;
+}) {
+  const [panel, setPanel] = useState<Panel>(null);
+  const [whereQuery, setWhereQuery] = useState(filters.where?.label ?? "");
+  const locationHits = useMemo(
+    () => searchLocations(whereQuery),
+    [whereQuery],
+  );
+
+  function close() {
+    setPanel(null);
+  }
+
+  function setFilters(next: FilterState) {
+    onChange(next);
+  }
+
+  const chips = [
+    {
+      key: "when",
+      label:
+        whenOptions.find((o) => o.id === filters.when)?.label ?? "When",
+      active: filters.when !== "any",
+      open: () => setPanel("when"),
+    },
+    {
+      key: "age",
+      label:
+        filters.ages.length || filters.specialAges.length
+          ? `Age (${filters.ages.length + filters.specialAges.length})`
+          : "Age",
+      active: filters.ages.length > 0 || filters.specialAges.length > 0,
+      open: () => setPanel("age"),
+    },
+    {
+      key: "category",
+      label: filters.categoryIds.length
+        ? `Category (${filters.categoryIds.length})`
+        : "Category",
+      active: filters.categoryIds.length > 0,
+      open: () => setPanel("category"),
+    },
+    {
+      key: "more",
+      label: filters.more.length ? `More (${filters.more.length})` : "More",
+      active: filters.more.length > 0,
+      open: () => setPanel("more"),
+    },
+    {
+      key: "where",
+      label: filters.where ? filters.where.label.split(",")[0] : "Where",
+      active: Boolean(filters.where),
+      open: () => setPanel("where"),
+    },
+  ];
+
+  return (
+    <div className="space-y-3">
+      <div className="relative">
+        <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[#6B7C7D]" />
+        <Input
+          value={filters.keyword}
+          onChange={(e) =>
+            setFilters({ ...filters, keyword: e.target.value })
+          }
+          placeholder="Search keywords, e.g. football"
+          className="h-11 rounded-xl border-[#D7E4E5] bg-white pl-9 pr-9"
+          aria-label="Search"
+        />
+        {filters.keyword && (
+          <button
+            type="button"
+            aria-label="Clear search"
+            className="absolute right-3 top-1/2 -translate-y-1/2 text-[#6B7C7D]"
+            onClick={() => setFilters({ ...filters, keyword: "" })}
+          >
+            <X className="size-4" />
+          </button>
+        )}
+      </div>
+
+      <div className="flex gap-2 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        {chips.map((chip) => (
+          <button
+            key={chip.key}
+            type="button"
+            onClick={chip.open}
+            className={cn(
+              "shrink-0 rounded-full border px-3 py-1.5 text-sm font-medium transition",
+              chip.active
+                ? "border-[#167C80] bg-[#167C80] text-white"
+                : "border-[#D7E4E5] bg-white text-[#14383A] hover:border-[#167C80]/50",
+            )}
+          >
+            {chip.label}
+          </button>
+        ))}
+      </div>
+
+      <Sheet open={panel !== null} onOpenChange={(o) => !o && close()}>
+        <SheetContent side="bottom" className="max-h-[85vh] rounded-t-3xl">
+          <SheetHeader>
+            <SheetTitle className="font-[family-name:var(--font-display)] text-[#14383A]">
+              {panel === "when" && "When"}
+              {panel === "age" && "Age"}
+              {panel === "category" && "Category"}
+              {panel === "more" && "More"}
+              {panel === "where" && "Where"}
+            </SheetTitle>
+          </SheetHeader>
+
+          <div className="overflow-y-auto px-4 pb-6">
+            {panel === "when" && (
+              <div className="grid gap-2">
+                {whenOptions.map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => {
+                      setFilters({ ...filters, when: opt.id });
+                      close();
+                    }}
+                    className={cn(
+                      "rounded-xl border px-4 py-3 text-left text-sm font-medium",
+                      filters.when === opt.id
+                        ? "border-[#167C80] bg-[#E8F4F4] text-[#167C80]"
+                        : "border-[#E3EEEE] bg-white",
+                    )}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {panel === "age" && (
+              <div className="space-y-4">
+                <p className="text-sm text-[#5A6A6B]">
+                  Multiple ages mean the activity must suit{" "}
+                  <strong className="font-semibold text-[#14383A]">all</strong>{" "}
+                  selected ages.
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {specialAges.map((age) => {
+                    const active = filters.specialAges.includes(age);
+                    return (
+                      <button
+                        key={age}
+                        type="button"
+                        onClick={() =>
+                          setFilters({
+                            ...filters,
+                            specialAges: active
+                              ? filters.specialAges.filter((a) => a !== age)
+                              : [...filters.specialAges, age],
+                          })
+                        }
+                        className={cn(
+                          "rounded-full border px-3 py-1.5 text-sm font-medium",
+                          active
+                            ? "border-[#F28C5B] bg-[#F28C5B] text-white"
+                            : "border-[#D7E4E5] bg-white",
+                        )}
+                      >
+                        {age}
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="grid grid-cols-4 gap-2 sm:grid-cols-6">
+                  {numericAges.map((age) => {
+                    const active = filters.ages.includes(age);
+                    return (
+                      <button
+                        key={age}
+                        type="button"
+                        onClick={() =>
+                          setFilters({
+                            ...filters,
+                            ages: active
+                              ? filters.ages.filter((a) => a !== age)
+                              : [...filters.ages, age].sort((a, b) => b - a),
+                          })
+                        }
+                        className={cn(
+                          "rounded-lg border py-2 text-sm font-medium",
+                          active
+                            ? "border-[#167C80] bg-[#167C80] text-white"
+                            : "border-[#E3EEEE] bg-white",
+                        )}
+                      >
+                        {age}
+                      </button>
+                    );
+                  })}
+                </div>
+                <Button
+                  className="w-full bg-[#167C80] hover:bg-[#126568]"
+                  onClick={close}
+                >
+                  Done
+                </Button>
+              </div>
+            )}
+
+            {panel === "category" && (
+              <div className="space-y-3">
+                {categories.map((cat) => {
+                  const checked = filters.categoryIds.includes(cat.id);
+                  return (
+                    <label
+                      key={cat.id}
+                      className="flex items-center gap-3 rounded-xl border border-[#E3EEEE] px-3 py-3"
+                    >
+                      <Checkbox
+                        checked={checked}
+                        onCheckedChange={(v) =>
+                          setFilters({
+                            ...filters,
+                            categoryIds: v
+                              ? [...filters.categoryIds, cat.id]
+                              : filters.categoryIds.filter((id) => id !== cat.id),
+                          })
+                        }
+                      />
+                      <span className="text-sm font-medium">{cat.name}</span>
+                    </label>
+                  );
+                })}
+                <Button
+                  className="w-full bg-[#167C80] hover:bg-[#126568]"
+                  onClick={close}
+                >
+                  Done
+                </Button>
+              </div>
+            )}
+
+            {panel === "more" && (
+              <div className="space-y-3">
+                {moreOptions.map((opt) => {
+                  const checked = filters.more.includes(opt.id);
+                  return (
+                    <label
+                      key={opt.id}
+                      className="flex items-center gap-3 rounded-xl border border-[#E3EEEE] px-3 py-3"
+                    >
+                      <Checkbox
+                        checked={checked}
+                        onCheckedChange={(v) =>
+                          setFilters({
+                            ...filters,
+                            more: v
+                              ? [...filters.more, opt.id]
+                              : filters.more.filter((t) => t !== opt.id),
+                          })
+                        }
+                      />
+                      <Label className="text-sm font-medium">{opt.label}</Label>
+                    </label>
+                  );
+                })}
+                <Button
+                  className="w-full bg-[#167C80] hover:bg-[#126568]"
+                  onClick={close}
+                >
+                  Done
+                </Button>
+              </div>
+            )}
+
+            {panel === "where" && (
+              <div className="space-y-3">
+                <Input
+                  value={whereQuery}
+                  onChange={(e) => setWhereQuery(e.target.value)}
+                  placeholder="Postcode, town or place"
+                  className="h-11 rounded-xl"
+                />
+                <div className="grid gap-2">
+                  {locationHits.map((loc) => (
+                    <button
+                      key={loc.label}
+                      type="button"
+                      onClick={() => {
+                        setFilters({ ...filters, where: loc });
+                        setWhereQuery(loc.label);
+                        close();
+                      }}
+                      className={cn(
+                        "rounded-xl border px-4 py-3 text-left text-sm",
+                        filters.where?.label === loc.label
+                          ? "border-[#167C80] bg-[#E8F4F4]"
+                          : "border-[#E3EEEE] bg-white",
+                      )}
+                    >
+                      <span className="font-medium text-[#14383A]">
+                        {loc.label}
+                      </span>
+                      <Badge variant="secondary" className="ml-2 capitalize">
+                        {loc.kind}
+                      </Badge>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        </SheetContent>
+      </Sheet>
+    </div>
+  );
+}

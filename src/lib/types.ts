@@ -1,0 +1,160 @@
+export type PlaceType =
+  | "parking"
+  | "shuttle"
+  | "entrance"
+  | "meeting"
+  | "parade_start"
+  | "parade_finish"
+  | "toilet"
+  | "trail"
+  | "artwork"
+  | "other";
+
+export type LinkType =
+  | "event_website"
+  | "event_map"
+  | "booking"
+  | "more_info"
+  | "other";
+
+export type RecurrencePattern =
+  | {
+      kind: "every";
+      interval: number;
+      unit: "day" | "week" | "month" | "year";
+    }
+  | {
+      kind: "nth_weekday";
+      nth: "first" | "second" | "third" | "fourth" | "last";
+      weekday:
+        | "monday"
+        | "tuesday"
+        | "wednesday"
+        | "thursday"
+        | "friday"
+        | "saturday"
+        | "sunday";
+    }
+  | {
+      kind: "day_of_month";
+      day: number;
+    };
+
+export type AgeRule =
+  | { kind: "not_admitted"; minAge?: number; maxAge?: number; note?: string }
+  | {
+      kind: "price";
+      minAge?: number;
+      maxAge?: number;
+      amount: number;
+      currency: "GBP";
+      note?: string;
+    }
+  | { kind: "free"; minAge?: number; maxAge?: number; note?: string };
+
+export type AccessibilityTag =
+  | "free"
+  | "family"
+  | "sen"
+  | "walking_independently"
+  | "wheelchair"
+  | "pushchair"
+  | "indoor"
+  | "outdoor"
+  | "quiet"
+  | "baby_friendly"
+  | "parking"
+  | "changing"
+  | "dogs_welcome";
+
+export interface Place {
+  id: string;
+  name: string;
+  type: PlaceType;
+  lat: number;
+  lng: number;
+  address?: string;
+  postcode?: string;
+  note?: string;
+  time?: string;
+  primary?: boolean;
+}
+
+export interface UsefulLink {
+  id: string;
+  type: LinkType;
+  label?: string;
+  url: string;
+}
+
+export interface Category {
+  id: string;
+  name: string;
+  slug: string;
+}
+
+export interface Occurrence {
+  id: string;
+  startsAt: string;
+  endsAt: string;
+  cancelled?: boolean;
+  note?: string;
+}
+
+export interface Activity {
+  id: string;
+  slug: string;
+  name: string;
+  organisationId: string;
+  organisationName: string;
+  categoryIds: string[];
+  keywords: string[];
+  tags: AccessibilityTag[];
+  suitableForText?: string;
+  ageMin?: number;
+  ageMax?: number;
+  ageSpecial?: ("18+" | "60+" | "65+")[];
+  ageRules: AgeRule[];
+  places: Place[];
+  links: UsefulLink[];
+  recurrence?: RecurrencePattern;
+  recurrenceEndsOn?: string;
+  recurrenceExceptions?: string[];
+  occurrences: Occurrence[];
+  published: boolean;
+  status: "draft" | "published" | "archived";
+}
+
+export interface Organisation {
+  id: string;
+  name: string;
+  email: string;
+  managementToken: string;
+}
+
+export interface Coupon {
+  id: string;
+  type: "ongoing" | "surprise";
+  title: string;
+  merchantName: string;
+  offer: string;
+  validUntil?: string;
+  distanceMiles?: number;
+}
+
+export interface SearchLocation {
+  label: string;
+  lat: number;
+  lng: number;
+  kind: "current" | "postcode" | "town" | "area" | "place";
+}
+
+export interface FilterState {
+  when: "any" | "today" | "tomorrow" | "weekend" | "next7";
+  ages: number[];
+  specialAges: ("18+" | "60+" | "65+")[];
+  categoryIds: string[];
+  more: AccessibilityTag[];
+  keyword: string;
+  where: SearchLocation | null;
+}
