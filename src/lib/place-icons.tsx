@@ -92,7 +92,14 @@ export function PlaceIcon({
         className,
       )}
     >
-      <Icon className={size === "sm" ? "size-4" : "size-5"} strokeWidth={2.25} />
+      {type === "parking" ? (
+        <span className={size === "sm" ? "text-sm" : "text-base"}>P</span>
+      ) : (
+        <Icon
+          className={size === "sm" ? "size-4" : "size-5"}
+          strokeWidth={2.25}
+        />
+      )}
     </span>
   );
 }
