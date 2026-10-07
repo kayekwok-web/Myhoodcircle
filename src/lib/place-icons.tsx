@@ -17,7 +17,7 @@ const meta: Record<
 > = {
   parking: {
     label: "Parking",
-    className: "bg-[#2B6CB0] text-white",
+    className: "bg-[#2B6CB0] text-white font-bold",
     Icon: ParkingCircle,
   },
   shuttle: {
