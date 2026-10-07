@@ -152,7 +152,10 @@ export interface SearchLocation {
 export type TimePreset = "am" | "pm" | null;
 
 export interface FilterState {
-  when: "any" | "today" | "tomorrow" | "weekend" | "next7";
+  /** Inclusive start date `YYYY-MM-DD`; null = no date filter. */
+  dateStart: string | null;
+  /** Inclusive end date; null with dateStart = single-day search. */
+  dateEnd: string | null;
   /** Minutes from midnight; null means no clock-time filter. */
   timeStartMinutes: number | null;
   timeEndMinutes: number | null;

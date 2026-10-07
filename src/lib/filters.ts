@@ -1,7 +1,14 @@
-import { format, isSameDay, isSaturday, isSunday, parseISO } from "date-fns";
+import { format, parseISO } from "date-fns";
 import { distanceMiles, formatDistance, primaryPlace } from "@/lib/geo";
 import { formatRecurrence } from "@/lib/recurrence";
-import { formatMinutes, minutesFromDate } from "@/lib/time-range";
+import {
+  TRACK_END,
+  defaultTimeForDates,
+  formatMinutes,
+  minutesFromDate,
+  parseDateKey,
+  toDateKey,
+} from "@/lib/time-range";
 import type { Activity, FilterState, Occurrence, SearchLocation } from "@/lib/types";
 
 export function activityMatchesAges(
@@ -88,35 +95,18 @@ function nextRelevantOccurrence(
     )[0];
 }
 
-function matchesWhen(
+function matchesDateRange(
   activity: Activity,
-  when: FilterState["when"],
+  filters: FilterState,
   now = new Date(),
 ): boolean {
-  if (when === "any") return true;
+  if (!filters.dateStart) return true;
   const occ = nextRelevantOccurrence(activity, now);
   if (!occ) return false;
-  const start = parseISO(occ.startsAt);
-
-  if (when === "today") return isSameDay(start, now);
-  if (when === "tomorrow") {
-    const tomorrow = new Date(now);
-    tomorrow.setDate(tomorrow.getDate() + 1);
-    return isSameDay(start, tomorrow);
-  }
-  if (when === "weekend") {
-    const end = new Date(now);
-    end.setDate(end.getDate() + 7);
-    return (
-      start >= now &&
-      start <= end &&
-      (isSaturday(start) || isSunday(start))
-    );
-  }
-  // next7
-  const end = new Date(now);
-  end.setDate(end.getDate() + 7);
-  return start >= now && start <= end;
+  const day = toDateKey(parseISO(occ.startsAt));
+  const start = filters.dateStart;
+  const end = filters.dateEnd ?? filters.dateStart;
+  return day >= start && day <= end;
 }
 
 function matchesTimeOfDay(
@@ -129,37 +119,43 @@ function matchesTimeOfDay(
   }
   const occ = nextRelevantOccurrence(activity, now);
   if (!occ) return false;
-  const minutes = minutesFromDate(parseISO(occ.startsAt));
+  const start = parseISO(occ.startsAt);
+  const end = parseISO(occ.endsAt);
+  const startMin = minutesFromDate(start);
+  // Multi-day / all-day style occurrences stay visible across the day window.
+  const endMin =
+    toDateKey(end) !== toDateKey(start) ? TRACK_END : minutesFromDate(end);
   return (
-    minutes >= filters.timeStartMinutes && minutes <= filters.timeEndMinutes
+    startMin <= filters.timeEndMinutes && endMin >= filters.timeStartMinutes
   );
 }
 
 export function formatWhenChipLabel(filters: FilterState): string {
-  const dayLabels: Record<FilterState["when"], string> = {
-    any: "When",
-    today: "Today",
-    tomorrow: "Tomorrow",
-    weekend: "This weekend",
-    next7: "Next 7 days",
-  };
-  const day = dayLabels[filters.when];
+  if (!filters.dateStart) {
+    if (filters.timeStartMinutes === null || filters.timeEndMinutes === null) {
+      return "When";
+    }
+    if (filters.timePreset === "am") return "AM";
+    if (filters.timePreset === "pm") return "PM";
+    return `${formatMinutes(filters.timeStartMinutes)}–${formatMinutes(filters.timeEndMinutes)}`;
+  }
+
+  const start = parseDateKey(filters.dateStart);
+  const dayLabel = filters.dateEnd && filters.dateEnd !== filters.dateStart
+    ? `${format(start, "d MMM")}–${format(parseDateKey(filters.dateEnd), "d MMM")}`
+    : format(start, "EEE d MMM");
+
   if (filters.timeStartMinutes === null || filters.timeEndMinutes === null) {
-    return day;
+    return dayLabel;
   }
-  if (filters.timePreset === "am") {
-    return filters.when === "any" ? "AM" : `${day} · AM`;
-  }
-  if (filters.timePreset === "pm") {
-    return filters.when === "any" ? "PM" : `${day} · PM`;
-  }
-  const range = `${formatMinutes(filters.timeStartMinutes)}–${formatMinutes(filters.timeEndMinutes)}`;
-  return filters.when === "any" ? range : `${day} · ${range}`;
+  if (filters.timePreset === "am") return `${dayLabel} · AM`;
+  if (filters.timePreset === "pm") return `${dayLabel} · PM`;
+  return `${dayLabel} · ${formatMinutes(filters.timeStartMinutes)}–${formatMinutes(filters.timeEndMinutes)}`;
 }
 
 export function isWhenFilterActive(filters: FilterState): boolean {
   return (
-    filters.when !== "any" ||
+    filters.dateStart !== null ||
     (filters.timeStartMinutes !== null && filters.timeEndMinutes !== null)
   );
 }
@@ -173,7 +169,7 @@ export function filterActivities(
   );
 
   const filtered = published.filter((activity) => {
-    if (!matchesWhen(activity, filters.when)) return false;
+    if (!matchesDateRange(activity, filters)) return false;
     if (!matchesTimeOfDay(activity, filters)) return false;
     if (
       !activityMatchesAges(activity, filters.ages, filters.specialAges)
@@ -275,26 +271,36 @@ export function locationLabel(
   return name;
 }
 
-export const defaultFilters: FilterState = {
-  when: "any",
-  timeStartMinutes: null,
-  timeEndMinutes: null,
-  timePreset: null,
-  ages: [],
-  specialAges: [],
-  categoryIds: [],
-  more: [],
-  keyword: "",
-  where: {
-    label: "Wymondham, Norfolk",
-    lat: 52.5703,
-    lng: 1.1157,
-    kind: "town",
-  },
+const defaultWhere: SearchLocation = {
+  label: "Wymondham, Norfolk",
+  lat: 52.5703,
+  lng: 1.1157,
+  kind: "town",
 };
 
-/** Default timeline handles before the user picks a clock-time filter. */
+/** Home default: today + current time through end of day + default location. */
+export function createDefaultFilters(now = new Date()): FilterState {
+  const today = toDateKey(now);
+  const time = defaultTimeForDates(today, null, now);
+  return {
+    dateStart: today,
+    dateEnd: null,
+    timeStartMinutes: time.startMinutes,
+    timeEndMinutes: time.endMinutes,
+    timePreset: null,
+    ages: [],
+    specialAges: [],
+    categoryIds: [],
+    more: [],
+    keyword: "",
+    where: defaultWhere,
+  };
+}
+
+export const defaultFilters: FilterState = createDefaultFilters();
+
+/** Visual timeline handles when times are unset in the popover draft. */
 export const defaultTimelineRange = {
   startMinutes: 8 * 60,
-  endMinutes: 12 * 60,
+  endMinutes: 20 * 60,
 } as const;

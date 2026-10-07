@@ -1,7 +1,6 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { AppShell } from "@/components/layout/AppShell";
-import { Logo } from "@/components/brand/Logo";
 import { Button } from "@/components/ui/button";
 import { activities, activityPath, organisations } from "@/lib/data";
 import {
@@ -25,8 +24,7 @@ export default async function ManagePage({
 
   return (
     <AppShell>
-      <div className="space-y-5">
-        <Logo />
+      <div className="mx-auto max-w-2xl space-y-5">
         <header>
           <p className="text-sm font-medium text-[#F28C5B]">Organisation link</p>
           <h1 className="font-[family-name:var(--font-display)] text-3xl font-bold text-[#14383A]">
@@ -44,7 +42,7 @@ export default async function ManagePage({
             Confirm all activities
           </Button>
           <Link
-            href="/share"
+            href="/account"
             className="inline-flex h-8 items-center justify-center rounded-lg border border-[#167C80] px-2.5 text-sm font-medium text-[#167C80] hover:bg-[#E8F4F4]"
           >
             Add to my account

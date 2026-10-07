@@ -3,34 +3,31 @@
 import { useRouter } from "next/navigation";
 import { useMemo, useSyncExternalStore } from "react";
 import { ActivityCard } from "@/components/activity/ActivityCard";
-import { Logo } from "@/components/brand/Logo";
 import { CouponCard } from "@/components/coupon/CouponCard";
 import { FilterBar } from "@/components/filters/FilterBar";
 import { PeekCarousel } from "@/components/home/PeekCarousel";
 import { activities, coupons } from "@/lib/data";
-import { defaultFilters, filterActivities } from "@/lib/filters";
+import { createDefaultFilters, filterActivities } from "@/lib/filters";
+import { selectHomeActivities } from "@/lib/home-selection";
 import type { Activity } from "@/lib/types";
 import { useDiscoveryFilters } from "@/store/discovery-filters";
 
 const HOME_ACTIVITY_PREVIEW = 3;
-const HOME_COUPON_PREVIEW = 2;
+const HOME_COUPON_PREVIEW = 3;
 
 const emptySubscribe = () => () => {};
 
 export function HomeDiscovery({
   title = "What’s happening near you?",
-  showBrand = true,
   mode = "home",
 }: {
   title?: string;
-  showBrand?: boolean;
-  /** Home shows a short mobile carousel; full lists every match. */
+  /** Home = curated horizontal discovery; full = Activities search list. */
   mode?: "home" | "full";
 }) {
   const router = useRouter();
   const filters = useDiscoveryFilters((s) => s.filters);
   const setFilters = useDiscoveryFilters((s) => s.setFilters);
-  // Defer date-based filtering until client to avoid SSR/client mismatch.
   const ready = useSyncExternalStore(
     emptySubscribe,
     () => true,
@@ -44,24 +41,21 @@ export function HomeDiscovery({
     return filterActivities(activities, filters);
   }, [filters, ready]);
 
-  const homeActivities = results.slice(0, HOME_ACTIVITY_PREVIEW);
+  const homeActivities = useMemo(
+    () => selectHomeActivities(results, HOME_ACTIVITY_PREVIEW),
+    [results],
+  );
   const hasMoreActivities =
-    mode === "home" && results.length > HOME_ACTIVITY_PREVIEW;
+    mode === "home" && results.length > homeActivities.length;
 
   const homeCoupons = coupons.slice(0, HOME_COUPON_PREVIEW);
   const hasMoreCoupons =
     mode === "home" && coupons.length > HOME_COUPON_PREVIEW;
 
   return (
-    <div className="flex flex-1 flex-col gap-5">
-      {showBrand && (
-        <header className="flex items-center justify-between gap-3">
-          <Logo />
-        </header>
-      )}
-
+    <div className="flex flex-1 flex-col gap-6">
       <section className="space-y-3">
-        <h1 className="font-[family-name:var(--font-display)] text-[1.85rem] font-bold leading-tight tracking-tight text-[#14383A] sm:text-[2.1rem]">
+        <h1 className="font-[family-name:var(--font-display)] text-[1.85rem] font-bold leading-tight tracking-tight text-[#14383A] sm:text-[2.25rem]">
           {title}
         </h1>
         <FilterBar filters={filters} onChange={setFilters} />
@@ -87,19 +81,18 @@ export function HomeDiscovery({
               Nothing matches these filters
             </p>
             <p className="mt-2 text-sm text-[#5A6A6B]">
-              Try clearing Age or More filters, or search a different place.
+              Try a wider When range, or clear Age / More filters.
             </p>
             <button
               type="button"
               className="mt-4 text-sm font-semibold text-[#167C80] underline"
-              onClick={() => setFilters(defaultFilters)}
+              onClick={() => setFilters(createDefaultFilters())}
             >
               Reset filters
             </button>
           </div>
         ) : mode === "home" ? (
           <>
-            {/* Mobile: one main card + softened peeks */}
             <div className="md:hidden">
               <PeekCarousel
                 key={homeActivities.map((a) => a.id).join("|")}
@@ -117,27 +110,42 @@ export function HomeDiscovery({
                 )}
               />
             </div>
-            {/* Desktop: compact vertical preview */}
-            <div className="hidden space-y-3 md:block">
+            {/* Desktop: horizontal discovery row, not a long results list */}
+            <div className="hidden gap-4 overflow-x-auto pb-1 md:flex [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               {homeActivities.map((activity) => (
-                <ActivityCard
+                <div
                   key={activity.id}
-                  activity={activity}
-                  where={filters.where}
-                  distanceMiles={activity.distanceMiles}
-                />
+                  className="w-[min(22rem,70%)] shrink-0"
+                >
+                  <ActivityCard
+                    activity={activity}
+                    where={filters.where}
+                    distanceMiles={activity.distanceMiles}
+                  />
+                </div>
               ))}
+              {hasMoreActivities && (
+                <button
+                  type="button"
+                  onClick={() => router.push("/activities")}
+                  className="flex w-48 shrink-0 items-center justify-center rounded-2xl border border-dashed border-[#C9DADB] bg-white/60 px-4 text-sm font-medium text-[#5A6A6B] hover:border-[#167C80]/40"
+                >
+                  More nearby activities
+                </button>
+              )}
             </div>
           </>
         ) : (
-          results.map((activity) => (
-            <ActivityCard
-              key={activity.id}
-              activity={activity}
-              where={filters.where}
-              distanceMiles={activity.distanceMiles}
-            />
-          ))
+          <div className="grid gap-3 lg:max-w-2xl">
+            {results.map((activity) => (
+              <ActivityCard
+                key={activity.id}
+                activity={activity}
+                where={filters.where}
+                distanceMiles={activity.distanceMiles}
+              />
+            ))}
+          </div>
         )}
       </section>
 
@@ -163,10 +171,21 @@ export function HomeDiscovery({
               renderItem={(coupon) => <CouponCard coupon={coupon} />}
             />
           </div>
-          <div className="hidden space-y-3 md:block">
+          <div className="hidden gap-4 overflow-x-auto pb-1 md:flex [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {homeCoupons.map((coupon) => (
-              <CouponCard key={coupon.id} coupon={coupon} />
+              <div key={coupon.id} className="w-[min(22rem,70%)] shrink-0">
+                <CouponCard coupon={coupon} />
+              </div>
             ))}
+            {hasMoreCoupons && (
+              <button
+                type="button"
+                onClick={() => router.push("/coupons")}
+                className="flex w-48 shrink-0 items-center justify-center rounded-2xl border border-dashed border-[#C9DADB] bg-white/60 px-4 text-sm font-medium text-[#5A6A6B] hover:border-[#167C80]/40"
+              >
+                More nearby coupons
+              </button>
+            )}
           </div>
         </section>
       )}

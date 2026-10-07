@@ -6,13 +6,15 @@ MHC is not a social network, booking platform, or navigation app. Organiser sour
 
 ## Phase 1 slice
 
-- Mobile-first discovery home: **What’s happening near you?**
-- Filters: When · Age (AND logic) · Category · More · Where · keyword search
+- Responsive **website-first** layout with a normal header (Home · Activities · Coupons · Post · Saved · Account)
+- Home discovery (horizontal / mobile peek carousel) separate from full Activities search
+- Filters: When (calendar + AM/PM timeline) · Age (AND logic) · Category · More · Where · keyword search
 - Compact Activity cards (keywords/highlights — no long promotional descriptions)
 - Activity detail with **multiple map places**, familiar icons, and **Directions** per place
 - **Multiple useful links** (website, map, booking, …)
 - **Stable activity URL + QR code** (`/activity/[slug]`)
-- Coupons, Suggest an Activity, Saved, organisation management link preview
+- Coupons, Post (suggest an activity), Saved / Useful, Account (auth pending), organisation management link preview
+- Share is a card/detail **action**, not a page
 - Feature flags (routes / Muse auto-post off)
 
 ## Run locally

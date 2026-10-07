@@ -1,11 +1,10 @@
 import Link from "next/link";
 import { AppShell } from "@/components/layout/AppShell";
-import { Logo } from "@/components/brand/Logo";
+
 export default function NotFound() {
   return (
     <AppShell>
       <div className="space-y-5">
-        <Logo />
         <h1 className="font-[family-name:var(--font-display)] text-3xl font-bold text-[#14383A]">
           Page not found
         </h1>

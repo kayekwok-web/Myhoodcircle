@@ -12,6 +12,8 @@ import {
 } from "@/lib/time-range";
 import { cn } from "@/lib/utils";
 
+const TIME_MIN_GAP = 30;
+
 export function TimeTimeline({
   startMinutes,
   endMinutes,
@@ -29,18 +31,18 @@ export function TimeTimeline({
   }) => void;
 }) {
   const trackRef = useRef<HTMLDivElement>(null);
+  const span = TRACK_END - TRACK_START || 1;
 
-  const startPct =
-    ((startMinutes - TRACK_START) / (TRACK_END - TRACK_START)) * 100;
-  const endPct = ((endMinutes - TRACK_START) / (TRACK_END - TRACK_START)) * 100;
+  const startPct = ((startMinutes - TRACK_START) / span) * 100;
+  const endPct = ((endMinutes - TRACK_START) / span) * 100;
 
   const minutesFromClientX = useCallback((clientX: number) => {
     const track = trackRef.current;
     if (!track) return TRACK_START;
     const rect = track.getBoundingClientRect();
     const ratio = Math.min(1, Math.max(0, (clientX - rect.left) / rect.width));
-    return snapMinutes(TRACK_START + ratio * (TRACK_END - TRACK_START));
-  }, []);
+    return snapMinutes(TRACK_START + ratio * span);
+  }, [span]);
 
   function applyPreset(which: "am" | "pm") {
     const range = which === "am" ? AM_PRESET : PM_PRESET;
@@ -62,7 +64,7 @@ export function TimeTimeline({
       if (handle === "start") {
         const nextStart = Math.min(minutes, endMinutes - TIME_MIN_GAP);
         onChange({
-          startMinutes: nextStart,
+          startMinutes: Math.max(TRACK_START, nextStart),
           endMinutes,
           preset: null,
           fromPreset: false,
@@ -71,7 +73,7 @@ export function TimeTimeline({
         const nextEnd = Math.max(minutes, startMinutes + TIME_MIN_GAP);
         onChange({
           startMinutes,
-          endMinutes: nextEnd,
+          endMinutes: Math.min(TRACK_END, nextEnd),
           preset: null,
           fromPreset: false,
         });
@@ -89,7 +91,7 @@ export function TimeTimeline({
   }
 
   return (
-    <div className="space-y-4" data-testid="time-timeline">
+    <div className="space-y-3" data-testid="time-timeline">
       <div className="flex gap-2">
         <button
           type="button"
@@ -97,7 +99,7 @@ export function TimeTimeline({
           aria-pressed={preset === "am"}
           onClick={() => applyPreset("am")}
           className={cn(
-            "flex-1 rounded-full border px-3 py-2 text-sm font-semibold transition",
+            "flex-1 rounded-full border px-3 py-1.5 text-sm font-semibold transition",
             preset === "am"
               ? "border-[#14383A] bg-[#14383A] text-white"
               : "border-[#D7E4E5] bg-white text-[#14383A]",
@@ -111,7 +113,7 @@ export function TimeTimeline({
           aria-pressed={preset === "pm"}
           onClick={() => applyPreset("pm")}
           className={cn(
-            "flex-1 rounded-full border px-3 py-2 text-sm font-semibold transition",
+            "flex-1 rounded-full border px-3 py-1.5 text-sm font-semibold transition",
             preset === "pm"
               ? "border-[#14383A] bg-[#14383A] text-white"
               : "border-[#D7E4E5] bg-white text-[#14383A]",
@@ -121,7 +123,11 @@ export function TimeTimeline({
         </button>
       </div>
 
-      <div className="space-y-2">
+      <div className="space-y-1.5">
+        <div className="flex items-center justify-between text-xs font-medium text-[#6B7C7D]">
+          <span>12:00 am</span>
+          <span>12:00 am</span>
+        </div>
         <div className="flex items-center justify-between text-sm font-medium text-[#14383A]">
           <span data-testid="time-start-label">{formatMinutes(startMinutes)}</span>
           <span className="text-[#8A9A9B]">–</span>
@@ -159,5 +165,3 @@ export function TimeTimeline({
     </div>
   );
 }
-
-const TIME_MIN_GAP = 30;

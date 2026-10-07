@@ -1,0 +1,267 @@
+"use client";
+
+import { Check, ChevronLeft, ChevronRight, X } from "lucide-react";
+import { useMemo, useState } from "react";
+import { TimeTimeline } from "@/components/filters/TimeTimeline";
+import {
+  addDaysKey,
+  defaultTimeForDates,
+  thisWeekendRange,
+  toDateKey,
+} from "@/lib/time-range";
+import type { FilterState } from "@/lib/types";
+import { cn } from "@/lib/utils";
+
+const WEEKDAYS = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
+
+function monthMatrix(viewYear: number, viewMonth: number): (string | null)[][] {
+  const first = new Date(viewYear, viewMonth, 1);
+  // Monday-first index
+  const startPad = (first.getDay() + 6) % 7;
+  const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+  const cells: (string | null)[] = [];
+  for (let i = 0; i < startPad; i++) cells.push(null);
+  for (let d = 1; d <= daysInMonth; d++) {
+    cells.push(toDateKey(new Date(viewYear, viewMonth, d)));
+  }
+  while (cells.length % 7 !== 0) cells.push(null);
+  const rows: (string | null)[][] = [];
+  for (let i = 0; i < cells.length; i += 7) rows.push(cells.slice(i, i + 7));
+  return rows;
+}
+
+export function WhenPopover({
+  filters,
+  onApply,
+  onClose,
+}: {
+  filters: FilterState;
+  onApply: (next: FilterState) => void;
+  onClose: () => void;
+}) {
+  const today = toDateKey(new Date());
+  const [dateStart, setDateStart] = useState<string | null>(filters.dateStart);
+  const [dateEnd, setDateEnd] = useState<string | null>(filters.dateEnd);
+  const [timeStart, setTimeStart] = useState(
+    filters.timeStartMinutes ??
+      defaultTimeForDates(filters.dateStart, filters.dateEnd).startMinutes,
+  );
+  const [timeEnd, setTimeEnd] = useState(
+    filters.timeEndMinutes ??
+      defaultTimeForDates(filters.dateStart, filters.dateEnd).endMinutes,
+  );
+  const [preset, setPreset] = useState(filters.timePreset);
+  const [cursor, setCursor] = useState(() => {
+    const base = filters.dateStart ?? today;
+    const [y, m] = base.split("-").map(Number);
+    return { year: y, month: m - 1 };
+  });
+
+  const rows = useMemo(
+    () => monthMatrix(cursor.year, cursor.month),
+    [cursor.year, cursor.month],
+  );
+
+  const monthLabel = new Date(cursor.year, cursor.month, 1).toLocaleString(
+    "en-GB",
+    { month: "long", year: "numeric" },
+  );
+
+  function applyDateDefaults(start: string | null, end: string | null) {
+    const time = defaultTimeForDates(start, end);
+    setTimeStart(time.startMinutes);
+    setTimeEnd(time.endMinutes);
+    setPreset(null);
+  }
+
+  function onDayClick(key: string) {
+    if (!dateStart || (dateStart && dateEnd)) {
+      setDateStart(key);
+      setDateEnd(null);
+      applyDateDefaults(key, null);
+      return;
+    }
+    // Second click → end date (allow same day)
+    if (key < dateStart) {
+      setDateStart(key);
+      setDateEnd(dateStart);
+      applyDateDefaults(key, dateStart);
+    } else {
+      setDateEnd(key);
+      applyDateDefaults(dateStart, key);
+    }
+  }
+
+  function inRange(key: string) {
+    if (!dateStart) return false;
+    const end = dateEnd ?? dateStart;
+    return key >= dateStart && key <= end;
+  }
+
+  function isEdge(key: string) {
+    if (!dateStart) return false;
+    if (key === dateStart) return true;
+    if (dateEnd && key === dateEnd) return true;
+    return false;
+  }
+
+  return (
+    <div
+      className="w-[min(100vw-2rem,22rem)] rounded-2xl border border-[#D7E4E5] bg-white p-3 shadow-xl"
+      data-testid="when-popover"
+      role="dialog"
+      aria-label="When"
+    >
+      <div className="mb-3 flex items-center justify-between gap-2">
+        <p className="text-sm font-semibold text-[#14383A]">When</p>
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            aria-label="Apply when filter"
+            data-testid="when-apply"
+            className="inline-flex size-8 items-center justify-center rounded-lg bg-[#167C80] text-white hover:bg-[#126568]"
+            onClick={() =>
+              onApply({
+                ...filters,
+                dateStart,
+                dateEnd,
+                timeStartMinutes: timeStart,
+                timeEndMinutes: timeEnd,
+                timePreset: preset,
+              })
+            }
+          >
+            <Check className="size-4" />
+          </button>
+          <button
+            type="button"
+            aria-label="Close when filter"
+            data-testid="when-close"
+            className="inline-flex size-8 items-center justify-center rounded-lg text-[#6B7C7D] hover:bg-[#F0F7F7]"
+            onClick={onClose}
+          >
+            <X className="size-4" />
+          </button>
+        </div>
+      </div>
+
+      <div className="space-y-3">
+        <div>
+          <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-[#6B7C7D]">
+            Date
+          </p>
+          <div className="mb-3 flex gap-2">
+            <button
+              type="button"
+              className="rounded-full border border-[#D7E4E5] bg-white px-3 py-1.5 text-sm font-semibold text-[#14383A] hover:border-[#167C80]/50"
+              onClick={() => {
+                const t = addDaysKey(today, 1);
+                setDateStart(t);
+                setDateEnd(null);
+                applyDateDefaults(t, null);
+              }}
+            >
+              Tomorrow
+            </button>
+            <button
+              type="button"
+              className="rounded-full border border-[#D7E4E5] bg-white px-3 py-1.5 text-sm font-semibold text-[#14383A] hover:border-[#167C80]/50"
+              onClick={() => {
+                const w = thisWeekendRange();
+                setDateStart(w.start);
+                setDateEnd(w.end);
+                applyDateDefaults(w.start, w.end);
+              }}
+            >
+              This weekend
+            </button>
+          </div>
+
+          <div className="mb-2 flex items-center justify-between">
+            <button
+              type="button"
+              aria-label="Previous month"
+              className="rounded-lg p-1.5 text-[#4A5C5D] hover:bg-[#F0F7F7]"
+              onClick={() =>
+                setCursor((c) => {
+                  const d = new Date(c.year, c.month - 1, 1);
+                  return { year: d.getFullYear(), month: d.getMonth() };
+                })
+              }
+            >
+              <ChevronLeft className="size-4" />
+            </button>
+            <p className="text-sm font-semibold text-[#14383A]">{monthLabel}</p>
+            <button
+              type="button"
+              aria-label="Next month"
+              className="rounded-lg p-1.5 text-[#4A5C5D] hover:bg-[#F0F7F7]"
+              onClick={() =>
+                setCursor((c) => {
+                  const d = new Date(c.year, c.month + 1, 1);
+                  return { year: d.getFullYear(), month: d.getMonth() };
+                })
+              }
+            >
+              <ChevronRight className="size-4" />
+            </button>
+          </div>
+
+          <div className="grid grid-cols-7 gap-0.5 text-center text-[11px] font-medium text-[#8A9A9B]">
+            {WEEKDAYS.map((d) => (
+              <div key={d} className="py-1">
+                {d}
+              </div>
+            ))}
+          </div>
+          <div className="grid grid-cols-7 gap-0.5">
+            {rows.flatMap((row, ri) =>
+              row.map((key, ci) => {
+                if (!key) {
+                  return <div key={`e-${ri}-${ci}`} className="aspect-square" />;
+                }
+                const selected = isEdge(key);
+                const ranged = inRange(key);
+                const isToday = key === today;
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => onDayClick(key)}
+                    className={cn(
+                      "aspect-square rounded-lg text-sm font-medium transition",
+                      selected
+                        ? "bg-[#167C80] text-white"
+                        : ranged
+                          ? "bg-[#E8F4F4] text-[#167C80]"
+                          : "text-[#14383A] hover:bg-[#F0F7F7]",
+                      isToday && !selected && "ring-1 ring-[#F28C5B]/70",
+                    )}
+                  >
+                    {Number(key.slice(-2))}
+                  </button>
+                );
+              }),
+            )}
+          </div>
+        </div>
+
+        <div className="border-t border-[#E3EEEE] pt-3">
+          <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-[#6B7C7D]">
+            Time
+          </p>
+          <TimeTimeline
+            startMinutes={timeStart}
+            endMinutes={timeEnd}
+            preset={preset}
+            onChange={({ startMinutes, endMinutes, preset: nextPreset, fromPreset }) => {
+              setTimeStart(startMinutes);
+              setTimeEnd(endMinutes);
+              setPreset(fromPreset ? nextPreset : null);
+            }}
+          />
+        </div>
+      </div>
+    </div>
+  );
+}

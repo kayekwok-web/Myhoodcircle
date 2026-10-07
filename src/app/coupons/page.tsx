@@ -1,6 +1,5 @@
 "use client";
 
-import { Logo } from "@/components/brand/Logo";
 import { CouponCard } from "@/components/coupon/CouponCard";
 import { AppShell } from "@/components/layout/AppShell";
 import { coupons } from "@/lib/data";
@@ -11,8 +10,7 @@ export default function CouponsPage() {
 
   return (
     <AppShell>
-      <div className="space-y-5">
-        <Logo />
+      <div className="mx-auto max-w-2xl space-y-5">
         <header>
           <h1 className="font-[family-name:var(--font-display)] text-3xl font-bold text-[#14383A]">
             Coupons

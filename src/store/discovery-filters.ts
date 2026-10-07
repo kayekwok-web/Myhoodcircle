@@ -1,7 +1,7 @@
 "use client";
 
 import { create } from "zustand";
-import { defaultFilters } from "@/lib/filters";
+import { createDefaultFilters } from "@/lib/filters";
 import type { FilterState } from "@/lib/types";
 
 interface DiscoveryFilterStore {
@@ -11,7 +11,7 @@ interface DiscoveryFilterStore {
 }
 
 export const useDiscoveryFilters = create<DiscoveryFilterStore>((set) => ({
-  filters: defaultFilters,
+  filters: createDefaultFilters(),
   setFilters: (next) => set({ filters: next }),
-  resetFilters: () => set({ filters: defaultFilters }),
+  resetFilters: () => set({ filters: createDefaultFilters() }),
 }));

@@ -477,8 +477,8 @@ export const activities: Activity[] = [
     occurrences: [
       {
         id: "occ-walk",
-        startsAt: iso(4, 10, 30),
-        endsAt: iso(4, 12, 0),
+        startsAt: iso(0, 15, 0),
+        endsAt: iso(0, 16, 30),
       },
     ],
     published: true,

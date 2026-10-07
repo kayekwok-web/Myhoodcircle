@@ -1,28 +1,14 @@
 "use client";
 
-import { Search, X } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
-import { TimeTimeline } from "@/components/filters/TimeTimeline";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Check, MapPin, Search, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { WhenPopover } from "@/components/filters/WhenPopover";
 import { Input } from "@/components/ui/input";
 import { categories } from "@/lib/data";
-import {
-  defaultTimelineRange,
-  formatWhenChipLabel,
-  isWhenFilterActive,
-} from "@/lib/filters";
+import { formatWhenChipLabel, isWhenFilterActive } from "@/lib/filters";
 import { searchLocations } from "@/lib/geo";
 import type { AccessibilityTag, FilterState } from "@/lib/types";
 import { cn } from "@/lib/utils";
-
-const whenOptions: { id: FilterState["when"]; label: string }[] = [
-  { id: "any", label: "Any time" },
-  { id: "today", label: "Today" },
-  { id: "tomorrow", label: "Tomorrow" },
-  { id: "weekend", label: "This weekend" },
-  { id: "next7", label: "Next 7 days" },
-];
 
 const moreOptions: { id: AccessibilityTag; label: string }[] = [
   { id: "free", label: "Free" },
@@ -45,13 +31,13 @@ const numericAges = Array.from({ length: 18 }, (_, i) => 17 - i);
 
 type Panel = "when" | "age" | "category" | "more" | "where" | null;
 
-const panelTitles: Record<Exclude<Panel, null>, string> = {
-  when: "When",
-  age: "Age",
-  category: "Category",
-  more: "More",
-  where: "Where",
-};
+const chipClass = (active: boolean) =>
+  cn(
+    "shrink-0 rounded-full border px-3 py-1.5 text-sm font-semibold transition",
+    active
+      ? "border-[#167C80] bg-[#167C80] text-white"
+      : "border-[#D7E4E5] bg-white text-[#14383A] hover:border-[#167C80]/45",
+  );
 
 export function FilterBar({
   filters,
@@ -62,6 +48,7 @@ export function FilterBar({
 }) {
   const [panel, setPanel] = useState<Panel>(null);
   const [whereQuery, setWhereQuery] = useState(filters.where?.label ?? "");
+  const barRef = useRef<HTMLDivElement>(null);
   const locationHits = useMemo(
     () => searchLocations(whereQuery),
     [whereQuery],
@@ -80,19 +67,16 @@ export function FilterBar({
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") close();
     };
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    const onPointer = (e: MouseEvent) => {
+      if (!barRef.current?.contains(e.target as Node)) close();
+    };
     window.addEventListener("keydown", onKey);
+    window.addEventListener("mousedown", onPointer);
     return () => {
-      document.body.style.overflow = prev;
       window.removeEventListener("keydown", onKey);
+      window.removeEventListener("mousedown", onPointer);
     };
   }, [panel]);
-
-  const timelineStart =
-    filters.timeStartMinutes ?? defaultTimelineRange.startMinutes;
-  const timelineEnd =
-    filters.timeEndMinutes ?? defaultTimelineRange.endMinutes;
 
   const chips = [
     {
@@ -120,360 +104,263 @@ export function FilterBar({
       label: filters.more.length ? `More (${filters.more.length})` : "More",
       active: filters.more.length > 0,
     },
-    {
-      key: "where" as const,
-      label: filters.where ? filters.where.label.split(",")[0] : "Where",
-      active: Boolean(filters.where),
-    },
   ];
 
   return (
-    <div className="space-y-3">
-      <div className="relative">
-        <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[#6B7C7D]" />
-        <Input
-          value={filters.keyword}
-          onChange={(e) => setFilters({ ...filters, keyword: e.target.value })}
-          placeholder="Search keywords, e.g. football"
-          className="h-11 rounded-xl border-[#D7E4E5] bg-white pl-9 pr-9"
-          aria-label="Search"
-        />
-        {filters.keyword && (
-          <button
-            type="button"
-            aria-label="Clear search"
-            className="absolute right-3 top-1/2 -translate-y-1/2 text-[#6B7C7D]"
-            onClick={() => setFilters({ ...filters, keyword: "" })}
-          >
-            <X className="size-4" />
-          </button>
-        )}
+    <div ref={barRef} className="space-y-3">
+      <div className="flex flex-wrap items-center gap-2 text-sm text-[#4A5C5D]">
+        <MapPin className="size-4 shrink-0 text-[#167C80]" aria-hidden />
+        <span className="font-medium text-[#14383A]">
+          {filters.where?.label ?? "Choose a location"}
+        </span>
+        <button
+          type="button"
+          data-testid="filter-chip-where"
+          onClick={() => setPanel(panel === "where" ? null : "where")}
+          className={chipClass(panel === "where")}
+        >
+          Change
+        </button>
       </div>
 
-      <div className="flex gap-2 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <div className="flex flex-wrap items-center gap-2">
         {chips.map((chip) => (
           <button
             key={chip.key}
             type="button"
             data-testid={`filter-chip-${chip.key}`}
-            onClick={() => setPanel(chip.key)}
-            className={cn(
-              "shrink-0 rounded-full border px-3 py-1.5 text-sm font-medium transition",
-              chip.active
-                ? "border-[#167C80] bg-[#167C80] text-white"
-                : "border-[#D7E4E5] bg-white text-[#14383A] hover:border-[#167C80]/50",
-            )}
+            onClick={() => setPanel(panel === chip.key ? null : chip.key)}
+            className={chipClass(chip.active || panel === chip.key)}
           >
             {chip.label}
           </button>
         ))}
+
+        <div className="relative min-w-[12rem] flex-1 basis-full sm:basis-48">
+          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[#6B7C7D]" />
+          <Input
+            value={filters.keyword}
+            onChange={(e) => setFilters({ ...filters, keyword: e.target.value })}
+            placeholder="Search, e.g. football"
+            className="h-9 rounded-full border-[#D7E4E5] bg-white pl-9 pr-9 text-sm"
+            aria-label="Search"
+          />
+          {filters.keyword && (
+            <button
+              type="button"
+              aria-label="Clear search"
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-[#6B7C7D]"
+              onClick={() => setFilters({ ...filters, keyword: "" })}
+            >
+              <X className="size-4" />
+            </button>
+          )}
+        </div>
       </div>
 
-      {panel && (
-        <div className="fixed inset-0 z-[60]" role="dialog" aria-modal="true">
-          <button
-            type="button"
-            aria-label="Close filters"
-            className="absolute inset-0 bg-black/30"
-            onClick={close}
+      {panel === "when" && (
+        <div className="relative z-40">
+          <WhenPopover
+            filters={filters}
+            onApply={(next) => {
+              setFilters(next);
+              close();
+            }}
+            onClose={close}
           />
-          <div
-            data-testid="filter-panel"
-            className="absolute inset-x-0 bottom-0 max-h-[85vh] overflow-hidden rounded-t-3xl bg-white shadow-xl"
-          >
-            <div className="flex items-center justify-between border-b border-[#E3EEEE] px-4 py-3">
-              <h2 className="font-[family-name:var(--font-display)] text-lg font-bold text-[#14383A]">
-                {panelTitles[panel]}
-              </h2>
-              <button
-                type="button"
-                aria-label="Close"
-                onClick={close}
-                className="rounded-full p-2 text-[#6B7C7D] hover:bg-[#F0F7F7]"
-              >
-                <X className="size-5" />
-              </button>
-            </div>
-
-            <div className="overflow-y-auto px-4 py-4 pb-8">
-              {panel === "when" && (
-                <div className="space-y-5">
-                  <div className="grid gap-2">
-                    {whenOptions.map((opt) => (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        onClick={() =>
-                          setFilters({ ...filters, when: opt.id })
-                        }
-                        className={cn(
-                          "rounded-xl border px-4 py-3 text-left text-sm font-medium",
-                          filters.when === opt.id
-                            ? "border-[#167C80] bg-[#E8F4F4] text-[#167C80]"
-                            : "border-[#E3EEEE] bg-white",
-                        )}
-                      >
-                        {opt.label}
-                      </button>
-                    ))}
-                  </div>
-
-                  <div className="space-y-2 border-t border-[#E3EEEE] pt-4">
-                    <p className="text-sm font-semibold text-[#14383A]">
-                      Time of day
-                    </p>
-                    <TimeTimeline
-                      startMinutes={timelineStart}
-                      endMinutes={timelineEnd}
-                      preset={filters.timePreset}
-                      onChange={({
-                        startMinutes,
-                        endMinutes,
-                        preset,
-                        fromPreset,
-                      }) => {
-                        setFilters({
-                          ...filters,
-                          timeStartMinutes: startMinutes,
-                          timeEndMinutes: endMinutes,
-                          timePreset: fromPreset ? preset : null,
-                        });
-                      }}
-                    />
-                    {(filters.timeStartMinutes !== null ||
-                      filters.timePreset !== null) && (
-                      <button
-                        type="button"
-                        className="text-sm font-medium text-[#167C80] underline"
-                        onClick={() =>
-                          setFilters({
-                            ...filters,
-                            timeStartMinutes: null,
-                            timeEndMinutes: null,
-                            timePreset: null,
-                          })
-                        }
-                      >
-                        Clear time range
-                      </button>
-                    )}
-                  </div>
-
-                  <Button
-                    className="w-full bg-[#167C80] hover:bg-[#126568]"
-                    onClick={close}
-                  >
-                    Done
-                  </Button>
-                </div>
-              )}
-
-              {panel === "age" && (
-                <div className="space-y-4">
-                  <p className="text-sm text-[#5A6A6B]">
-                    Multiple ages mean the activity must suit{" "}
-                    <strong className="font-semibold text-[#14383A]">all</strong>{" "}
-                    selected ages.
-                  </p>
-                  <div className="flex flex-wrap gap-2">
-                    {specialAges.map((age) => {
-                      const active = filters.specialAges.includes(age);
-                      return (
-                        <button
-                          key={age}
-                          type="button"
-                          data-testid={`age-special-${age}`}
-                          onClick={() =>
-                            setFilters({
-                              ...filters,
-                              specialAges: active
-                                ? filters.specialAges.filter((a) => a !== age)
-                                : [...filters.specialAges, age],
-                            })
-                          }
-                          className={cn(
-                            "rounded-full border px-3 py-1.5 text-sm font-medium",
-                            active
-                              ? "border-[#F28C5B] bg-[#F28C5B] text-white"
-                              : "border-[#D7E4E5] bg-white",
-                          )}
-                        >
-                          {age}
-                        </button>
-                      );
-                    })}
-                  </div>
-                  <div className="grid grid-cols-4 gap-2 sm:grid-cols-6">
-                    {numericAges.map((age) => {
-                      const active = filters.ages.includes(age);
-                      return (
-                        <button
-                          key={age}
-                          type="button"
-                          data-testid={`age-${age}`}
-                          onClick={() =>
-                            setFilters({
-                              ...filters,
-                              ages: active
-                                ? filters.ages.filter((a) => a !== age)
-                                : [...filters.ages, age].sort((a, b) => b - a),
-                            })
-                          }
-                          className={cn(
-                            "rounded-lg border py-2 text-sm font-medium",
-                            active
-                              ? "border-[#167C80] bg-[#167C80] text-white"
-                              : "border-[#E3EEEE] bg-white",
-                          )}
-                        >
-                          {age}
-                        </button>
-                      );
-                    })}
-                  </div>
-                  <Button
-                    className="w-full bg-[#167C80] hover:bg-[#126568]"
-                    onClick={close}
-                  >
-                    Done
-                  </Button>
-                </div>
-              )}
-
-              {panel === "category" && (
-                <div className="space-y-3">
-                  {categories.map((cat) => {
-                    const checked = filters.categoryIds.includes(cat.id);
-                    return (
-                      <button
-                        key={cat.id}
-                        type="button"
-                        onClick={() =>
-                          setFilters({
-                            ...filters,
-                            categoryIds: checked
-                              ? filters.categoryIds.filter((id) => id !== cat.id)
-                              : [...filters.categoryIds, cat.id],
-                          })
-                        }
-                        className={cn(
-                          "flex w-full items-center gap-3 rounded-xl border px-3 py-3 text-left text-sm font-medium",
-                          checked
-                            ? "border-[#167C80] bg-[#E8F4F4] text-[#167C80]"
-                            : "border-[#E3EEEE] bg-white",
-                        )}
-                      >
-                        <span
-                          aria-hidden
-                          className={cn(
-                            "flex size-5 items-center justify-center rounded border text-xs",
-                            checked
-                              ? "border-[#167C80] bg-[#167C80] text-white"
-                              : "border-[#C9DADB]",
-                          )}
-                        >
-                          {checked ? "✓" : ""}
-                        </span>
-                        {cat.name}
-                      </button>
-                    );
-                  })}
-                  <Button
-                    className="w-full bg-[#167C80] hover:bg-[#126568]"
-                    onClick={close}
-                  >
-                    Done
-                  </Button>
-                </div>
-              )}
-
-              {panel === "more" && (
-                <div className="space-y-3">
-                  {moreOptions.map((opt) => {
-                    const checked = filters.more.includes(opt.id);
-                    return (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        onClick={() =>
-                          setFilters({
-                            ...filters,
-                            more: checked
-                              ? filters.more.filter((t) => t !== opt.id)
-                              : [...filters.more, opt.id],
-                          })
-                        }
-                        className={cn(
-                          "flex w-full items-center gap-3 rounded-xl border px-3 py-3 text-left text-sm font-medium",
-                          checked
-                            ? "border-[#167C80] bg-[#E8F4F4] text-[#167C80]"
-                            : "border-[#E3EEEE] bg-white",
-                        )}
-                      >
-                        <span
-                          aria-hidden
-                          className={cn(
-                            "flex size-5 items-center justify-center rounded border text-xs",
-                            checked
-                              ? "border-[#167C80] bg-[#167C80] text-white"
-                              : "border-[#C9DADB]",
-                          )}
-                        >
-                          {checked ? "✓" : ""}
-                        </span>
-                        {opt.label}
-                      </button>
-                    );
-                  })}
-                  <Button
-                    className="w-full bg-[#167C80] hover:bg-[#126568]"
-                    onClick={close}
-                  >
-                    Done
-                  </Button>
-                </div>
-              )}
-
-              {panel === "where" && (
-                <div className="space-y-3">
-                  <Input
-                    value={whereQuery}
-                    onChange={(e) => setWhereQuery(e.target.value)}
-                    placeholder="Postcode, town or place"
-                    className="h-11 rounded-xl"
-                  />
-                  <div className="grid gap-2">
-                    {locationHits.map((loc) => (
-                      <button
-                        key={loc.label}
-                        type="button"
-                        onClick={() => {
-                          setFilters({ ...filters, where: loc });
-                          setWhereQuery(loc.label);
-                          close();
-                        }}
-                        className={cn(
-                          "rounded-xl border px-4 py-3 text-left text-sm",
-                          filters.where?.label === loc.label
-                            ? "border-[#167C80] bg-[#E8F4F4]"
-                            : "border-[#E3EEEE] bg-white",
-                        )}
-                      >
-                        <span className="font-medium text-[#14383A]">
-                          {loc.label}
-                        </span>
-                        <Badge variant="secondary" className="ml-2 capitalize">
-                          {loc.kind}
-                        </Badge>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
         </div>
       )}
+
+      {panel === "age" && (
+        <FilterPopover title="Age" onClose={close} onApply={close}>
+          <p className="text-sm text-[#5A6A6B]">
+            Multiple ages mean the activity must suit{" "}
+            <strong className="font-semibold text-[#14383A]">all</strong>{" "}
+            selected ages.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {specialAges.map((age) => {
+              const active = filters.specialAges.includes(age);
+              return (
+                <button
+                  key={age}
+                  type="button"
+                  data-testid={`age-special-${age}`}
+                  onClick={() =>
+                    setFilters({
+                      ...filters,
+                      specialAges: active
+                        ? filters.specialAges.filter((a) => a !== age)
+                        : [...filters.specialAges, age],
+                    })
+                  }
+                  className={chipClass(active)}
+                >
+                  {age}
+                </button>
+              );
+            })}
+          </div>
+          <div className="grid grid-cols-4 gap-2 sm:grid-cols-6">
+            {numericAges.map((age) => {
+              const active = filters.ages.includes(age);
+              return (
+                <button
+                  key={age}
+                  type="button"
+                  data-testid={`age-${age}`}
+                  onClick={() =>
+                    setFilters({
+                      ...filters,
+                      ages: active
+                        ? filters.ages.filter((a) => a !== age)
+                        : [...filters.ages, age].sort((a, b) => b - a),
+                    })
+                  }
+                  className={cn(
+                    "rounded-lg border py-2 text-sm font-semibold",
+                    active
+                      ? "border-[#167C80] bg-[#167C80] text-white"
+                      : "border-[#E3EEEE] bg-white text-[#14383A]",
+                  )}
+                >
+                  {age}
+                </button>
+              );
+            })}
+          </div>
+        </FilterPopover>
+      )}
+
+      {panel === "category" && (
+        <FilterPopover title="Category" onClose={close} onApply={close}>
+          <div className="flex flex-wrap gap-2">
+            {categories.map((cat) => {
+              const checked = filters.categoryIds.includes(cat.id);
+              return (
+                <button
+                  key={cat.id}
+                  type="button"
+                  onClick={() =>
+                    setFilters({
+                      ...filters,
+                      categoryIds: checked
+                        ? filters.categoryIds.filter((id) => id !== cat.id)
+                        : [...filters.categoryIds, cat.id],
+                    })
+                  }
+                  className={chipClass(checked)}
+                >
+                  {cat.name}
+                </button>
+              );
+            })}
+          </div>
+        </FilterPopover>
+      )}
+
+      {panel === "more" && (
+        <FilterPopover title="More" onClose={close} onApply={close}>
+          <div className="flex flex-wrap gap-2">
+            {moreOptions.map((opt) => {
+              const checked = filters.more.includes(opt.id);
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() =>
+                    setFilters({
+                      ...filters,
+                      more: checked
+                        ? filters.more.filter((t) => t !== opt.id)
+                        : [...filters.more, opt.id],
+                    })
+                  }
+                  className={chipClass(checked)}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
+        </FilterPopover>
+      )}
+
+      {panel === "where" && (
+        <FilterPopover title="Where" onClose={close} onApply={close}>
+          <Input
+            value={whereQuery}
+            onChange={(e) => setWhereQuery(e.target.value)}
+            placeholder="Postcode, town or place"
+            className="h-10 rounded-xl"
+          />
+          <div className="grid max-h-56 gap-1 overflow-y-auto">
+            {locationHits.map((loc) => (
+              <button
+                key={loc.label}
+                type="button"
+                onClick={() => {
+                  setFilters({ ...filters, where: loc });
+                  setWhereQuery(loc.label);
+                  close();
+                }}
+                className={cn(
+                  "rounded-xl border px-3 py-2.5 text-left text-sm",
+                  filters.where?.label === loc.label
+                    ? "border-[#167C80] bg-[#E8F4F4]"
+                    : "border-[#E3EEEE] bg-white hover:border-[#167C80]/40",
+                )}
+              >
+                <span className="font-medium text-[#14383A]">{loc.label}</span>
+              </button>
+            ))}
+          </div>
+        </FilterPopover>
+      )}
+    </div>
+  );
+}
+
+function FilterPopover({
+  title,
+  onClose,
+  onApply,
+  children,
+}: {
+  title: string;
+  onClose: () => void;
+  onApply: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <div
+      className="relative z-40 w-full max-w-lg rounded-2xl border border-[#D7E4E5] bg-white p-3 shadow-xl"
+      role="dialog"
+      aria-label={title}
+      data-testid="filter-panel"
+    >
+      <div className="mb-3 flex items-center justify-between gap-2">
+        <p className="text-sm font-semibold text-[#14383A]">{title}</p>
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            aria-label={`Apply ${title}`}
+            className="inline-flex size-8 items-center justify-center rounded-lg bg-[#167C80] text-white hover:bg-[#126568]"
+            onClick={onApply}
+          >
+            <Check className="size-4" />
+          </button>
+          <button
+            type="button"
+            aria-label={`Close ${title}`}
+            className="inline-flex size-8 items-center justify-center rounded-lg text-[#6B7C7D] hover:bg-[#F0F7F7]"
+            onClick={onClose}
+          >
+            <X className="size-4" />
+          </button>
+        </div>
+      </div>
+      <div className="space-y-3">{children}</div>
     </div>
   );
 }

@@ -53,6 +53,9 @@ export function ActivityCard({
           >
             {activity.name}
           </Link>
+          <p className="mt-0.5 text-sm text-[#5A6A6B]">
+            {activity.organisationName}
+          </p>
           {when && (
             <p className="mt-1 text-sm font-medium text-[#167C80]">{when}</p>
           )}

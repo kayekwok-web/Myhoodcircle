@@ -2,15 +2,15 @@
 
 import { useMemo } from "react";
 import { ActivityCard } from "@/components/activity/ActivityCard";
-import { Logo } from "@/components/brand/Logo";
 import { AppShell } from "@/components/layout/AppShell";
 import { activities } from "@/lib/data";
-import { defaultFilters } from "@/lib/filters";
+import { useDiscoveryFilters } from "@/store/discovery-filters";
 import { useSavedHydrated, useSavedStore } from "@/store/saved";
 
 export default function SavedPage() {
   const hydrated = useSavedHydrated();
   const ids = useSavedStore((s) => s.ids);
+  const where = useDiscoveryFilters((s) => s.filters.where);
   const saved = useMemo(
     () => activities.filter((a) => ids.includes(a.id)),
     [ids],
@@ -18,11 +18,10 @@ export default function SavedPage() {
 
   return (
     <AppShell>
-      <div className="space-y-5">
-        <Logo />
+      <div className="mx-auto max-w-2xl space-y-5">
         <header>
           <h1 className="font-[family-name:var(--font-display)] text-3xl font-bold text-[#14383A]">
-            Saved
+            Saved / Useful
           </h1>
           <p className="mt-2 text-sm text-[#5A6A6B]">
             Your useful activities — hearts save for later. This is not a social
@@ -49,7 +48,7 @@ export default function SavedPage() {
               <ActivityCard
                 key={activity.id}
                 activity={activity}
-                where={defaultFilters.where}
+                where={where}
               />
             ))}
           </div>
