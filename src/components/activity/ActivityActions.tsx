@@ -2,7 +2,7 @@
 
 import { Heart, Share2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { useSavedStore } from "@/store/saved";
+import { useSavedHydrated, useSavedStore } from "@/store/saved";
 import { cn } from "@/lib/utils";
 
 export function ActivityActions({
@@ -14,6 +14,7 @@ export function ActivityActions({
   name: string;
   path: string;
 }) {
+  const hydrated = useSavedHydrated();
   const saved = useSavedStore((s) => s.ids.includes(activityId));
   const toggle = useSavedStore((s) => s.toggle);
 
@@ -37,17 +38,26 @@ export function ActivityActions({
         variant="outline"
         size="icon"
         aria-label={saved ? "Remove from saved" : "Save activity"}
-        onClick={() => toggle(activityId)}
+        aria-pressed={saved}
+        disabled={!hydrated}
+        onClick={() => {
+          if (!hydrated) return;
+          toggle(activityId);
+        }}
         className="border-[#D7E4E5]"
       >
-        <Heart className={cn(saved && "fill-[#F28C5B] text-[#F28C5B]")} />
+        <Heart
+          className={cn(
+            hydrated && saved && "fill-[#F28C5B] text-[#F28C5B]",
+          )}
+        />
       </Button>
       <Button
         type="button"
         variant="outline"
         size="icon"
         aria-label="Share"
-        onClick={onShare}
+        onClick={() => void onShare()}
         className="border-[#D7E4E5]"
       >
         <Share2 />

@@ -1,7 +1,8 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { create } from "zustand";
-import { persist } from "zustand/middleware";
+import { createJSONStorage, persist } from "zustand/middleware";
 
 interface SavedState {
   ids: string[];
@@ -21,6 +22,39 @@ export const useSavedStore = create<SavedState>()(
         })),
       has: (id) => get().ids.includes(id),
     }),
-    { name: "mhc-saved-activities" },
+    {
+      name: "mhc-saved-activities",
+      storage: createJSONStorage(() => localStorage),
+      skipHydration: true,
+    },
   ),
 );
+
+/** Wait for localStorage rehydrate so Saved / heart UI is not overwritten. */
+export function useSavedHydrated(): boolean {
+  const [hydrated, setHydrated] = useState(false);
+
+  useEffect(() => {
+    const api = useSavedStore.persist;
+    if (!api) {
+      setHydrated(true);
+      return;
+    }
+
+    const unsub = api.onFinishHydration(() => {
+      setHydrated(true);
+    });
+
+    if (api.hasHydrated()) {
+      setHydrated(true);
+    } else {
+      void Promise.resolve(api.rehydrate()).then(() => {
+        setHydrated(true);
+      });
+    }
+
+    return unsub;
+  }, []);
+
+  return hydrated;
+}

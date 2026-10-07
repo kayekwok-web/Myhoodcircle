@@ -6,9 +6,10 @@ import { Logo } from "@/components/brand/Logo";
 import { AppShell } from "@/components/layout/AppShell";
 import { activities } from "@/lib/data";
 import { defaultFilters } from "@/lib/filters";
-import { useSavedStore } from "@/store/saved";
+import { useSavedHydrated, useSavedStore } from "@/store/saved";
 
 export default function SavedPage() {
+  const hydrated = useSavedHydrated();
   const ids = useSavedStore((s) => s.ids);
   const saved = useMemo(
     () => activities.filter((a) => ids.includes(a.id)),
@@ -29,7 +30,11 @@ export default function SavedPage() {
           </p>
         </header>
 
-        {saved.length === 0 ? (
+        {!hydrated ? (
+          <div className="rounded-2xl border border-[#E3EEEE] bg-white/70 px-4 py-10 text-center text-sm text-[#5A6A6B]">
+            Loading saved activities…
+          </div>
+        ) : saved.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-[#C9DADB] bg-white/70 px-4 py-10 text-center">
             <p className="font-[family-name:var(--font-display)] text-lg font-bold text-[#14383A]">
               Nothing saved yet

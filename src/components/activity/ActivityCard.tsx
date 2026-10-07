@@ -10,7 +10,7 @@ import {
 } from "@/lib/filters";
 import { activityPath } from "@/lib/data";
 import type { Activity, SearchLocation } from "@/lib/types";
-import { useSavedStore } from "@/store/saved";
+import { useSavedHydrated, useSavedStore } from "@/store/saved";
 import { cn } from "@/lib/utils";
 
 export function ActivityCard({
@@ -22,6 +22,7 @@ export function ActivityCard({
   where: SearchLocation | null;
   distanceMiles?: number;
 }) {
+  const hydrated = useSavedHydrated();
   const saved = useSavedStore((s) => s.ids.includes(activity.id));
   const toggle = useSavedStore((s) => s.toggle);
   const when = formatOccurrenceLabel(activity);
@@ -59,18 +60,33 @@ export function ActivityCard({
         <div className="flex shrink-0 gap-1">
           <button
             type="button"
+            data-testid={`save-${activity.id}`}
             aria-label={saved ? "Remove from saved" : "Save activity"}
-            onClick={() => toggle(activity.id)}
-            className="rounded-full p-2 text-[#6B7C7D] transition hover:bg-[#F0F7F7] hover:text-[#167C80]"
+            aria-pressed={saved}
+            disabled={!hydrated}
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              if (!hydrated) return;
+              toggle(activity.id);
+            }}
+            className="rounded-full p-2 text-[#6B7C7D] transition hover:bg-[#F0F7F7] hover:text-[#167C80] disabled:opacity-40"
           >
             <Heart
-              className={cn("size-5", saved && "fill-[#F28C5B] text-[#F28C5B]")}
+              className={cn(
+                "size-5",
+                hydrated && saved && "fill-[#F28C5B] text-[#F28C5B]",
+              )}
             />
           </button>
           <button
             type="button"
             aria-label="Share activity"
-            onClick={onShare}
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              void onShare();
+            }}
             className="rounded-full p-2 text-[#6B7C7D] transition hover:bg-[#F0F7F7] hover:text-[#167C80]"
           >
             <Share2 className="size-5" />
