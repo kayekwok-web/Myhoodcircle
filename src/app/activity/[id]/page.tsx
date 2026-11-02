@@ -1,11 +1,10 @@
-import { ArrowLeft } from "lucide-react";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ActivityActions } from "@/components/activity/ActivityActions";
+import { ActivityBackLink } from "@/components/activity/ActivityBackLink";
 import { ActivityQr } from "@/components/activity/ActivityQr";
+import { ActivitySourcePanel } from "@/components/activity/ActivitySourcePanel";
 import { AgeRules } from "@/components/activity/AgeRules";
 import { PlaceList } from "@/components/activity/PlaceList";
-import { UsefulLinks } from "@/components/activity/UsefulLinks";
 import { AppShell } from "@/components/layout/AppShell";
 import {
   activityPath,
@@ -35,15 +34,9 @@ export default async function ActivityPage({
 
   return (
     <AppShell>
-      <div className="space-y-5">
-        <div className="flex items-center justify-between gap-3">
-          <Link
-            href="/"
-            className="inline-flex items-center gap-1.5 text-sm font-medium text-[#167C80]"
-          >
-            <ArrowLeft className="size-4" />
-            Back
-          </Link>
+      <div className="mx-auto max-w-3xl space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <ActivityBackLink />
           <ActivityActions
             activityId={activity.id}
             name={activity.name}
@@ -116,12 +109,11 @@ export default async function ActivityPage({
           <PlaceList places={activity.places} />
         </section>
 
-        <section>
-          <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-[#6B7C7D]">
-            Useful links
-          </h2>
-          <UsefulLinks links={activity.links} />
-        </section>
+        <ActivitySourcePanel
+          activityName={activity.name}
+          organisationName={activity.organisationName}
+          links={activity.links}
+        />
 
         <ActivityQr path={path} title={activity.name} />
       </div>
