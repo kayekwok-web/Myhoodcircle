@@ -164,6 +164,8 @@ export interface FilterState {
   ages: number[];
   specialAges: ("18+" | "60+" | "65+")[];
   categoryIds: string[];
+  /** Free-text when Category "Other" is selected. */
+  otherCategoryText: string;
   more: AccessibilityTag[];
   keyword: string;
   where: SearchLocation | null;

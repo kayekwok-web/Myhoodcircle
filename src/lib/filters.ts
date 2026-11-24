@@ -200,6 +200,21 @@ export function filterActivities(
         .toLowerCase();
       if (!hay.includes(q)) return false;
     }
+    if (
+      filters.categoryIds.includes("cat-other") &&
+      filters.otherCategoryText.trim()
+    ) {
+      const q = filters.otherCategoryText.trim().toLowerCase();
+      const hay = [
+        activity.name,
+        ...activity.keywords,
+        activity.suitableForText ?? "",
+        activity.organisationName,
+      ]
+        .join(" ")
+        .toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
     return true;
   });
 
@@ -291,6 +306,7 @@ export function createDefaultFilters(now = new Date()): FilterState {
     ages: [],
     specialAges: [],
     categoryIds: [],
+    otherCategoryText: "",
     more: [],
     keyword: "",
     where: defaultWhere,

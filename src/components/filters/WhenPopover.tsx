@@ -3,6 +3,7 @@
 import { Check, ChevronLeft, ChevronRight, X } from "lucide-react";
 import { useMemo, useState } from "react";
 import { TimeTimeline } from "@/components/filters/TimeTimeline";
+import { createDefaultFilters } from "@/lib/filters";
 import {
   addDaysKey,
   defaultTimeForDates,
@@ -16,7 +17,6 @@ const WEEKDAYS = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
 
 function monthMatrix(viewYear: number, viewMonth: number): (string | null)[][] {
   const first = new Date(viewYear, viewMonth, 1);
-  // Monday-first index
   const startPad = (first.getDay() + 6) % 7;
   const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
   const cells: (string | null)[] = [];
@@ -33,12 +33,17 @@ function monthMatrix(viewYear: number, viewMonth: number): (string | null)[][] {
 export function WhenPopover({
   filters,
   onApply,
-  onClose,
+  onReset,
+  embedded = false,
 }: {
   filters: FilterState;
   onApply: (next: FilterState) => void;
-  onClose: () => void;
+  /** Cross: cancel selections and reset to today + current time. */
+  onReset: () => void;
+  /** When true, render without outer card chrome (used in stacked filter screen). */
+  embedded?: boolean;
 }) {
+  const defaults = createDefaultFilters();
   const today = toDateKey(new Date());
   const [dateStart, setDateStart] = useState<string | null>(filters.dateStart);
   const [dateEnd, setDateEnd] = useState<string | null>(filters.dateEnd);
@@ -74,6 +79,19 @@ export function WhenPopover({
     setPreset(null);
   }
 
+  function resetToTodayNow() {
+    setDateStart(defaults.dateStart);
+    setDateEnd(defaults.dateEnd);
+    setTimeStart(defaults.timeStartMinutes ?? 0);
+    setTimeEnd(defaults.timeEndMinutes ?? 24 * 60);
+    setPreset(null);
+    if (defaults.dateStart) {
+      const [y, m] = defaults.dateStart.split("-").map(Number);
+      setCursor({ year: y, month: m - 1 });
+    }
+    onReset();
+  }
+
   function onDayClick(key: string) {
     if (!dateStart || (dateStart && dateEnd)) {
       setDateStart(key);
@@ -81,7 +99,6 @@ export function WhenPopover({
       applyDateDefaults(key, null);
       return;
     }
-    // Second click → end date (allow same day)
     if (key < dateStart) {
       setDateStart(key);
       setDateEnd(dateStart);
@@ -105,21 +122,16 @@ export function WhenPopover({
     return false;
   }
 
-  return (
-    <div
-      className="w-[min(100vw-2rem,22rem)] rounded-2xl border border-[#D7E4E5] bg-white p-3 shadow-xl"
-      data-testid="when-popover"
-      role="dialog"
-      aria-label="When"
-    >
+  const body = (
+    <>
       <div className="mb-3 flex items-center justify-between gap-2">
         <p className="text-sm font-semibold text-[#14383A]">When</p>
         <div className="flex items-center gap-1">
           <button
             type="button"
-            aria-label="Apply when filter"
+            aria-label="Confirm when filter"
             data-testid="when-apply"
-            className="inline-flex size-8 items-center justify-center rounded-lg bg-[#167C80] text-white hover:bg-[#126568]"
+            className="inline-flex size-10 items-center justify-center rounded-lg bg-[#167C80] text-white hover:bg-[#126568]"
             onClick={() =>
               onApply({
                 ...filters,
@@ -135,10 +147,10 @@ export function WhenPopover({
           </button>
           <button
             type="button"
-            aria-label="Close when filter"
-            data-testid="when-close"
-            className="inline-flex size-8 items-center justify-center rounded-lg text-[#6B7C7D] hover:bg-[#F0F7F7]"
-            onClick={onClose}
+            aria-label="Reset when filter to today"
+            data-testid="when-reset"
+            className="inline-flex size-10 items-center justify-center rounded-lg text-[#6B7C7D] hover:bg-[#F0F7F7]"
+            onClick={resetToTodayNow}
           >
             <X className="size-4" />
           </button>
@@ -254,7 +266,12 @@ export function WhenPopover({
             startMinutes={timeStart}
             endMinutes={timeEnd}
             preset={preset}
-            onChange={({ startMinutes, endMinutes, preset: nextPreset, fromPreset }) => {
+            onChange={({
+              startMinutes,
+              endMinutes,
+              preset: nextPreset,
+              fromPreset,
+            }) => {
               setTimeStart(startMinutes);
               setTimeEnd(endMinutes);
               setPreset(fromPreset ? nextPreset : null);
@@ -262,6 +279,25 @@ export function WhenPopover({
           />
         </div>
       </div>
+    </>
+  );
+
+  if (embedded) {
+    return (
+      <div data-testid="when-popover" className="space-y-1">
+        {body}
+      </div>
+    );
+  }
+
+  return (
+    <div
+      className="w-[min(100vw-2rem,22rem)] rounded-2xl border border-[#D7E4E5] bg-white p-3 shadow-xl"
+      data-testid="when-popover"
+      role="dialog"
+      aria-label="When"
+    >
+      {body}
     </div>
   );
 }
