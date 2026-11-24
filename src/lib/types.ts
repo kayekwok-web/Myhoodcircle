@@ -129,7 +129,6 @@ export interface Organisation {
   id: string;
   name: string;
   email: string;
-  managementToken: string;
 }
 
 export interface Coupon {

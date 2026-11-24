@@ -41,9 +41,8 @@ cp .env.example .env.local
 | Saturday Art Club | Recurring + age pricing rules |
 | Junior Football Coaching | Ages 5–10 |
 
-Org management demo link:
-
-`/manage/mhc-mgmt-greening-b91e4d10`
+Organisation management links use secret tokens from environment variables
+(`MHC_MGMT_TOKEN_*`). They are not shipped in the public demo seed data.
 
 ## Stack
 

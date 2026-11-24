@@ -2,12 +2,13 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import { AppShell } from "@/components/layout/AppShell";
 import { Button } from "@/components/ui/button";
-import { activities, activityPath, organisations } from "@/lib/data";
+import { activities, activityPath } from "@/lib/data";
 import {
   formatAgeLabel,
   formatOccurrenceLabel,
   formatRepeatLabel,
 } from "@/lib/filters";
+import { organisationForManagementToken } from "@/lib/org-management";
 
 export default async function ManagePage({
   params,
@@ -15,7 +16,7 @@ export default async function ManagePage({
   params: Promise<{ token: string }>;
 }) {
   const { token } = await params;
-  const org = organisations.find((o) => o.managementToken === token);
+  const org = organisationForManagementToken(token);
   if (!org) notFound();
 
   const orgActivities = activities.filter(

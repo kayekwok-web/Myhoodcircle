@@ -19,25 +19,21 @@ export const organisations: Organisation[] = [
     id: "org-cromer",
     name: "Cromer Carnival Committee",
     email: "info@cromercarnival.example",
-    managementToken: "mhc-mgmt-cromer-7f3a9c2e",
   },
   {
     id: "org-greening",
     name: "Greening Wymondham",
     email: "hello@greeningwymondham.example",
-    managementToken: "mhc-mgmt-greening-b91e4d10",
   },
   {
     id: "org-artclub",
     name: "Wymondham Community Arts",
     email: "arts@wymondham.example",
-    managementToken: "mhc-mgmt-arts-44c0aa18",
   },
   {
     id: "org-football",
     name: "Norfolk Junior Football",
     email: "coach@njf.example",
-    managementToken: "mhc-mgmt-njf-91bb2201",
   },
 ];
 
