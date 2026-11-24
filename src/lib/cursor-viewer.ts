@@ -1,34 +1,36 @@
 import "server-only";
 import { getIdentity } from "../../cursor/identity";
 
+export type CursorPerson = {
+  email: string;
+  name: string;
+  sub: string;
+};
+
 /**
- * For organiser privileges: the MHC email must match the signed-in Cursor
- * viewer's verified email. That proves mailbox ownership via Cursor sign-in
- * (no client-visible codes, no self-asserted domain alone).
+ * Private/team apps always have a Cursor-signed viewer. MHC accounts must use
+ * that verified email — never a client-chosen address that was never proven.
  */
-export async function requireCursorEmailMatch(
+export async function requireCursorPerson(
   request: Request,
-  email: string,
-): Promise<{ ok: true } | { ok: false; error: string }> {
+): Promise<{ ok: true; person: CursorPerson } | { ok: false; error: string }> {
   const identity = await getIdentity(request);
   if (!identity.verified) {
     return {
       ok: false,
-      error:
-        "Sign in to Cursor to create or use an organiser account.",
+      error: "Sign in to Cursor to continue.",
     };
   }
-  // Hosted apps must never accept the local simulated viewer.
   if (identity.simulated && process.env.CURSOR_APP_ID) {
     return {
       ok: false,
-      error: "Sign in to Cursor to create or use an organiser account.",
+      error: "Sign in to Cursor to continue.",
     };
   }
   if (identity.kind !== "person") {
     return {
       ok: false,
-      error: "Organiser actions need a signed-in Cursor person, not an API key.",
+      error: "This action needs a signed-in Cursor person, not an API key.",
     };
   }
   if (!identity.emailVerified || !identity.email.trim()) {
@@ -37,13 +39,27 @@ export async function requireCursorEmailMatch(
       error: "Your Cursor account needs a verified email address.",
     };
   }
-  if (
-    identity.email.trim().toLowerCase() !== email.trim().toLowerCase()
-  ) {
+  return {
+    ok: true,
+    person: {
+      email: identity.email.trim().toLowerCase(),
+      name: identity.name?.trim() || "",
+      sub: identity.sub,
+    },
+  };
+}
+
+export async function requireCursorEmailMatch(
+  request: Request,
+  email: string,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const person = await requireCursorPerson(request);
+  if (!person.ok) return person;
+  if (person.person.email !== email.trim().toLowerCase()) {
     return {
       ok: false,
       error:
-        "Organiser email must match the email on your signed-in Cursor account.",
+        "Account email must match the email on your signed-in Cursor account.",
     };
   }
   return { ok: true };

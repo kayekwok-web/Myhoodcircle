@@ -25,7 +25,6 @@ type AuthResponse = {
 
 export default function AccountPage() {
   const [asOrganiser, setAsOrganiser] = useState(false);
-  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [postcode, setPostcode] = useState("");
@@ -52,7 +51,7 @@ export default function AccountPage() {
       const loginRes = await fetch("/api/auth/login", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({ password }),
       });
       const loginData = (await loginRes.json()) as AuthResponse;
       if (loginRes.ok && loginData.user) {
@@ -66,7 +65,6 @@ export default function AccountPage() {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
-          email,
           password,
           displayName,
           postcode: postcode || undefined,
@@ -81,7 +79,6 @@ export default function AccountPage() {
         return;
       }
 
-      // Same message whether login failed or email already exists.
       setError(
         registerData.error ??
           loginData.error ??
@@ -108,9 +105,8 @@ export default function AccountPage() {
             Account
           </h1>
           <p className="mt-2 text-sm text-[#5A6A6B]">
-            Email and password — quick for everyone. Organisers must use the
-            same verified work email as their Cursor sign-in, on an MHC-approved
-            domain.
+            Your MHC account uses the verified email on your Cursor sign-in.
+            Organisers also need that email’s domain on the MHC approved list.
           </p>
         </header>
 
@@ -165,27 +161,16 @@ export default function AccountPage() {
             onSubmit={(e) => void onSubmit(e)}
             className="space-y-4 rounded-2xl border border-[#E3EEEE] bg-white p-4"
           >
-            <div className="space-y-2">
-              <Label htmlFor="email">Email</Label>
-              <Input
-                id="email"
-                type="email"
-                autoComplete="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder={
-                  asOrganiser ? "you@organisation.gov.uk" : "you@example.com"
-                }
-                className="h-11 rounded-xl"
-              />
-            </div>
+            <p className="rounded-xl bg-[#E8F4F4] px-3 py-2 text-sm text-[#14383A]">
+              Email comes from your Cursor account automatically — you only set
+              a password for MHC.
+            </p>
             <div className="space-y-2">
               <Label htmlFor="password">Password</Label>
               <Input
                 id="password"
                 type="password"
-                autoComplete="current-password"
+                autoComplete="new-password"
                 required
                 minLength={8}
                 value={password}
@@ -223,9 +208,8 @@ export default function AccountPage() {
               <span>
                 <strong>I am an organiser</strong>
                 <br />
-                Use the same work email as your Cursor account, on a domain MHC
-                has approved. That match is what verifies organisation
-                membership.
+                Only works when your Cursor email domain is on the MHC approved
+                list. Organisation name is locked to that domain.
               </span>
             </label>
 

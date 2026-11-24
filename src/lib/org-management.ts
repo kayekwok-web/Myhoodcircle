@@ -1,3 +1,4 @@
+import { timingSafeEqual } from "node:crypto";
 import { organisations } from "@/lib/data";
 import type { Organisation } from "@/lib/types";
 
@@ -18,6 +19,17 @@ const TOKEN_ENV_BY_ORG_ID: Record<string, string> = {
   "org-football": "MHC_MGMT_TOKEN_FOOTBALL",
 };
 
+function tokensEqual(a: string, b: string): boolean {
+  const left = Buffer.from(a);
+  const right = Buffer.from(b);
+  if (left.length !== right.length) return false;
+  try {
+    return timingSafeEqual(left, right);
+  } catch {
+    return false;
+  }
+}
+
 export function organisationForManagementToken(
   token: string,
 ): Organisation | undefined {
@@ -27,8 +39,8 @@ export function organisationForManagementToken(
   for (const org of organisations) {
     const envName = TOKEN_ENV_BY_ORG_ID[org.id];
     if (!envName) continue;
-    const expected = process.env[envName];
-    if (expected && expected === trimmed) return org;
+    const expected = process.env[envName]?.trim();
+    if (expected && tokensEqual(expected, trimmed)) return org;
   }
   return undefined;
 }
