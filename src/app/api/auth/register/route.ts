@@ -5,16 +5,24 @@ import {
   isLikelyWorkEmail,
   emailDomain,
 } from "@/lib/auth";
-import { clientKey, isRateLimited } from "@/lib/rate-limit";
+import {
+  emailRateKey,
+  isRateLimited,
+  routeRateKey,
+} from "@/lib/rate-limit";
+
+const GENERIC_AUTH_ERROR = "Email or password is incorrect.";
+const GENERIC_CREATE_ERROR = "Could not create account.";
 
 export async function POST(request: Request) {
   try {
-    if (isRateLimited(clientKey(request, "register"), 8, 60_000)) {
+    if (isRateLimited(routeRateKey("register"), 40, 60_000)) {
       return NextResponse.json(
-        { error: "Too many sign-up attempts. Try again in a minute." },
+        { error: "Too many attempts. Try again in a minute." },
         { status: 429 },
       );
     }
+
     const body = (await request.json()) as {
       email?: string;
       password?: string;
@@ -24,6 +32,14 @@ export async function POST(request: Request) {
     };
     const email = body.email?.trim() ?? "";
     const password = body.password ?? "";
+
+    if (isRateLimited(emailRateKey("register", email), 5, 60_000)) {
+      return NextResponse.json(
+        { error: "Too many attempts. Try again in a minute." },
+        { status: 429 },
+      );
+    }
+
     if (!email || !password) {
       return NextResponse.json(
         { error: "Email and password are required." },
@@ -45,34 +61,34 @@ export async function POST(request: Request) {
         { status: 400 },
       );
     }
-    const { user, emailVerifyToken } = await createUser({
-      email,
-      password,
-      displayName: body.displayName,
-      postcode: body.postcode,
-      asOrganiser: body.asOrganiser,
-    });
-    await setSessionCookie(user);
-    return NextResponse.json({
-      user,
-      emailVerifyToken,
-      message: user.orgVerified
-        ? `Verified member of ${emailDomain(email)}`
-        : emailVerifyToken
-          ? "Account created. Confirm your email with the verification code to finish organiser setup."
+
+    try {
+      const user = await createUser({
+        email,
+        password,
+        displayName: body.displayName,
+        postcode: body.postcode,
+        asOrganiser: body.asOrganiser,
+      });
+      await setSessionCookie(user);
+      return NextResponse.json({
+        user,
+        message: user.orgVerified
+          ? `Verified member of ${emailDomain(email)}`
           : "Account created",
-    });
-  } catch (error) {
-    const message =
-      error instanceof Error ? error.message : "Could not create account.";
-    const status = /unique|duplicate/i.test(message) ? 409 : 400;
-    return NextResponse.json(
-      {
-        error: /unique|duplicate/i.test(message)
-          ? "An account with that email already exists."
-          : message,
-      },
-      { status },
-    );
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : GENERIC_CREATE_ERROR;
+      // Do not reveal whether the email is already registered.
+      if (/unique|duplicate/i.test(message)) {
+        return NextResponse.json({ error: GENERIC_AUTH_ERROR }, { status: 401 });
+      }
+      return NextResponse.json(
+        { error: message || GENERIC_CREATE_ERROR },
+        { status: 400 },
+      );
+    }
+  } catch {
+    return NextResponse.json({ error: GENERIC_CREATE_ERROR }, { status: 500 });
   }
 }

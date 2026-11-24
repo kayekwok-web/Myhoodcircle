@@ -1,8 +1,10 @@
+import { createHash } from "node:crypto";
+
 type Bucket = { count: number; resetAt: number };
 
 const buckets = new Map<string, Bucket>();
 
-/** Simple in-memory rate limit (per process). Returns true when the caller is over the limit. */
+/** Simple in-memory rate limit (per process). Returns true when over the limit. */
 export function isRateLimited(
   key: string,
   limit: number,
@@ -18,11 +20,14 @@ export function isRateLimited(
   return bucket.count > limit;
 }
 
-export function clientKey(request: Request, suffix: string): string {
-  const forwarded = request.headers.get("x-forwarded-for");
-  const ip =
-    forwarded?.split(",")[0]?.trim() ||
-    request.headers.get("x-real-ip") ||
-    "local";
-  return `${suffix}:${ip}`;
+/** Stable key from email — not client IP headers (those can be spoofed). */
+export function emailRateKey(suffix: string, email: string): string {
+  const normalized = email.trim().toLowerCase() || "unknown";
+  const digest = createHash("sha256").update(normalized).digest("hex").slice(0, 24);
+  return `${suffix}:email:${digest}`;
+}
+
+/** Coarse global bucket for a route (ignores forged forwarding headers). */
+export function routeRateKey(suffix: string): string {
+  return `${suffix}:global`;
 }

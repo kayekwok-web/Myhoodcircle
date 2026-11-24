@@ -18,7 +18,6 @@ export interface SessionUser {
   role: UserRole;
   orgDomain: string | null;
   orgVerified: boolean;
-  emailVerified: boolean;
 }
 
 type UserRow = {
@@ -30,7 +29,6 @@ type UserRow = {
   role: UserRole;
   org_domain: string | null;
   org_verified: boolean;
-  email_verified_at: string | null;
 };
 
 type GlobalAuth = typeof globalThis & {
@@ -84,7 +82,11 @@ export function isLikelyWorkEmail(email: string): boolean {
   return !consumer.has(domain);
 }
 
-/** Optional admin allowlist (comma-separated domains) trusted without a pasted token. */
+/**
+ * Admin-trusted organiser domains (comma-separated env).
+ * Organiser "verified" status is only granted for these domains — never via
+ * a client-visible code or self-assertion alone.
+ */
 export function organiserAllowlist(): Set<string> {
   const raw = process.env.MHC_ORGANISER_DOMAINS?.trim() ?? "";
   if (!raw) return new Set();
@@ -94,6 +96,10 @@ export function organiserAllowlist(): Set<string> {
       .map((d) => d.trim().toLowerCase())
       .filter(Boolean),
   );
+}
+
+export function isAllowlistedOrganiserDomain(domain: string): boolean {
+  return organiserAllowlist().has(domain.trim().toLowerCase());
 }
 
 export async function hashPassword(password: string): Promise<string> {
@@ -120,7 +126,6 @@ export async function verifyPassword(
 }
 
 function rowToUser(row: UserRow): SessionUser {
-  const emailVerified = Boolean(row.email_verified_at);
   return {
     id: row.id,
     email: row.email,
@@ -128,15 +133,8 @@ function rowToUser(row: UserRow): SessionUser {
     postcode: row.postcode,
     role: row.role,
     orgDomain: row.org_domain,
-    orgVerified: Boolean(row.org_verified) && emailVerified,
-    emailVerified,
+    orgVerified: Boolean(row.org_verified),
   };
-}
-
-function newEmailVerifyToken(): { token: string; hash: string } {
-  const token = randomBytes(24).toString("hex");
-  const hash = createHash("sha256").update(token).digest("hex");
-  return { token, hash };
 }
 
 export async function createUser(input: {
@@ -145,7 +143,7 @@ export async function createUser(input: {
   displayName?: string;
   postcode?: string;
   asOrganiser?: boolean;
-}): Promise<{ user: SessionUser; emailVerifyToken: string | null }> {
+}): Promise<SessionUser> {
   const email = input.email.trim().toLowerCase();
   const domain = emailDomain(email);
   const asOrganiser = Boolean(input.asOrganiser);
@@ -154,33 +152,19 @@ export async function createUser(input: {
       "Organiser accounts need a work email (not Gmail/Yahoo/etc.).",
     );
   }
+  if (asOrganiser && !isAllowlistedOrganiserDomain(domain)) {
+    throw new Error(
+      "That email domain is not enabled for organisers. Ask the MHC admin to add it.",
+    );
+  }
   const role: UserRole = asOrganiser ? "organiser" : "user";
   const orgDomain = asOrganiser ? domain : null;
-  const allowlisted =
-    asOrganiser && Boolean(domain) && organiserAllowlist().has(domain);
-
-  let emailVerifyToken: string | null = null;
-  let emailVerifyHash: string | null = null;
-  let emailVerifiedAt: string | null = null;
-  let orgVerified = false;
-
-  if (allowlisted) {
-    emailVerifiedAt = new Date().toISOString();
-    orgVerified = true;
-  } else {
-    const issued = newEmailVerifyToken();
-    emailVerifyToken = issued.token;
-    emailVerifyHash = issued.hash;
-  }
-
+  const orgVerified = asOrganiser && isAllowlistedOrganiserDomain(domain);
   const passwordHash = await hashPassword(input.password);
   const rows = await sql<UserRow>(
-    `insert into users (
-       email, password_hash, display_name, postcode, role, org_domain, org_verified,
-       email_verify_token_hash, email_verified_at
-     )
-     values ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-     returning id, email, password_hash, display_name, postcode, role, org_domain, org_verified, email_verified_at`,
+    `insert into users (email, password_hash, display_name, postcode, role, org_domain, org_verified)
+     values ($1, $2, $3, $4, $5, $6, $7)
+     returning id, email, password_hash, display_name, postcode, role, org_domain, org_verified`,
     [
       email,
       passwordHash,
@@ -189,37 +173,9 @@ export async function createUser(input: {
       role,
       orgDomain,
       orgVerified,
-      emailVerifyHash,
-      emailVerifiedAt,
     ],
   );
-  return { user: rowToUser(rows[0]), emailVerifyToken };
-}
-
-export async function verifyEmailToken(
-  email: string,
-  token: string,
-): Promise<SessionUser | null> {
-  const hash = createHash("sha256").update(token.trim()).digest("hex");
-  const rows = await sql<UserRow>(
-    `select id, email, password_hash, display_name, postcode, role, org_domain, org_verified, email_verified_at
-     from users where email = $1 and email_verify_token_hash = $2 limit 1`,
-    [email.trim().toLowerCase(), hash],
-  );
-  if (!rows[0]) return null;
-  const updated = await sql<UserRow>(
-    `update users
-     set email_verified_at = now(),
-         email_verify_token_hash = null,
-         org_verified = case
-           when role = 'organiser' and org_domain is not null then true
-           else org_verified
-         end
-     where id = $1
-     returning id, email, password_hash, display_name, postcode, role, org_domain, org_verified, email_verified_at`,
-    [rows[0].id],
-  );
-  return updated[0] ? rowToUser(updated[0]) : null;
+  return rowToUser(rows[0]);
 }
 
 export async function authenticateUser(
@@ -227,7 +183,7 @@ export async function authenticateUser(
   password: string,
 ): Promise<SessionUser | null> {
   const rows = await sql<UserRow>(
-    `select id, email, password_hash, display_name, postcode, role, org_domain, org_verified, email_verified_at
+    `select id, email, password_hash, display_name, postcode, role, org_domain, org_verified
      from users where email = $1 limit 1`,
     [email.trim().toLowerCase()],
   );
@@ -271,7 +227,7 @@ export async function getSessionUser(): Promise<SessionUser | null> {
     const id = String(payload.sub ?? "");
     if (!id) return null;
     const rows = await sql<UserRow>(
-      `select id, email, password_hash, display_name, postcode, role, org_domain, org_verified, email_verified_at
+      `select id, email, password_hash, display_name, postcode, role, org_domain, org_verified
        from users where id = $1 limit 1`,
       [id],
     );
@@ -286,7 +242,7 @@ export async function requireOrganiser(): Promise<SessionUser> {
   if (!user) throw new Error("Please sign in first.");
   if (user.role !== "organiser" || !user.orgVerified) {
     throw new Error(
-      "Only organisers with a confirmed work email can create activities.",
+      "Only organisers from an approved work-email domain can create activities.",
     );
   }
   return user;
