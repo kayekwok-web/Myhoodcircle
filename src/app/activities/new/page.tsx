@@ -35,6 +35,7 @@ type Me = {
 export default function CreateActivityPage() {
   const router = useRouter();
   const [me, setMe] = useState<Me | null | undefined>(undefined);
+  const [step, setStep] = useState<"details" | "map">("details");
   const [name, setName] = useState("");
   const [organisationName, setOrganisationName] = useState("");
   const [keywords, setKeywords] = useState("");
@@ -59,10 +60,28 @@ export default function CreateActivityPage() {
       .catch(() => setMe(null));
   }, []);
 
-  async function onSubmit(e: React.FormEvent) {
+  function onDetailsContinue(e: React.FormEvent) {
     e.preventDefault();
-    setBusy(true);
     setError(null);
+    if (!name.trim()) {
+      setError("Enter an activity name to continue.");
+      return;
+    }
+    if (!organisationName.trim()) {
+      setError("Enter an organisation name to continue.");
+      return;
+    }
+    setStep("map");
+  }
+
+  async function onPublish(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    if (pins.length === 0) {
+      setError("Add at least one map pin before publishing.");
+      return;
+    }
+    setBusy(true);
     try {
       const res = await fetch("/api/activities", {
         method: "POST",
@@ -133,110 +152,158 @@ export default function CreateActivityPage() {
 
   return (
     <AppShell>
-      <form
-        onSubmit={(e) => void onSubmit(e)}
-        className="mx-auto max-w-2xl space-y-6"
-      >
+      <div className="mx-auto max-w-2xl space-y-6">
         <header className="space-y-2">
           <h1 className="font-[family-name:var(--font-display)] text-3xl font-bold text-[#14383A]">
             Create activity
           </h1>
           <p className="text-sm text-[#5A6A6B]">
-            Verified member of <strong>{me.orgDomain}</strong>. Drop as many
-            pins as you need — car parks, entrances, trail trees, landmarks —
-            each with its own label and short description.
+            Verified member of <strong>{me.orgDomain}</strong>.{" "}
+            {step === "details"
+              ? "Add the basics, then continue to drop map pins."
+              : "Drop as many pins as you need — car parks, entrances, trail trees, landmarks."}
+          </p>
+          <p className="text-sm font-semibold text-[#167C80]">
+            Step {step === "details" ? "1 of 2 — Details" : "2 of 2 — Map pins"}
           </p>
         </header>
 
-        <div className="space-y-2">
-          <Label htmlFor="activity-name">Activity name</Label>
-          <Input
-            id="activity-name"
-            required
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            className="h-11 rounded-xl"
-            placeholder="e.g. Community Tree Trail"
-          />
-        </div>
+        {step === "details" ? (
+          <form
+            onSubmit={onDetailsContinue}
+            className="space-y-4"
+          >
+            <div className="space-y-2">
+              <Label htmlFor="activity-name">Activity name</Label>
+              <Input
+                id="activity-name"
+                required
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                className="h-11 rounded-xl"
+                placeholder="e.g. Community Tree Trail"
+                autoFocus
+              />
+            </div>
 
-        <div className="space-y-2">
-          <Label htmlFor="org-name">Organisation name</Label>
-          <Input
-            id="org-name"
-            required
-            value={organisationName}
-            onChange={(e) => setOrganisationName(e.target.value)}
-            className="h-11 rounded-xl"
-          />
-        </div>
+            <div className="space-y-2">
+              <Label htmlFor="org-name">Organisation name</Label>
+              <Input
+                id="org-name"
+                required
+                value={organisationName}
+                onChange={(e) => setOrganisationName(e.target.value)}
+                className="h-11 rounded-xl"
+              />
+            </div>
 
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div className="space-y-2">
-            <Label htmlFor="starts">Starts (optional)</Label>
-            <Input
-              id="starts"
-              type="datetime-local"
-              value={startsAt}
-              onChange={(e) => setStartsAt(e.target.value)}
-              className="h-11 rounded-xl"
-            />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="ends">Ends (optional)</Label>
-            <Input
-              id="ends"
-              type="datetime-local"
-              value={endsAt}
-              onChange={(e) => setEndsAt(e.target.value)}
-              className="h-11 rounded-xl"
-            />
-          </div>
-        </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-2">
+                <Label htmlFor="starts">Starts (optional)</Label>
+                <Input
+                  id="starts"
+                  type="datetime-local"
+                  value={startsAt}
+                  onChange={(e) => setStartsAt(e.target.value)}
+                  className="h-11 rounded-xl"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="ends">Ends (optional)</Label>
+                <Input
+                  id="ends"
+                  type="datetime-local"
+                  value={endsAt}
+                  onChange={(e) => setEndsAt(e.target.value)}
+                  className="h-11 rounded-xl"
+                />
+              </div>
+            </div>
 
-        <div className="space-y-2">
-          <Label htmlFor="keywords">Highlights (comma-separated)</Label>
-          <Input
-            id="keywords"
-            value={keywords}
-            onChange={(e) => setKeywords(e.target.value)}
-            className="h-11 rounded-xl"
-            placeholder="Trees, Walking, Family"
-          />
-        </div>
+            <div className="space-y-2">
+              <Label htmlFor="keywords">Highlights (comma-separated)</Label>
+              <Input
+                id="keywords"
+                value={keywords}
+                onChange={(e) => setKeywords(e.target.value)}
+                className="h-11 rounded-xl"
+                placeholder="Trees, Walking, Family"
+              />
+            </div>
 
-        <div className="space-y-2">
-          <Label htmlFor="suitable">Suitable for (optional)</Label>
-          <Input
-            id="suitable"
-            value={suitableForText}
-            onChange={(e) => setSuitableForText(e.target.value)}
-            className="h-11 rounded-xl"
-            placeholder="Families, pushchairs welcome"
-          />
-        </div>
+            <div className="space-y-2">
+              <Label htmlFor="suitable">Suitable for (optional)</Label>
+              <Input
+                id="suitable"
+                value={suitableForText}
+                onChange={(e) => setSuitableForText(e.target.value)}
+                className="h-11 rounded-xl"
+                placeholder="Families, pushchairs welcome"
+              />
+            </div>
 
-        <section className="space-y-2">
-          <h2 className="text-sm font-semibold uppercase tracking-wide text-[#6B7C7D]">
-            Map pins
-          </h2>
-          <PinEditorMap pins={pins} onChange={setPins} />
-        </section>
+            {error && (
+              <p className="text-sm text-red-600" role="alert">
+                {error}
+              </p>
+            )}
 
-        {error && (
-          <p className="text-sm text-red-600" role="alert">
-            {error}
-          </p>
+            <Button
+              type="submit"
+              className="bg-[#167C80] hover:bg-[#126568]"
+            >
+              Continue to map pins
+            </Button>
+          </form>
+        ) : (
+          <form onSubmit={(e) => void onPublish(e)} className="space-y-4">
+            <p className="rounded-xl bg-[#E8F4F4] px-3 py-2 text-sm text-[#14383A]">
+              <strong>{name.trim()}</strong>
+              {organisationName.trim()
+                ? ` · ${organisationName.trim()}`
+                : ""}
+            </p>
+
+            <section className="space-y-2">
+              <h2 className="text-sm font-semibold uppercase tracking-wide text-[#6B7C7D]">
+                Map pins
+              </h2>
+              <PinEditorMap pins={pins} onChange={setPins} />
+            </section>
+
+            {error && (
+              <p className="text-sm text-red-600" role="alert">
+                {error}
+              </p>
+            )}
+
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  setError(null);
+                  setStep("details");
+                }}
+              >
+                Back to details
+              </Button>
+              <Button
+                type="submit"
+                disabled={busy}
+                className="bg-[#167C80] hover:bg-[#126568]"
+              >
+                {busy ? "Publishing…" : "Publish activity"}
+              </Button>
+            </div>
+            {pins.length === 0 && (
+              <p className="text-sm text-[#5A6A6B]">
+                Tap the map to add at least one pin, then publish.
+              </p>
+            )}
+          </form>
         )}
-
-        <Button
-          type="submit"
-          disabled={busy || pins.length === 0}
-          className="bg-[#167C80] hover:bg-[#126568]"
-        >
-          {busy ? "Publishing…" : "Publish activity"}
-        </Button>
-      </form>
+      </div>
     </AppShell>
   );
 }
