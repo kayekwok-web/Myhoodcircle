@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { AppShell } from "@/components/layout/AppShell";
 import type { DraftPin } from "@/components/map/PinEditorMap";
 import { Button } from "@/components/ui/button";
@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { activityPath } from "@/lib/data";
 import type { Activity } from "@/lib/types";
+import { cn } from "@/lib/utils";
 
 const PinEditorMap = dynamic(
   () =>
@@ -26,18 +27,42 @@ const PinEditorMap = dynamic(
 );
 
 type Me = {
-  role: string;
-  orgVerified: boolean;
-  orgDomain: string | null;
+  email: string;
   displayName: string;
 };
+
+type PosterIdentityKind = "personal" | "home_business" | "company";
+
+const identityOptions: {
+  id: PosterIdentityKind;
+  title: string;
+  detail: string;
+}[] = [
+  {
+    id: "personal",
+    title: "Personal name",
+    detail: "Post under your MHC display name.",
+  },
+  {
+    id: "home_business",
+    title: "Home-based / small business",
+    detail: "Use a business name for a home or small local trade.",
+  },
+  {
+    id: "company",
+    title: "Larger company",
+    detail: "Post under a company or organisation name.",
+  },
+];
 
 export default function CreateActivityPage() {
   const router = useRouter();
   const [me, setMe] = useState<Me | null | undefined>(undefined);
   const [step, setStep] = useState<"details" | "map">("details");
   const [name, setName] = useState("");
-  const [organisationName, setOrganisationName] = useState("");
+  const [posterIdentity, setPosterIdentity] =
+    useState<PosterIdentityKind>("personal");
+  const [businessName, setBusinessName] = useState("");
   const [keywords, setKeywords] = useState("");
   const [suitableForText, setSuitableForText] = useState("");
   const [startsAt, setStartsAt] = useState("");
@@ -49,22 +74,26 @@ export default function CreateActivityPage() {
   useEffect(() => {
     void fetch("/api/auth/me")
       .then((r) => r.json())
-      .then((data: { user: Me | null }) => {
-        setMe(data.user);
-        if (data.user?.orgDomain) {
-          setOrganisationName(data.user.orgDomain);
-        } else if (data.user?.displayName) {
-          setOrganisationName(data.user.displayName);
-        }
-      })
+      .then((data: { user: Me | null }) => setMe(data.user))
       .catch(() => setMe(null));
   }, []);
+
+  const posterLabel = useMemo(() => {
+    if (posterIdentity === "personal") {
+      return me?.displayName?.trim() || me?.email?.split("@")[0] || "You";
+    }
+    return businessName.trim();
+  }, [posterIdentity, businessName, me]);
 
   function onDetailsContinue(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
     if (!name.trim()) {
       setError("Enter an activity name to continue.");
+      return;
+    }
+    if (posterIdentity !== "personal" && !businessName.trim()) {
+      setError("Enter the business name you want to post under.");
       return;
     }
     setStep("map");
@@ -84,6 +113,9 @@ export default function CreateActivityPage() {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
           name,
+          posterIdentity,
+          businessName:
+            posterIdentity === "personal" ? undefined : businessName.trim(),
           keywords: keywords
             .split(",")
             .map((k) => k.trim())
@@ -118,21 +150,20 @@ export default function CreateActivityPage() {
   if (me === undefined) {
     return (
       <AppShell>
-        <p className="text-sm text-[#5A6A6B]">Checking organiser access…</p>
+        <p className="text-sm text-[#5A6A6B]">Checking account…</p>
       </AppShell>
     );
   }
 
-  if (!me || me.role !== "organiser" || !me.orgVerified) {
+  if (!me) {
     return (
       <AppShell>
         <div className="mx-auto max-w-lg space-y-4">
           <h1 className="font-[family-name:var(--font-display)] text-3xl font-bold text-[#14383A]">
-            Organisers only
+            Sign in to create
           </h1>
           <p className="text-sm text-[#5A6A6B]">
-            Sign in with a work email organiser account to create activities and
-            drop map pins.
+            Create a free MHC account to post activities and drop map pins.
           </p>
           <Link
             href="/account"
@@ -150,12 +181,11 @@ export default function CreateActivityPage() {
       <div className="mx-auto max-w-2xl space-y-6">
         <header className="space-y-2">
           <h1 className="font-[family-name:var(--font-display)] text-3xl font-bold text-[#14383A]">
-            Create activity
+            Create an activity
           </h1>
           <p className="text-sm text-[#5A6A6B]">
-            Verified member of <strong>{me.orgDomain}</strong>.{" "}
             {step === "details"
-              ? "Add the basics, then continue to drop map pins."
+              ? "Choose how you appear, add the basics, then continue to map pins."
               : "Drop as many pins as you need — car parks, entrances, trail trees, landmarks."}
           </p>
           <p className="text-sm font-semibold text-[#167C80]">
@@ -164,10 +194,65 @@ export default function CreateActivityPage() {
         </header>
 
         {step === "details" ? (
-          <form
-            onSubmit={onDetailsContinue}
-            className="space-y-4"
-          >
+          <form onSubmit={onDetailsContinue} className="space-y-4">
+            <fieldset className="space-y-3">
+              <legend className="text-sm font-semibold text-[#14383A]">
+                Post as
+              </legend>
+              <div className="grid gap-2">
+                {identityOptions.map((option) => (
+                  <label
+                    key={option.id}
+                    className={cn(
+                      "flex cursor-pointer items-start gap-3 rounded-2xl border p-3 text-sm transition",
+                      posterIdentity === option.id
+                        ? "border-[#167C80] bg-[#E8F4F4]"
+                        : "border-[#E3EEEE] bg-white hover:border-[#167C80]/40",
+                    )}
+                  >
+                    <input
+                      type="radio"
+                      name="poster-identity"
+                      className="mt-1 size-4"
+                      checked={posterIdentity === option.id}
+                      onChange={() => setPosterIdentity(option.id)}
+                    />
+                    <span>
+                      <strong className="text-[#14383A]">{option.title}</strong>
+                      <br />
+                      <span className="text-[#5A6A6B]">{option.detail}</span>
+                    </span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+
+            {posterIdentity === "personal" ? (
+              <p className="rounded-xl bg-[#F0F7F7] px-3 py-2 text-sm text-[#4A5C5D]">
+                Appears as <strong>{posterLabel}</strong>
+              </p>
+            ) : (
+              <div className="space-y-2">
+                <Label htmlFor="business-name">
+                  {posterIdentity === "company"
+                    ? "Company name"
+                    : "Business name"}
+                </Label>
+                <Input
+                  id="business-name"
+                  required
+                  value={businessName}
+                  onChange={(e) => setBusinessName(e.target.value)}
+                  className="h-11 rounded-xl"
+                  placeholder={
+                    posterIdentity === "company"
+                      ? "e.g. Norfolk Events Ltd"
+                      : "e.g. Willow Bakery"
+                  }
+                />
+              </div>
+            )}
+
             <div className="space-y-2">
               <Label htmlFor="activity-name">Activity name</Label>
               <Input
@@ -179,20 +264,6 @@ export default function CreateActivityPage() {
                 placeholder="e.g. Community Tree Trail"
                 autoFocus
               />
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="org-name">Organisation</Label>
-              <Input
-                id="org-name"
-                readOnly
-                value={organisationName || me.orgDomain || ""}
-                className="h-11 rounded-xl bg-[#F0F7F7]"
-                aria-describedby="org-name-hint"
-              />
-              <p id="org-name-hint" className="text-xs text-[#5A6A6B]">
-                Locked to your verified email domain — it cannot be changed.
-              </p>
             </div>
 
             <div className="grid gap-4 sm:grid-cols-2">
@@ -246,10 +317,7 @@ export default function CreateActivityPage() {
               </p>
             )}
 
-            <Button
-              type="submit"
-              className="bg-[#167C80] hover:bg-[#126568]"
-            >
+            <Button type="submit" className="bg-[#167C80] hover:bg-[#126568]">
               Continue to map pins
             </Button>
           </form>
@@ -257,9 +325,7 @@ export default function CreateActivityPage() {
           <form onSubmit={(e) => void onPublish(e)} className="space-y-4">
             <p className="rounded-xl bg-[#E8F4F4] px-3 py-2 text-sm text-[#14383A]">
               <strong>{name.trim()}</strong>
-              {organisationName.trim()
-                ? ` · ${organisationName.trim()}`
-                : ""}
+              {posterLabel ? ` · ${posterLabel}` : ""}
             </p>
 
             <section className="space-y-2">

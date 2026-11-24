@@ -13,7 +13,8 @@ MHC is not a social network, booking platform, or navigation app. Organiser sour
 - Compact Activity cards; detail pages keep info on MHC and open sources in an in-app viewer when possible
 - **Stable activity URL + QR code** (`/activity/[slug]`)
 - Coupons, Post, Saved / Useful
-- **Account**: email + password (postcode optional); organisers register with a work email — domain shown as verified; organisers create activities
+- **Account**: Cursor-verified email + MHC password (postcode optional); anyone can create activities
+- **Create activity**: choose personal name or business identity (home/small or company), then multi-pin map
 - **Maps**: Leaflet + OpenStreetMap multi-pin editor on create; pins + Directions / Open maps on activity detail
 - Share is a card/detail **action**, not a page
 - Feature flags (routes / Muse auto-post off)
@@ -36,7 +37,7 @@ cp .env.example .env.local
 # NEXT_PUBLIC_MAPBOX_TOKEN=  # optional; mock Norfolk locations otherwise
 ```
 
-Organiser flow: Account → Create account with work email → Create an activity → drop pins on the map → publish.
+Create flow: Account → Continue → Create an activity → choose personal or business identity → drop pins → publish.
 
 ## Demo data
 

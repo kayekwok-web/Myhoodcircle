@@ -24,7 +24,6 @@ type AuthResponse = {
 };
 
 export default function AccountPage() {
-  const [asOrganiser, setAsOrganiser] = useState(false);
   const [password, setPassword] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [postcode, setPostcode] = useState("");
@@ -68,7 +67,6 @@ export default function AccountPage() {
           password,
           displayName,
           postcode: postcode || undefined,
-          asOrganiser,
         }),
       });
       const registerData = (await registerRes.json()) as AuthResponse;
@@ -106,7 +104,8 @@ export default function AccountPage() {
           </h1>
           <p className="mt-2 text-sm text-[#5A6A6B]">
             Your MHC account uses the verified email on your Cursor sign-in.
-            Organisers also need that email’s domain on the MHC approved list.
+            Anyone with an account can create activities — choose personal or
+            business identity when you post.
           </p>
         </header>
 
@@ -122,31 +121,12 @@ export default function AccountPage() {
             {user.postcode && (
               <p className="text-sm text-[#4A5C5D]">Postcode: {user.postcode}</p>
             )}
-            <p className="text-sm">
-              Role:{" "}
-              <strong>
-                {user.role === "organiser" ? "Organiser" : "User"}
-              </strong>
-            </p>
-            {user.orgVerified && user.orgDomain && (
-              <p className="rounded-xl bg-[#E8F4F4] px-3 py-2 text-sm text-[#167C80]">
-                Verified member of <strong>{user.orgDomain}</strong>
-              </p>
-            )}
-            {user.role === "organiser" && !user.orgVerified && (
-              <p className="rounded-xl bg-[#FFF8F4] px-3 py-2 text-sm text-[#5A6A6B]">
-                This organiser email is not on the approved domain list yet, so
-                creating activities stays locked.
-              </p>
-            )}
-            {user.role === "organiser" && user.orgVerified && (
-              <Link
-                href="/activities/new"
-                className="inline-flex h-10 items-center justify-center rounded-lg bg-[#167C80] px-4 text-sm font-medium text-white hover:bg-[#126568]"
-              >
-                Create an activity
-              </Link>
-            )}
+            <Link
+              href="/activities/new"
+              className="inline-flex h-10 items-center justify-center rounded-lg bg-[#167C80] px-4 text-sm font-medium text-white hover:bg-[#126568]"
+            >
+              Create an activity
+            </Link>
             {message && (
               <p className="text-sm text-[#167C80]" role="status">
                 {message}
@@ -198,20 +178,6 @@ export default function AccountPage() {
                 className="h-11 rounded-xl"
               />
             </div>
-            <label className="flex items-start gap-3 rounded-xl border border-[#E3EEEE] p-3 text-sm">
-              <input
-                type="checkbox"
-                className="mt-1 size-4"
-                checked={asOrganiser}
-                onChange={(e) => setAsOrganiser(e.target.checked)}
-              />
-              <span>
-                <strong>I am an organiser</strong>
-                <br />
-                Only works when your Cursor email domain is on the MHC approved
-                list. Organisation name is locked to that domain.
-              </span>
-            </label>
 
             {error && (
               <p className="text-sm text-red-600" role="alert">

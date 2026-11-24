@@ -1,11 +1,5 @@
 import { NextResponse } from "next/server";
-import {
-  createUser,
-  setSessionCookie,
-  isLikelyWorkEmail,
-  isAllowlistedOrganiserDomain,
-  emailDomain,
-} from "@/lib/auth";
+import { createUser, setSessionCookie } from "@/lib/auth";
 import { requireCursorPerson } from "@/lib/cursor-viewer";
 import {
   emailRateKey,
@@ -31,11 +25,9 @@ export async function POST(request: Request) {
     }
 
     const body = (await request.json()) as {
-      email?: string;
       password?: string;
       displayName?: string;
       postcode?: string;
-      asOrganiser?: boolean;
     };
 
     // Ignore client-supplied email — ownership is the Cursor-verified address only.
@@ -62,35 +54,17 @@ export async function POST(request: Request) {
       );
     }
 
-    // Client may ask for organiser, but only an allowlisted work domain succeeds.
-    const wantsOrganiser = Boolean(body.asOrganiser);
-    const domain = emailDomain(email);
-    const asOrganiser =
-      wantsOrganiser &&
-      isLikelyWorkEmail(email) &&
-      isAllowlistedOrganiserDomain(domain);
-
-    if (wantsOrganiser && !asOrganiser) {
-      return NextResponse.json(
-        { error: "Could not create organiser account." },
-        { status: 400 },
-      );
-    }
-
     try {
       const user = await createUser({
         email,
         password,
         displayName: body.displayName || cursor.person.name || undefined,
         postcode: body.postcode,
-        asOrganiser,
       });
       await setSessionCookie(user);
       return NextResponse.json({
         user,
-        message: user.orgVerified
-          ? `Verified member of ${domain}`
-          : "Account created",
+        message: "Account created — you can post activities any time.",
       });
     } catch (error) {
       const message =
@@ -99,7 +73,7 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: GENERIC_AUTH_ERROR }, { status: 401 });
       }
       return NextResponse.json(
-        { error: message || GENERIC_CREATE_ERROR },
+        { error: GENERIC_CREATE_ERROR },
         { status: 400 },
       );
     }

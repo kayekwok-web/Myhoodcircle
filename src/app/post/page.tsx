@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { AppShell } from "@/components/layout/AppShell";
 import { Button } from "@/components/ui/button";
@@ -16,7 +17,7 @@ export default function PostPage() {
     e.preventDefault();
     setError(null);
     if (!name.trim()) {
-      setError("Please add an activity name.");
+      setError("Please add a coupon name.");
       return;
     }
     setSubmitted(true);
@@ -30,27 +31,38 @@ export default function PostPage() {
             Post
           </h1>
           <p className="mt-2 text-sm text-[#5A6A6B]">
-            Suggest an activity MHC should know about, or manage listings for
-            organisations you are linked to. You cannot pretend to be someone
-            else’s organiser.
+            Create an activity with map pins, or share a coupon from a local
+            merchant.
           </p>
         </header>
 
+        <section className="rounded-2xl border border-[#E3EEEE] bg-white p-4">
+          <h2 className="font-semibold text-[#14383A]">Create an activity</h2>
+          <p className="mt-1 text-sm text-[#5A6A6B]">
+            Post under your personal name or a business identity, then drop map
+            pins.
+          </p>
+          <Link
+            href="/activities/new"
+            className="mt-4 inline-flex h-10 items-center justify-center rounded-lg bg-[#167C80] px-4 text-sm font-medium text-white hover:bg-[#126568]"
+          >
+            Create an activity
+          </Link>
+        </section>
+
         <section className="space-y-3">
           <h2 className="text-sm font-semibold uppercase tracking-wide text-[#6B7C7D]">
-            Suggest an Activity
+            Post a coupon
           </h2>
 
           {submitted ? (
             <div className="rounded-2xl border border-[#B7D9DA] bg-[#E8F4F4] p-5">
               <p className="font-[family-name:var(--font-display)] text-lg font-bold text-[#14383A]">
-                Thanks — suggestion received
+                Thanks — coupon received
               </p>
               <p className="mt-2 text-sm text-[#4A5C5D]">
-                MHC will identify the organiser for{" "}
-                <strong>{name.trim()}</strong>
-                {url.trim() ? " using the source you shared" : ""}. Muse never
-                publishes automatically.
+                MHC will review <strong>{name.trim()}</strong>
+                {url.trim() ? " using the source you shared" : ""}.
               </p>
               <Button
                 className="mt-4 bg-[#167C80] hover:bg-[#126568]"
@@ -60,7 +72,7 @@ export default function PostPage() {
                   setUrl("");
                 }}
               >
-                Suggest another
+                Post another
               </Button>
             </div>
           ) : (
@@ -69,12 +81,12 @@ export default function PostPage() {
               className="space-y-4 rounded-2xl border border-[#E3EEEE] bg-white p-4"
             >
               <div className="space-y-2">
-                <Label htmlFor="activity-name">Activity name</Label>
+                <Label htmlFor="coupon-name">Coupon name</Label>
                 <Input
-                  id="activity-name"
+                  id="coupon-name"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="e.g. Village Christmas Fair"
+                  placeholder="e.g. Hot chocolate £1"
                   className="h-11 rounded-xl"
                 />
               </div>
@@ -98,21 +110,10 @@ export default function PostPage() {
                 type="submit"
                 className="bg-[#167C80] hover:bg-[#126568]"
               >
-                Send suggestion
+                Send coupon
               </Button>
             </form>
           )}
-        </section>
-
-        <section className="rounded-2xl border border-dashed border-[#C9DADB] bg-white/70 p-4">
-          <h2 className="font-semibold text-[#14383A]">
-            Organisation posting
-          </h2>
-          <p className="mt-1 text-sm text-[#5A6A6B]">
-            Sign in via Account to post as an organisation you manage. Backend
-            linking is pending — management links still work for low-friction
-            edits.
-          </p>
         </section>
       </div>
     </AppShell>

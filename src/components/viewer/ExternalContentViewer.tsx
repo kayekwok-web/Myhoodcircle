@@ -208,7 +208,7 @@ function ViewerBody({
               "h-full w-full flex-1 border-0 bg-white",
               !iframeLoaded && "opacity-0",
             )}
-            sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox"
+            sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox"
             referrerPolicy="no-referrer-when-downgrade"
             onLoad={() => {
               loadedRef.current = true;

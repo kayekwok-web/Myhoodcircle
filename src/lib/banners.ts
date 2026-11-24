@@ -29,9 +29,9 @@ export const promoBanners: PromoBanner[] = [
   },
   {
     id: "bnr-3",
-    title: "Suggest an activity",
-    subtitle: "Tell MHC about something nearby — we’ll find the organiser",
-    href: "/post",
+    title: "Create an activity",
+    subtitle: "Post something nearby under your personal or business name",
+    href: "/activities/new",
     sponsored: false,
     tone: "cream",
   },

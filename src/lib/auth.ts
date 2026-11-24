@@ -133,22 +133,10 @@ export async function createUser(input: {
   password: string;
   displayName?: string;
   postcode?: string;
-  asOrganiser?: boolean;
 }): Promise<SessionUser> {
   const email = input.email.trim().toLowerCase();
-  const domain = emailDomain(email);
-  const asOrganiser = Boolean(input.asOrganiser);
-  if (asOrganiser && !isLikelyWorkEmail(email)) {
-    throw new Error(
-      "Organiser accounts need a work email (not Gmail/Yahoo/etc.).",
-    );
-  }
-  if (asOrganiser && !isAllowlistedOrganiserDomain(domain)) {
-    throw new Error("Could not create organiser account.");
-  }
-  const role: UserRole = asOrganiser ? "organiser" : "user";
-  const orgDomain = asOrganiser ? domain : null;
-  const orgVerified = asOrganiser && isAllowlistedOrganiserDomain(domain);
+  // Anyone with an MHC account can post activities. Poster identity
+  // (personal vs business) is chosen per event, not at signup.
   const passwordHash = await hashPassword(input.password);
   const rows = await sql<UserRow>(
     `insert into users (email, password_hash, display_name, postcode, role, org_domain, org_verified)
@@ -159,9 +147,9 @@ export async function createUser(input: {
       passwordHash,
       input.displayName?.trim() || email.split("@")[0],
       input.postcode?.trim() || null,
-      role,
-      orgDomain,
-      orgVerified,
+      "user",
+      null,
+      false,
     ],
   );
   return rowToUser(rows[0]);
@@ -226,13 +214,13 @@ export async function getSessionUser(): Promise<SessionUser | null> {
   }
 }
 
-export async function requireOrganiser(): Promise<SessionUser> {
+export async function requireSignedInUser(): Promise<SessionUser> {
   const user = await getSessionUser();
   if (!user) throw new Error("Please sign in first.");
-  if (user.role !== "organiser" || !user.orgVerified) {
-    throw new Error(
-      "Only organisers from an approved work-email domain can create activities.",
-    );
-  }
   return user;
+}
+
+/** @deprecated Prefer requireSignedInUser — posting is open to every account. */
+export async function requireOrganiser(): Promise<SessionUser> {
+  return requireSignedInUser();
 }

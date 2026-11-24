@@ -16,12 +16,11 @@ import {
 const emptySubscribe = () => () => {};
 
 /**
- * Full-screen filter experience — keeps the homepage clean.
- * Activity and coupon modes stay independent.
+ * Full-screen filter experience — activity and coupon filters share one sheet.
  */
 export function FilterScreen({
   open,
-  mode,
+  mode = "combined",
   activityFilters,
   onActivityChange,
   couponFilters,
@@ -30,7 +29,7 @@ export function FilterScreen({
   onShowResults,
 }: {
   open: boolean;
-  mode: "activity" | "coupon";
+  mode?: "activity" | "coupon" | "combined";
   activityFilters: FilterState;
   onActivityChange: (next: FilterState) => void;
   couponFilters: CouponFilterState;
@@ -75,6 +74,96 @@ export function FilterScreen({
   );
 }
 
+function CouponFilterFields({
+  draftCoupon,
+  setDraftCoupon,
+}: {
+  draftCoupon: CouponFilterState;
+  setDraftCoupon: (next: CouponFilterState) => void;
+}) {
+  const [whereQuery, setWhereQuery] = useState(
+    draftCoupon.where?.label ?? "",
+  );
+  const locationHits = searchLocations(whereQuery);
+
+  return (
+    <div className="mx-auto max-w-3xl space-y-5">
+      <div className="space-y-2">
+        <Label htmlFor="coupon-keyword">Search coupons</Label>
+        <Input
+          id="coupon-keyword"
+          value={draftCoupon.keyword}
+          onChange={(e) =>
+            setDraftCoupon({ ...draftCoupon, keyword: e.target.value })
+          }
+          placeholder="e.g. chocolate, bakery"
+          className="h-12 rounded-xl text-base"
+        />
+      </div>
+      <div className="space-y-2">
+        <p className="text-sm font-semibold text-[#14383A]">Type</p>
+        <div className="flex flex-wrap gap-2">
+          {(
+            [
+              ["all", "All"],
+              ["ongoing", "Ongoing"],
+              ["surprise", "Surprise"],
+            ] as const
+          ).map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              className={
+                draftCoupon.type === id
+                  ? "min-h-11 rounded-full border border-[#167C80] bg-[#167C80] px-4 text-sm font-semibold text-white"
+                  : "min-h-11 rounded-full border border-[#D7E4E5] bg-white px-4 text-sm font-semibold text-[#14383A]"
+              }
+              onClick={() => setDraftCoupon({ ...draftCoupon, type: id })}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="space-y-2">
+        <Label htmlFor="coupon-where">Where</Label>
+        <Input
+          id="coupon-where"
+          value={whereQuery}
+          onChange={(e) => setWhereQuery(e.target.value)}
+          placeholder="Postcode, town or place"
+          className="h-12 rounded-xl text-base"
+        />
+        <div className="grid gap-1">
+          {locationHits.map((loc) => (
+            <button
+              key={loc.label}
+              type="button"
+              className="rounded-xl border border-[#E3EEEE] px-3 py-3 text-left text-sm font-medium hover:border-[#167C80]/40"
+              onClick={() => {
+                setDraftCoupon({ ...draftCoupon, where: loc });
+                setWhereQuery(loc.label);
+              }}
+            >
+              {loc.label}
+            </button>
+          ))}
+        </div>
+      </div>
+      <button
+        type="button"
+        className="text-sm font-semibold text-[#167C80] underline"
+        onClick={() => {
+          setDraftCoupon(defaultCouponFilters);
+          setWhereQuery(defaultCouponFilters.where?.label ?? "");
+        }}
+      >
+        Reset coupon filters
+      </button>
+    </div>
+  );
+}
+
 function FilterScreenBody({
   mode,
   activityFilters,
@@ -84,7 +173,7 @@ function FilterScreenBody({
   onClose,
   onShowResults,
 }: {
-  mode: "activity" | "coupon";
+  mode: "activity" | "coupon" | "combined";
   activityFilters: FilterState;
   onActivityChange: (next: FilterState) => void;
   couponFilters: CouponFilterState;
@@ -94,28 +183,34 @@ function FilterScreenBody({
 }) {
   const [draftActivity, setDraftActivity] = useState(activityFilters);
   const [draftCoupon, setDraftCoupon] = useState(couponFilters);
-  const [whereQuery, setWhereQuery] = useState(
-    couponFilters.where?.label ?? "",
-  );
-  const locationHits = searchLocations(whereQuery);
+
+  const showActivity = mode === "activity" || mode === "combined";
+  const showCoupon = mode === "coupon" || mode === "combined";
 
   function applyAndShow() {
-    if (mode === "activity") onActivityChange(draftActivity);
-    else onCouponChange(draftCoupon);
+    if (showActivity) onActivityChange(draftActivity);
+    if (showCoupon) onCouponChange(draftCoupon);
     onShowResults();
   }
+
+  const title =
+    mode === "combined"
+      ? "Filters"
+      : mode === "activity"
+        ? "Filter activities"
+        : "Filter coupons";
 
   return (
     <div
       className="fixed inset-0 z-[70] flex flex-col bg-white"
       role="dialog"
       aria-modal="true"
-      aria-label={mode === "activity" ? "Activity filters" : "Coupon filters"}
+      aria-label={title}
       data-testid="filter-screen"
     >
       <header className="flex items-center gap-3 border-b border-[#E3EEEE] px-4 py-3">
         <h2 className="flex-1 font-[family-name:var(--font-display)] text-xl font-bold text-[#14383A]">
-          {mode === "activity" ? "Filter activities" : "Filter coupons"}
+          {title}
         </h2>
         <button
           type="button"
@@ -128,86 +223,37 @@ function FilterScreenBody({
       </header>
 
       <div className="flex-1 overflow-y-auto px-4 py-4">
-        {mode === "activity" ? (
-          <FilterBar filters={draftActivity} onChange={setDraftActivity} />
-        ) : (
-          <div className="mx-auto max-w-lg space-y-5">
-            <div className="space-y-2">
-              <Label htmlFor="coupon-keyword">Search coupons</Label>
-              <Input
-                id="coupon-keyword"
-                value={draftCoupon.keyword}
-                onChange={(e) =>
-                  setDraftCoupon({ ...draftCoupon, keyword: e.target.value })
-                }
-                placeholder="e.g. chocolate, bakery"
-                className="h-12 rounded-xl text-base"
-              />
-            </div>
-            <div className="space-y-2">
-              <p className="text-sm font-semibold text-[#14383A]">Type</p>
-              <div className="flex flex-wrap gap-2">
-                {(
-                  [
-                    ["all", "All"],
-                    ["ongoing", "Ongoing"],
-                    ["surprise", "Surprise"],
-                  ] as const
-                ).map(([id, label]) => (
-                  <button
-                    key={id}
-                    type="button"
-                    className={
-                      draftCoupon.type === id
-                        ? "min-h-11 rounded-full border border-[#167C80] bg-[#167C80] px-4 text-sm font-semibold text-white"
-                        : "min-h-11 rounded-full border border-[#D7E4E5] bg-white px-4 text-sm font-semibold text-[#14383A]"
-                    }
-                    onClick={() =>
-                      setDraftCoupon({ ...draftCoupon, type: id })
-                    }
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="coupon-where">Where</Label>
-              <Input
-                id="coupon-where"
-                value={whereQuery}
-                onChange={(e) => setWhereQuery(e.target.value)}
-                placeholder="Postcode, town or place"
-                className="h-12 rounded-xl text-base"
-              />
-              <div className="grid gap-1">
-                {locationHits.map((loc) => (
-                  <button
-                    key={loc.label}
-                    type="button"
-                    className="rounded-xl border border-[#E3EEEE] px-3 py-3 text-left text-sm font-medium hover:border-[#167C80]/40"
-                    onClick={() => {
-                      setDraftCoupon({ ...draftCoupon, where: loc });
-                      setWhereQuery(loc.label);
-                    }}
-                  >
-                    {loc.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <button
-              type="button"
-              className="text-sm font-semibold text-[#167C80] underline"
-              onClick={() => {
-                setDraftCoupon(defaultCouponFilters);
-                setWhereQuery(defaultCouponFilters.where?.label ?? "");
-              }}
+        <div className="mx-auto flex max-w-3xl flex-col gap-8">
+          {showActivity && (
+            <section className="space-y-3">
+              {mode === "combined" && (
+                <h3 className="font-[family-name:var(--font-display)] text-lg font-bold text-[#14383A]">
+                  Activities
+                </h3>
+              )}
+              <FilterBar filters={draftActivity} onChange={setDraftActivity} />
+            </section>
+          )}
+          {showCoupon && (
+            <section
+              className={
+                mode === "combined"
+                  ? "space-y-3 border-t border-[#E3EEEE] pt-8"
+                  : "space-y-3"
+              }
             >
-              Reset coupon filters
-            </button>
-          </div>
-        )}
+              {mode === "combined" && (
+                <h3 className="font-[family-name:var(--font-display)] text-lg font-bold text-[#14383A]">
+                  Coupons
+                </h3>
+              )}
+              <CouponFilterFields
+                draftCoupon={draftCoupon}
+                setDraftCoupon={setDraftCoupon}
+              />
+            </section>
+          )}
+        </div>
       </div>
 
       <footer className="border-t border-[#E3EEEE] bg-white px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">

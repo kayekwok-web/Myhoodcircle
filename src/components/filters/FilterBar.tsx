@@ -158,7 +158,7 @@ export function FilterBar({
                 className="block rounded-lg px-3 py-2.5 text-sm font-semibold text-[#14383A] hover:bg-[#F0F7F7]"
                 onClick={() => setPostOpen(false)}
               >
-                Post an activity
+                Create an activity
               </Link>
               <Link
                 role="menuitem"
