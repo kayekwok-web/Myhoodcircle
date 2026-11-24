@@ -56,10 +56,7 @@ export async function POST(request: Request) {
     if (body.asOrganiser) {
       if (!isLikelyWorkEmail(email)) {
         return NextResponse.json(
-          {
-            error:
-              "Organiser signup needs a work email domain (for example name@council.gov.uk).",
-          },
+          { error: "Could not create organiser account." },
           { status: 400 },
         );
       }

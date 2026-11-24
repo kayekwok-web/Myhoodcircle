@@ -18,6 +18,13 @@ export async function requireCursorEmailMatch(
         "Sign in to Cursor to create or use an organiser account.",
     };
   }
+  // Hosted apps must never accept the local simulated viewer.
+  if (identity.simulated && process.env.CURSOR_APP_ID) {
+    return {
+      ok: false,
+      error: "Sign in to Cursor to create or use an organiser account.",
+    };
+  }
   if (identity.kind !== "person") {
     return {
       ok: false,

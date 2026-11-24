@@ -67,10 +67,6 @@ export default function CreateActivityPage() {
       setError("Enter an activity name to continue.");
       return;
     }
-    if (!organisationName.trim()) {
-      setError("Enter an organisation name to continue.");
-      return;
-    }
     setStep("map");
   }
 
@@ -88,7 +84,6 @@ export default function CreateActivityPage() {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
           name,
-          organisationName,
           keywords: keywords
             .split(",")
             .map((k) => k.trim())
@@ -187,14 +182,17 @@ export default function CreateActivityPage() {
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="org-name">Organisation name</Label>
+              <Label htmlFor="org-name">Organisation</Label>
               <Input
                 id="org-name"
-                required
-                value={organisationName}
-                onChange={(e) => setOrganisationName(e.target.value)}
-                className="h-11 rounded-xl"
+                readOnly
+                value={organisationName || me.orgDomain || ""}
+                className="h-11 rounded-xl bg-[#F0F7F7]"
+                aria-describedby="org-name-hint"
               />
+              <p id="org-name-hint" className="text-xs text-[#5A6A6B]">
+                Locked to your verified email domain — it cannot be changed.
+              </p>
             </div>
 
             <div className="grid gap-4 sm:grid-cols-2">

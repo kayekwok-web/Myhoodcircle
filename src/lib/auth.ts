@@ -1,4 +1,4 @@
-import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { cookies } from "next/headers";
 import bcrypt from "bcryptjs";
 import { SignJWT, jwtVerify } from "jose";
@@ -113,16 +113,7 @@ export async function verifyPassword(
   if (stored.startsWith("$2a$") || stored.startsWith("$2b$")) {
     return bcrypt.compare(password, stored);
   }
-  const [algo, salt, hash] = stored.split("$");
-  if (algo !== "sha256" || !salt || !hash) return false;
-  const next = createHash("sha256")
-    .update(`${salt}:${password}`)
-    .digest("hex");
-  try {
-    return timingSafeEqual(Buffer.from(hash, "hex"), Buffer.from(next, "hex"));
-  } catch {
-    return false;
-  }
+  return false;
 }
 
 function rowToUser(row: UserRow): SessionUser {
@@ -153,9 +144,7 @@ export async function createUser(input: {
     );
   }
   if (asOrganiser && !isAllowlistedOrganiserDomain(domain)) {
-    throw new Error(
-      "That email domain is not enabled for organisers. Ask the MHC admin to add it.",
-    );
+    throw new Error("Could not create organiser account.");
   }
   const role: UserRole = asOrganiser ? "organiser" : "user";
   const orgDomain = asOrganiser ? domain : null;

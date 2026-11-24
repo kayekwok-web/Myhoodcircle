@@ -54,14 +54,13 @@ export async function POST(request: Request) {
       );
     }
 
+    // Organisation display name is locked to the verified domain — clients
+    // cannot publish under an arbitrary / impersonated organisation name.
+    const organisationName = user.orgDomain || user.email;
     const activity = await createUserActivity({
       ownerUserId: user.id,
       name: body.name,
-      organisationName:
-        body.organisationName?.trim() ||
-        user.orgDomain ||
-        user.displayName ||
-        user.email,
+      organisationName,
       keywords: body.keywords,
       suitableForText: body.suitableForText,
       ageMin: body.ageMin,
