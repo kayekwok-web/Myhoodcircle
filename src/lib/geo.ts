@@ -80,3 +80,8 @@ export function searchLocations(query: string): SearchLocation[] {
 export function hasMapboxToken(): boolean {
   return Boolean(process.env.NEXT_PUBLIC_MAPBOX_TOKEN);
 }
+
+/** Opens maps apps that understand geo: URIs (Android / some iOS flows). */
+export function geoUri(place: Place): string {
+  return `geo:${place.lat},${place.lng}?q=${place.lat},${place.lng}(${encodeURIComponent(place.name)})`;
+}

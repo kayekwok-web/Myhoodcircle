@@ -17,6 +17,9 @@
 /.next/
 /out/
 
+# local PGlite data (dev fallback when DATABASE_URL is unset)
+/data/
+
 # production
 /build
 

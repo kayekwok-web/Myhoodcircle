@@ -9,7 +9,7 @@ import { BannerCarousel } from "@/components/home/BannerCarousel";
 import { PeekCarousel } from "@/components/home/PeekCarousel";
 import { InstallGuide } from "@/components/pwa/InstallGuide";
 import { promoBanners } from "@/lib/banners";
-import { activities, coupons } from "@/lib/data";
+import { activities as seedActivities, coupons } from "@/lib/data";
 import { createDefaultFilters, filterActivities } from "@/lib/filters";
 import { selectHomeActivities } from "@/lib/home-selection";
 import type { Activity } from "@/lib/types";
@@ -44,6 +44,7 @@ export function HomeDiscovery({
   const [filterMode, setFilterMode] = useState<"activity" | "coupon">(
     "activity",
   );
+  const [userActivities, setUserActivities] = useState<Activity[]>([]);
 
   const ready = useSyncExternalStore(
     emptySubscribe,
@@ -57,12 +58,35 @@ export function HomeDiscovery({
     requestAnimationFrame(() => window.scrollTo(0, y));
   }, [mode, homeScrollY]);
 
+  useEffect(() => {
+    let cancelled = false;
+    void fetch("/api/activities")
+      .then((r) => r.json())
+      .then((data: { activities?: Activity[] }) => {
+        if (!cancelled) setUserActivities(data.activities ?? []);
+      })
+      .catch(() => {
+        if (!cancelled) setUserActivities([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const allActivities = useMemo(() => {
+    const ids = new Set(seedActivities.map((a) => a.id));
+    return [
+      ...seedActivities,
+      ...userActivities.filter((a) => !ids.has(a.id)),
+    ];
+  }, [userActivities]);
+
   const results = useMemo(() => {
     if (!ready) {
       return [] as Array<Activity & { distanceMiles?: number }>;
     }
-    return filterActivities(activities, filters);
-  }, [filters, ready]);
+    return filterActivities(allActivities, filters);
+  }, [filters, ready, allActivities]);
 
   const homeActivities = useMemo(
     () => selectHomeActivities(results, HOME_ACTIVITY_PREVIEW),

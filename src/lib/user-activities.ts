@@ -1,0 +1,159 @@
+import { sql } from "@/lib/db";
+import type { Activity, Place } from "@/lib/types";
+
+export type DbActivityRow = {
+  id: string;
+  slug: string;
+  name: string;
+  organisation_name: string;
+  owner_user_id: string;
+  keywords: string[] | null;
+  suitable_for_text: string | null;
+  age_min: number | null;
+  age_max: number | null;
+  starts_at: string | null;
+  ends_at: string | null;
+  published: boolean;
+};
+
+export type DbPinRow = {
+  id: string;
+  activity_id: string;
+  label: string;
+  description: string;
+  lat: number;
+  lng: number;
+  sort_order: number;
+};
+
+export function slugify(name: string): string {
+  const base = name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "")
+    .slice(0, 48);
+  return `${base || "activity"}-${Date.now().toString(36)}`;
+}
+
+export async function listPublishedUserActivities(): Promise<Activity[]> {
+  const rows = await sql<DbActivityRow>(
+    `select * from user_activities where published = true order by created_at desc`,
+  );
+  const activities: Activity[] = [];
+  for (const row of rows) {
+    activities.push(await hydrateActivity(row));
+  }
+  return activities;
+}
+
+export async function getUserActivityBySlugOrId(
+  idOrSlug: string,
+): Promise<Activity | undefined> {
+  const rows = await sql<DbActivityRow>(
+    `select * from user_activities where id::text = $1 or slug = $1 limit 1`,
+    [idOrSlug],
+  );
+  if (!rows[0]) return undefined;
+  return hydrateActivity(rows[0]);
+}
+
+async function hydrateActivity(row: DbActivityRow): Promise<Activity> {
+  const pins = await sql<DbPinRow>(
+    `select * from activity_pins where activity_id = $1 order by sort_order asc, created_at asc`,
+    [row.id],
+  );
+  const places: Place[] = pins.map((pin, index) => ({
+    id: pin.id,
+    name: pin.label,
+    type: "other",
+    lat: Number(pin.lat),
+    lng: Number(pin.lng),
+    note: pin.description || undefined,
+    primary: index === 0,
+  }));
+
+  const startsAt =
+    row.starts_at ?? new Date().toISOString();
+  const endsAt =
+    row.ends_at ??
+    new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString();
+
+  return {
+    id: row.id,
+    slug: row.slug,
+    name: row.name,
+    organisationId: row.owner_user_id,
+    organisationName: row.organisation_name,
+    categoryIds: ["cat-community"],
+    keywords: row.keywords ?? [],
+    tags: [],
+    suitableForText: row.suitable_for_text ?? undefined,
+    ageMin: row.age_min ?? undefined,
+    ageMax: row.age_max ?? undefined,
+    ageRules: [],
+    places,
+    links: [],
+    occurrences: [
+      {
+        id: `occ-${row.id}`,
+        startsAt,
+        endsAt,
+      },
+    ],
+    published: row.published,
+    status: "published",
+  };
+}
+
+export async function createUserActivity(input: {
+  ownerUserId: string;
+  name: string;
+  organisationName: string;
+  keywords?: string[];
+  suitableForText?: string;
+  ageMin?: number | null;
+  ageMax?: number | null;
+  startsAt?: string | null;
+  endsAt?: string | null;
+  pins: Array<{ label: string; description?: string; lat: number; lng: number }>;
+}): Promise<Activity> {
+  if (!input.pins.length) {
+    throw new Error("Add at least one map pin.");
+  }
+  const slug = slugify(input.name);
+  const rows = await sql<DbActivityRow>(
+    `insert into user_activities
+      (slug, name, organisation_name, owner_user_id, keywords, suitable_for_text, age_min, age_max, starts_at, ends_at, published)
+     values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,true)
+     returning *`,
+    [
+      slug,
+      input.name.trim(),
+      input.organisationName.trim(),
+      input.ownerUserId,
+      input.keywords ?? [],
+      input.suitableForText?.trim() || null,
+      input.ageMin ?? null,
+      input.ageMax ?? null,
+      input.startsAt || null,
+      input.endsAt || null,
+    ],
+  );
+  const activity = rows[0];
+  let order = 0;
+  for (const pin of input.pins) {
+    await sql(
+      `insert into activity_pins (activity_id, label, description, lat, lng, sort_order)
+       values ($1,$2,$3,$4,$5,$6)`,
+      [
+        activity.id,
+        pin.label.trim() || "Pin",
+        pin.description?.trim() || "",
+        pin.lat,
+        pin.lng,
+        order++,
+      ],
+    );
+  }
+  return hydrateActivity(activity);
+}

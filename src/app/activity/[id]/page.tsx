@@ -6,17 +6,15 @@ import { ActivitySourcePanel } from "@/components/activity/ActivitySourcePanel";
 import { AgeRules } from "@/components/activity/AgeRules";
 import { PlaceList } from "@/components/activity/PlaceList";
 import { AppShell } from "@/components/layout/AppShell";
-import {
-  activityPath,
-  categoryName,
-  getActivityByIdOrSlug,
-} from "@/lib/data";
+import { ActivityPinsMapLazy } from "@/components/map/ActivityPinsMapLazy";
+import { Badge } from "@/components/ui/badge";
+import { activityPath, categoryName } from "@/lib/data";
 import {
   formatAgeLabel,
   formatOccurrenceLabel,
   formatRepeatLabel,
 } from "@/lib/filters";
-import { Badge } from "@/components/ui/badge";
+import { resolveActivity } from "@/lib/resolve-activity";
 
 export default async function ActivityPage({
   params,
@@ -24,13 +22,16 @@ export default async function ActivityPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const activity = getActivityByIdOrSlug(id);
+  const activity = await resolveActivity(id);
   if (!activity || !activity.published) notFound();
 
   const path = activityPath(activity);
   const when = formatOccurrenceLabel(activity);
   const age = formatAgeLabel(activity);
   const repeat = formatRepeatLabel(activity);
+  const hasCoords = activity.places.some(
+    (p) => Number.isFinite(p.lat) && Number.isFinite(p.lng),
+  );
 
   return (
     <AppShell>
@@ -106,7 +107,11 @@ export default async function ActivityPage({
             Each place has its own Directions button. MHC shows where to go —
             your maps app handles navigation.
           </p>
-          <PlaceList places={activity.places} />
+          {hasCoords ? (
+            <ActivityPinsMapLazy places={activity.places} />
+          ) : (
+            <PlaceList places={activity.places} />
+          )}
         </section>
 
         <ActivitySourcePanel

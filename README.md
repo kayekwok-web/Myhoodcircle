@@ -12,7 +12,9 @@ MHC is not a social network, booking platform, or navigation app. Organiser sour
 - Full-screen **Filter** screens (activity filters separate from coupon filters)
 - Compact Activity cards; detail pages keep info on MHC and open sources in an in-app viewer when possible
 - **Stable activity URL + QR code** (`/activity/[slug]`)
-- Coupons, Post, Saved / Useful, Account (auth pending)
+- Coupons, Post, Saved / Useful
+- **Account**: email + password (postcode optional); organisers register with a work email — domain shown as verified; organisers create activities
+- **Maps**: Leaflet + OpenStreetMap multi-pin editor on create; pins + Directions / Open maps on activity detail
 - Share is a card/detail **action**, not a page
 - Feature flags (routes / Muse auto-post off)
 
@@ -25,12 +27,16 @@ npm run dev
 
 Open [http://127.0.0.1:43123](http://127.0.0.1:43123).
 
-Optional Mapbox token (otherwise mock Norfolk locations are used):
+Optional env (see `.env.example`):
 
 ```bash
 cp .env.example .env.local
-# set NEXT_PUBLIC_MAPBOX_TOKEN=
+# MHC_SESSION_SECRET=   # sign account cookies (use a long random string in prod)
+# DATABASE_URL=         # omit locally to use in-memory PGlite
+# NEXT_PUBLIC_MAPBOX_TOKEN=  # optional; mock Norfolk locations otherwise
 ```
+
+Organiser flow: Account → Create account with work email → Create an activity → drop pins on the map → publish.
 
 ## Demo data
 

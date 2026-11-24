@@ -1,7 +1,8 @@
 import { Navigation } from "lucide-react";
-import { directionsUrl } from "@/lib/geo";
+import { directionsUrl, geoUri } from "@/lib/geo";
 import { PlaceIcon, placeTypeLabel } from "@/lib/place-icons";
 import type { Place } from "@/lib/types";
+
 export function PlaceList({ places }: { places: Place[] }) {
   return (
     <ul className="space-y-3">
@@ -32,15 +33,23 @@ export function PlaceList({ places }: { places: Place[] }) {
               </p>
             )}
           </div>
-          <a
-            href={directionsUrl(place)}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex h-8 shrink-0 items-center justify-center gap-1 rounded-lg bg-[#167C80] px-2.5 text-[0.8rem] font-medium text-white hover:bg-[#126568]"
-          >
-            <Navigation className="size-3.5" />
-            Directions
-          </a>
+          <div className="flex shrink-0 flex-col gap-1.5 sm:flex-row">
+            <a
+              href={geoUri(place)}
+              className="inline-flex h-8 items-center justify-center gap-1 rounded-lg border border-[#167C80] px-2.5 text-[0.8rem] font-medium text-[#167C80]"
+            >
+              Open maps
+            </a>
+            <a
+              href={directionsUrl(place)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex h-8 items-center justify-center gap-1 rounded-lg bg-[#167C80] px-2.5 text-[0.8rem] font-medium text-white hover:bg-[#126568]"
+            >
+              <Navigation className="size-3.5" />
+              Directions
+            </a>
+          </div>
         </li>
       ))}
     </ul>
