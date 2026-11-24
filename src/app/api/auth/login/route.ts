@@ -1,8 +1,15 @@
 import { NextResponse } from "next/server";
 import { authenticateUser, setSessionCookie } from "@/lib/auth";
+import { clientKey, isRateLimited } from "@/lib/rate-limit";
 
 export async function POST(request: Request) {
   try {
+    if (isRateLimited(clientKey(request, "login"), 10, 60_000)) {
+      return NextResponse.json(
+        { error: "Too many sign-in attempts. Try again in a minute." },
+        { status: 429 },
+      );
+    }
     const body = (await request.json()) as {
       email?: string;
       password?: string;

@@ -1,5 +1,11 @@
+import { createHash } from "node:crypto";
 import { sql } from "@/lib/db";
 import type { Activity, Place } from "@/lib/types";
+
+/** Public org id — stable, not the raw user UUID. */
+function publicOrganisationId(ownerUserId: string): string {
+  return `org-${createHash("sha256").update(ownerUserId).digest("hex").slice(0, 16)}`;
+}
 
 export type DbActivityRow = {
   id: string;
@@ -82,7 +88,7 @@ async function hydrateActivity(row: DbActivityRow): Promise<Activity> {
     id: row.id,
     slug: row.slug,
     name: row.name,
-    organisationId: row.owner_user_id,
+    organisationId: publicOrganisationId(row.owner_user_id),
     organisationName: row.organisation_name,
     categoryIds: ["cat-community"],
     keywords: row.keywords ?? [],

@@ -5,9 +5,16 @@ import {
   isLikelyWorkEmail,
   emailDomain,
 } from "@/lib/auth";
+import { clientKey, isRateLimited } from "@/lib/rate-limit";
 
 export async function POST(request: Request) {
   try {
+    if (isRateLimited(clientKey(request, "register"), 8, 60_000)) {
+      return NextResponse.json(
+        { error: "Too many sign-up attempts. Try again in a minute." },
+        { status: 429 },
+      );
+    }
     const body = (await request.json()) as {
       email?: string;
       password?: string;
@@ -38,7 +45,7 @@ export async function POST(request: Request) {
         { status: 400 },
       );
     }
-    const user = await createUser({
+    const { user, emailVerifyToken } = await createUser({
       email,
       password,
       displayName: body.displayName,
@@ -48,9 +55,12 @@ export async function POST(request: Request) {
     await setSessionCookie(user);
     return NextResponse.json({
       user,
+      emailVerifyToken,
       message: user.orgVerified
         ? `Verified member of ${emailDomain(email)}`
-        : "Account created",
+        : emailVerifyToken
+          ? "Account created. Confirm your email with the verification code to finish organiser setup."
+          : "Account created",
     });
   } catch (error) {
     const message =
