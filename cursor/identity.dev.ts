@@ -6,7 +6,8 @@ import type { DevViewer } from "./identity.js";
 
 export const DEV_VIEWER: DevViewer | null = {
   sub: "user:dev",
-  email: "dev@example.com",
+  // Local organiser tests: set MHC_ORGANISER_DOMAINS=mhc-local.test
+  email: "organiser@mhc-local.test",
   name: "Dev Viewer",
   teamId: 1,
   teamRole: "admin",

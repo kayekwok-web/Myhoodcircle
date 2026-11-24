@@ -108,8 +108,9 @@ export default function AccountPage() {
             Account
           </h1>
           <p className="mt-2 text-sm text-[#5A6A6B]">
-            Email and password — quick for everyone. Organisers need a work
-            email on an MHC-approved domain.
+            Email and password — quick for everyone. Organisers must use the
+            same verified work email as their Cursor sign-in, on an MHC-approved
+            domain.
           </p>
         </header>
 
@@ -222,8 +223,9 @@ export default function AccountPage() {
               <span>
                 <strong>I am an organiser</strong>
                 <br />
-                Use a work email on a domain MHC has approved. Approved domains
-                show as verified organisation membership.
+                Use the same work email as your Cursor account, on a domain MHC
+                has approved. That match is what verifies organisation
+                membership.
               </span>
             </label>
 

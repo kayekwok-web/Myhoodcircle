@@ -5,6 +5,7 @@ import {
   isLikelyWorkEmail,
   emailDomain,
 } from "@/lib/auth";
+import { requireCursorEmailMatch } from "@/lib/cursor-viewer";
 import {
   emailRateKey,
   isRateLimited,
@@ -52,14 +53,20 @@ export async function POST(request: Request) {
         { status: 400 },
       );
     }
-    if (body.asOrganiser && !isLikelyWorkEmail(email)) {
-      return NextResponse.json(
-        {
-          error:
-            "Organiser signup needs a work email domain (for example name@council.gov.uk).",
-        },
-        { status: 400 },
-      );
+    if (body.asOrganiser) {
+      if (!isLikelyWorkEmail(email)) {
+        return NextResponse.json(
+          {
+            error:
+              "Organiser signup needs a work email domain (for example name@council.gov.uk).",
+          },
+          { status: 400 },
+        );
+      }
+      const match = await requireCursorEmailMatch(request, email);
+      if (!match.ok) {
+        return NextResponse.json({ error: match.error }, { status: 403 });
+      }
     }
 
     try {
@@ -78,8 +85,8 @@ export async function POST(request: Request) {
           : "Account created",
       });
     } catch (error) {
-      const message = error instanceof Error ? error.message : GENERIC_CREATE_ERROR;
-      // Do not reveal whether the email is already registered.
+      const message =
+        error instanceof Error ? error.message : GENERIC_CREATE_ERROR;
       if (/unique|duplicate/i.test(message)) {
         return NextResponse.json({ error: GENERIC_AUTH_ERROR }, { status: 401 });
       }

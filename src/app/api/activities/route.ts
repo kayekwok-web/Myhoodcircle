@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireOrganiser } from "@/lib/auth";
+import { requireCursorEmailMatch } from "@/lib/cursor-viewer";
 import {
   createUserActivity,
   listPublishedUserActivities,
@@ -19,6 +20,10 @@ export async function GET() {
 export async function POST(request: Request) {
   try {
     const user = await requireOrganiser();
+    const match = await requireCursorEmailMatch(request, user.email);
+    if (!match.ok) {
+      return NextResponse.json({ error: match.error }, { status: 403 });
+    }
     const body = (await request.json()) as {
       name?: string;
       organisationName?: string;
