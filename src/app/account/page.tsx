@@ -17,8 +17,13 @@ type AccountUser = {
   orgVerified: boolean;
 };
 
+type AuthResponse = {
+  user?: AccountUser;
+  error?: string;
+  message?: string;
+};
+
 export default function AccountPage() {
-  const [mode, setMode] = useState<"signin" | "register">("signin");
   const [asOrganiser, setAsOrganiser] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -44,9 +49,21 @@ export default function AccountPage() {
     setError(null);
     setMessage(null);
     try {
-      const endpoint =
-        mode === "signin" ? "/api/auth/login" : "/api/auth/register";
-      const res = await fetch(endpoint, {
+      const loginRes = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ email, password }),
+      });
+      const loginData = (await loginRes.json()) as AuthResponse;
+      if (loginRes.ok && loginData.user) {
+        setUser(loginData.user);
+        setMessage("Signed in.");
+        setPassword("");
+        return;
+      }
+
+      // Email not registered (or wrong password) — try create-account.
+      const registerRes = await fetch("/api/auth/register", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
@@ -54,21 +71,29 @@ export default function AccountPage() {
           password,
           displayName,
           postcode: postcode || undefined,
-          asOrganiser: mode === "register" ? asOrganiser : undefined,
+          asOrganiser,
         }),
       });
-      const data = (await res.json()) as {
-        user?: AccountUser;
-        error?: string;
-        message?: string;
-      };
-      if (!res.ok) {
-        setError(data.error ?? "Something went wrong.");
+      const registerData = (await registerRes.json()) as AuthResponse;
+      if (registerRes.ok && registerData.user) {
+        setUser(registerData.user);
+        setMessage(registerData.message ?? "Account created.");
+        setPassword("");
         return;
       }
-      setUser(data.user ?? null);
-      setMessage(data.message ?? "Signed in.");
-      setPassword("");
+
+      if (registerRes.status === 409) {
+        setError(
+          loginData.error ?? "Email or password is incorrect.",
+        );
+        return;
+      }
+
+      setError(
+        registerData.error ??
+          loginData.error ??
+          "Something went wrong.",
+      );
     } catch {
       setError("Could not reach the server.");
     } finally {
@@ -91,7 +116,8 @@ export default function AccountPage() {
           </h1>
           <p className="mt-2 text-sm text-[#5A6A6B]">
             Email and password — quick for everyone. Organisers use a work email
-            so their domain can be shown as verified.
+            so their domain can be shown as verified. New emails create an
+            account automatically.
           </p>
         </header>
 
@@ -131,130 +157,93 @@ export default function AccountPage() {
             </Button>
           </section>
         ) : (
-          <>
-            <div className="flex gap-2">
-              <button
-                type="button"
-                className={
-                  mode === "signin"
-                    ? "min-h-11 rounded-full bg-[#167C80] px-4 text-sm font-semibold text-white"
-                    : "min-h-11 rounded-full border border-[#D7E4E5] px-4 text-sm font-semibold"
+          <form
+            onSubmit={(e) => void onSubmit(e)}
+            className="space-y-4 rounded-2xl border border-[#E3EEEE] bg-white p-4"
+          >
+            <div className="space-y-2">
+              <Label htmlFor="email">Email</Label>
+              <Input
+                id="email"
+                type="email"
+                autoComplete="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder={
+                  asOrganiser ? "you@organisation.gov.uk" : "you@example.com"
                 }
-                onClick={() => setMode("signin")}
-              >
-                Sign in
-              </button>
-              <button
-                type="button"
-                className={
-                  mode === "register"
-                    ? "min-h-11 rounded-full bg-[#167C80] px-4 text-sm font-semibold text-white"
-                    : "min-h-11 rounded-full border border-[#D7E4E5] px-4 text-sm font-semibold"
-                }
-                onClick={() => setMode("register")}
-              >
-                Create account
-              </button>
+                className="h-11 rounded-xl"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="password">Password</Label>
+              <Input
+                id="password"
+                type="password"
+                autoComplete="current-password"
+                required
+                minLength={8}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className="h-11 rounded-xl"
+              />
             </div>
 
-            <form
-              onSubmit={(e) => void onSubmit(e)}
-              className="space-y-4 rounded-2xl border border-[#E3EEEE] bg-white p-4"
+            <div className="space-y-2">
+              <Label htmlFor="display-name">Name (optional)</Label>
+              <Input
+                id="display-name"
+                value={displayName}
+                onChange={(e) => setDisplayName(e.target.value)}
+                className="h-11 rounded-xl"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="postcode">Postal code (optional)</Label>
+              <Input
+                id="postcode"
+                value={postcode}
+                onChange={(e) => setPostcode(e.target.value)}
+                placeholder="e.g. NR18 0PH"
+                className="h-11 rounded-xl"
+              />
+            </div>
+            <label className="flex items-start gap-3 rounded-xl border border-[#E3EEEE] p-3 text-sm">
+              <input
+                type="checkbox"
+                className="mt-1 size-4"
+                checked={asOrganiser}
+                onChange={(e) => setAsOrganiser(e.target.checked)}
+              />
+              <span>
+                <strong>I am an organiser</strong>
+                <br />
+                Use a work email. Your email domain (for example{" "}
+                <code>council.gov.uk</code>) is shown as a verified
+                organisation membership — no heavy identity checks.
+              </span>
+            </label>
+
+            {error && (
+              <p className="text-sm text-red-600" role="alert">
+                {error}
+              </p>
+            )}
+            {message && (
+              <p className="text-sm text-[#167C80]" role="status">
+                {message}
+              </p>
+            )}
+
+            <Button
+              type="submit"
+              disabled={busy}
+              className="bg-[#167C80] hover:bg-[#126568]"
             >
-              {mode === "register" && (
-                <>
-                  <div className="space-y-2">
-                    <Label htmlFor="display-name">Name (optional)</Label>
-                    <Input
-                      id="display-name"
-                      value={displayName}
-                      onChange={(e) => setDisplayName(e.target.value)}
-                      className="h-11 rounded-xl"
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="postcode">Postal code (optional)</Label>
-                    <Input
-                      id="postcode"
-                      value={postcode}
-                      onChange={(e) => setPostcode(e.target.value)}
-                      placeholder="e.g. NR18 0PH"
-                      className="h-11 rounded-xl"
-                    />
-                  </div>
-                  <label className="flex items-start gap-3 rounded-xl border border-[#E3EEEE] p-3 text-sm">
-                    <input
-                      type="checkbox"
-                      className="mt-1 size-4"
-                      checked={asOrganiser}
-                      onChange={(e) => setAsOrganiser(e.target.checked)}
-                    />
-                    <span>
-                      <strong>I am an organiser</strong>
-                      <br />
-                      Use a work email. Your email domain (for example{" "}
-                      <code>council.gov.uk</code>) is shown as a verified
-                      organisation membership — no heavy identity checks.
-                    </span>
-                  </label>
-                </>
-              )}
-
-              <div className="space-y-2">
-                <Label htmlFor="email">Email</Label>
-                <Input
-                  id="email"
-                  type="email"
-                  autoComplete="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder={
-                    asOrganiser ? "you@organisation.gov.uk" : "you@example.com"
-                  }
-                  className="h-11 rounded-xl"
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="password">Password</Label>
-                <Input
-                  id="password"
-                  type="password"
-                  autoComplete={
-                    mode === "signin" ? "current-password" : "new-password"
-                  }
-                  required
-                  minLength={8}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="h-11 rounded-xl"
-                />
-              </div>
-
-              {error && (
-                <p className="text-sm text-red-600" role="alert">
-                  {error}
-                </p>
-              )}
-              {message && (
-                <p className="text-sm text-[#167C80]" role="status">
-                  {message}
-                </p>
-              )}
-
-              <Button
-                type="submit"
-                disabled={busy}
-                className="bg-[#167C80] hover:bg-[#126568]"
-              >
-                {busy
-                  ? "Please wait…"
-                  : mode === "signin"
-                    ? "Sign in"
-                    : "Create account"}
-              </Button>
-            </form>
-          </>
+              {busy ? "Please wait…" : "Continue"}
+            </Button>
+          </form>
         )}
       </div>
     </AppShell>
