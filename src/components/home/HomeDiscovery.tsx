@@ -284,7 +284,7 @@ export function HomeDiscovery({
                 Local Buzz
               </h2>
               <p className="text-sm text-[#6B7C7D]">
-                Feel-good UK stories, nearest first
+                Feel-good stories · monthly UK vote · Christmas award
               </p>
             </div>
             <Link

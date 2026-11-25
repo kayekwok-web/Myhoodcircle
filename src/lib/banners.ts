@@ -30,7 +30,7 @@ export const promoBanners: PromoBanner[] = [
   {
     id: "bnr-3",
     title: "Create an activity",
-    subtitle: "Post something nearby under your personal or business name",
+    subtitle: "Personal or business identity, then map pins for neighbours",
     href: "/activities/new",
     sponsored: false,
     tone: "cream",
@@ -38,7 +38,7 @@ export const promoBanners: PromoBanner[] = [
   {
     id: "bnr-4",
     title: "Local Buzz",
-    subtitle: "Seven UK feel-good stories — nearest first",
+    subtitle: "UK stories · monthly vote · Christmas quiet-good award",
     href: "/local-buzz",
     sponsored: false,
     tone: "teal",

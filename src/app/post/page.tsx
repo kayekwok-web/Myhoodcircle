@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { LocalBuzzAwards } from "@/components/buzz/LocalBuzzAwards";
 import { AppShell } from "@/components/layout/AppShell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -31,23 +32,48 @@ export default function PostPage() {
             Post
           </h1>
           <p className="mt-2 text-sm text-[#5A6A6B]">
-            Create an activity with map pins, or share a coupon from a local
-            merchant.
+            Share something nearby — activities with map pins, merchant coupons,
+            or feel-good Local Buzz stories.
           </p>
         </header>
 
-        <section className="rounded-2xl border border-[#E3EEEE] bg-white p-4">
-          <h2 className="font-semibold text-[#14383A]">Create an activity</h2>
-          <p className="mt-1 text-sm text-[#5A6A6B]">
-            Post under your personal name or a business identity, then drop map
-            pins.
-          </p>
-          <Link
-            href="/activities/new"
-            className="mt-4 inline-flex h-10 items-center justify-center rounded-lg bg-[#167C80] px-4 text-sm font-medium text-white hover:bg-[#126568]"
-          >
+        <section className="rounded-2xl border border-[#D7E4E5] bg-white/90 p-4 shadow-[0_8px_24px_rgba(22,124,128,0.06)]">
+          <p className="text-sm font-medium text-[#F28C5B]">Activities</p>
+          <h2 className="mt-1 font-[family-name:var(--font-display)] text-xl font-bold text-[#14383A]">
             Create an activity
-          </Link>
+          </h2>
+          <p className="mt-2 text-sm text-[#5A6A6B]">
+            Post under your personal name or a business identity, then drop map
+            pins for car parks, entrances and meeting points. Activities keep
+            neighbours informed — Local Buzz handles the UK-wide votes and
+            Christmas award for quiet local good.
+          </p>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <Link
+              href="/activities/new"
+              className="inline-flex h-10 items-center justify-center rounded-lg bg-[#167C80] px-4 text-sm font-semibold text-white hover:bg-[#126568]"
+            >
+              Create an activity
+            </Link>
+            <Link
+              href="/local-buzz"
+              className="inline-flex h-10 items-center justify-center rounded-lg border border-[#167C80] px-4 text-sm font-semibold text-[#167C80] hover:bg-[#E8F4F4]"
+            >
+              Local Buzz
+            </Link>
+          </div>
+        </section>
+
+        <section className="rounded-2xl border border-[#D7E4E5] bg-white/90 p-4 shadow-[0_8px_24px_rgba(22,124,128,0.06)]">
+          <p className="text-sm font-medium text-[#F28C5B]">Local Buzz</p>
+          <h2 className="mt-1 font-[family-name:var(--font-display)] text-xl font-bold text-[#14383A]">
+            Community awards
+          </h2>
+          <p className="mt-2 mb-4 text-sm text-[#5A6A6B]">
+            Awards and voting live with Local Buzz stories — not on the activity
+            form.
+          </p>
+          <LocalBuzzAwards compact />
         </section>
 
         <section className="space-y-3">
@@ -62,7 +88,8 @@ export default function PostPage() {
               </p>
               <p className="mt-2 text-sm text-[#4A5C5D]">
                 MHC will review <strong>{name.trim()}</strong>
-                {url.trim() ? " using the source you shared" : ""}.
+                {url.trim() ? " using the source you shared" : ""}. Local Buzz
+                users can post coupons themselves too.
               </p>
               <Button
                 className="mt-4 bg-[#167C80] hover:bg-[#126568]"
@@ -78,7 +105,7 @@ export default function PostPage() {
           ) : (
             <form
               onSubmit={onSubmit}
-              className="space-y-4 rounded-2xl border border-[#E3EEEE] bg-white p-4"
+              className="space-y-4 rounded-2xl border border-[#D7E4E5] bg-white/90 p-4 shadow-[0_8px_24px_rgba(22,124,128,0.06)]"
             >
               <div className="space-y-2">
                 <Label htmlFor="coupon-name">Coupon name</Label>

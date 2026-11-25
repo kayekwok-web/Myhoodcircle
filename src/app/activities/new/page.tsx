@@ -159,19 +159,29 @@ export default function CreateActivityPage() {
   if (!me) {
     return (
       <AppShell>
-        <div className="mx-auto max-w-lg space-y-4">
+        <div className="mx-auto max-w-lg space-y-4 rounded-2xl border border-[#D7E4E5] bg-white/90 p-5 shadow-[0_8px_24px_rgba(22,124,128,0.06)]">
+          <p className="text-sm font-medium text-[#F28C5B]">Activities</p>
           <h1 className="font-[family-name:var(--font-display)] text-3xl font-bold text-[#14383A]">
             Sign in to create
           </h1>
           <p className="text-sm text-[#5A6A6B]">
             Create a free MHC account to post activities and drop map pins.
+            Feel-good UK votes and the Christmas award live on Local Buzz.
           </p>
-          <Link
-            href="/account"
-            className="inline-flex h-10 items-center rounded-lg bg-[#167C80] px-4 text-sm font-semibold text-white"
-          >
-            Go to Account
-          </Link>
+          <div className="flex flex-wrap gap-2">
+            <Link
+              href="/account"
+              className="inline-flex h-10 items-center rounded-lg bg-[#167C80] px-4 text-sm font-semibold text-white hover:bg-[#126568]"
+            >
+              Go to Account
+            </Link>
+            <Link
+              href="/local-buzz"
+              className="inline-flex h-10 items-center rounded-lg border border-[#167C80] px-4 text-sm font-semibold text-[#167C80] hover:bg-[#E8F4F4]"
+            >
+              Local Buzz
+            </Link>
+          </div>
         </div>
       </AppShell>
     );
@@ -181,21 +191,34 @@ export default function CreateActivityPage() {
     <AppShell>
       <div className="mx-auto max-w-2xl space-y-6">
         <header className="space-y-2">
+          <p className="text-sm font-medium text-[#F28C5B]">Activities</p>
           <h1 className="font-[family-name:var(--font-display)] text-3xl font-bold text-[#14383A]">
             Create an activity
           </h1>
           <p className="text-sm text-[#5A6A6B]">
             {step === "details"
-              ? "Choose how you appear, add the basics, then continue to map pins."
+              ? "Choose how you appear, add the basics, then continue to map pins. Monthly UK votes and the Christmas award for quiet contributors sit on Local Buzz — not in this form."
               : "Drop as many pins as you need — car parks, entrances, trail trees, landmarks."}
           </p>
-          <p className="text-sm font-semibold text-[#167C80]">
-            Step {step === "details" ? "1 of 2 — Details" : "2 of 2 — Map pins"}
-          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="text-sm font-semibold text-[#167C80]">
+              Step{" "}
+              {step === "details" ? "1 of 2 — Details" : "2 of 2 — Map pins"}
+            </p>
+            <Link
+              href="/local-buzz"
+              className="text-sm font-semibold text-[#167C80] hover:underline"
+            >
+              See Local Buzz awards
+            </Link>
+          </div>
         </header>
 
         {step === "details" ? (
-          <form onSubmit={onDetailsContinue} className="space-y-4">
+          <form
+            onSubmit={onDetailsContinue}
+            className="space-y-5 rounded-2xl border border-[#D7E4E5] bg-white/90 p-4 shadow-[0_8px_24px_rgba(22,124,128,0.06)] sm:p-5"
+          >
             <fieldset className="space-y-3">
               <legend className="text-sm font-semibold text-[#14383A]">
                 Post as
@@ -214,7 +237,7 @@ export default function CreateActivityPage() {
                     <input
                       type="radio"
                       name="poster-identity"
-                      className="mt-1 size-4"
+                      className="mt-1 size-4 accent-[#167C80]"
                       checked={posterIdentity === option.id}
                       onChange={() => setPosterIdentity(option.id)}
                     />
@@ -323,7 +346,10 @@ export default function CreateActivityPage() {
             </Button>
           </form>
         ) : (
-          <form onSubmit={(e) => void onPublish(e)} className="space-y-4">
+          <form
+            onSubmit={(e) => void onPublish(e)}
+            className="space-y-4 rounded-2xl border border-[#D7E4E5] bg-white/90 p-4 shadow-[0_8px_24px_rgba(22,124,128,0.06)] sm:p-5"
+          >
             <p className="rounded-xl bg-[#E8F4F4] px-3 py-2 text-sm text-[#14383A]">
               <strong>{name.trim()}</strong>
               {posterLabel ? ` · ${posterLabel}` : ""}
