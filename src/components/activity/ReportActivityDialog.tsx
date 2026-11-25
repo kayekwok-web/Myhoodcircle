@@ -77,21 +77,21 @@ export function ReportActivityButton({ activity }: { activity: Activity }) {
 
   return (
     <>
-      <button
+      <Button
         type="button"
+        variant="outline"
+        size="icon"
         data-testid={`report-${activity.id}`}
         aria-label={`Report ${activity.name}`}
         title="Report"
-        onClick={(e) => {
-          e.preventDefault();
-          e.stopPropagation();
+        onClick={() => {
           resetForm();
           setOpen(true);
         }}
-        className="rounded-full p-2 text-[#6B7C7D] transition hover:bg-[#F0F7F7] hover:text-[#167C80]"
+        className="border-[#D7E4E5]"
       >
-        <Flag className="size-5" />
-      </button>
+        <Flag />
+      </Button>
 
       <Dialog
         open={open}

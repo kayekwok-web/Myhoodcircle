@@ -2,7 +2,6 @@
 
 import { ExternalLink, Heart, MapPinned, Share2 } from "lucide-react";
 import Link from "next/link";
-import { ReportActivityButton } from "@/components/activity/ReportActivityDialog";
 import {
   formatAgeLabel,
   formatOccurrenceLabel,
@@ -113,7 +112,6 @@ export function ActivityCard({
           >
             <Share2 className="size-5" />
           </button>
-          <ReportActivityButton activity={activity} />
         </div>
       </div>
 

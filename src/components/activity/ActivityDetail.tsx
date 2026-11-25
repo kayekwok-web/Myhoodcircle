@@ -36,11 +36,7 @@ export function ActivityDetail({ activity }: { activity: Activity }) {
     <div className="mx-auto max-w-3xl space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <ActivityBackLink />
-        <ActivityActions
-          activityId={activity.id}
-          name={activity.name}
-          path={path}
-        />
+        <ActivityActions activity={activity} path={path} />
       </div>
 
       <header className="space-y-2">
