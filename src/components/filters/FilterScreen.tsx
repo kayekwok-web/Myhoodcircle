@@ -16,11 +16,12 @@ import {
 const emptySubscribe = () => () => {};
 
 /**
- * Full-screen filter experience — activity and coupon filters share one sheet.
+ * Full-screen filter experience. Activity and coupon modes stay separate;
+ * each mode keeps its own grouped filter contents.
  */
 export function FilterScreen({
   open,
-  mode = "combined",
+  mode = "activity",
   activityFilters,
   onActivityChange,
   couponFilters,

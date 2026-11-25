@@ -65,7 +65,7 @@ export default function CouponsPage() {
 
       <FilterScreen
         open={filterOpen}
-        mode="combined"
+        mode="coupon"
         activityFilters={activityFilters}
         onActivityChange={setActivityFilters}
         couponFilters={couponFilters}

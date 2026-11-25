@@ -1,7 +1,6 @@
 "use client";
 
 import { Check, Search, X } from "lucide-react";
-import Link from "next/link";
 import { useState } from "react";
 import { WhenPopover } from "@/components/filters/WhenPopover";
 import { Input } from "@/components/ui/input";
@@ -128,51 +127,11 @@ export function FilterBar({
     });
   }
 
-  const [postOpen, setPostOpen] = useState(false);
-
   return (
     <div
       className="mx-auto flex w-full max-w-3xl flex-col gap-5 lg:gap-6"
       data-testid="filter-panel"
     >
-      <div className="flex items-center justify-end">
-        <div className="relative">
-          <button
-            type="button"
-            data-testid="filter-bar-post"
-            className="min-h-11 rounded-full border border-[#167C80] bg-white px-4 text-sm font-semibold text-[#167C80] hover:bg-[#E8F4F4]"
-            aria-expanded={postOpen}
-            aria-haspopup="menu"
-            onClick={() => setPostOpen((open) => !open)}
-          >
-            Post
-          </button>
-          {postOpen && (
-            <div
-              role="menu"
-              className="absolute right-0 z-10 mt-2 min-w-[12rem] rounded-xl border border-[#E3EEEE] bg-white p-1 shadow-sm"
-            >
-              <Link
-                role="menuitem"
-                href="/activities/new"
-                className="block rounded-lg px-3 py-2.5 text-sm font-semibold text-[#14383A] hover:bg-[#F0F7F7]"
-                onClick={() => setPostOpen(false)}
-              >
-                Create an activity
-              </Link>
-              <Link
-                role="menuitem"
-                href="/post"
-                className="block rounded-lg px-3 py-2.5 text-sm font-semibold text-[#14383A] hover:bg-[#F0F7F7]"
-                onClick={() => setPostOpen(false)}
-              >
-                Post a coupon
-              </Link>
-            </div>
-          )}
-        </div>
-      </div>
-
       {/* Where — blank field for free text / postcode */}
       <section className="space-y-2 rounded-2xl border border-[#E3EEEE] bg-white p-4">
         <p className="text-sm font-semibold text-[#14383A]">Where</p>
