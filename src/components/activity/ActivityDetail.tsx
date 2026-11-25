@@ -1,0 +1,165 @@
+import { ActivityActions } from "@/components/activity/ActivityActions";
+import { ActivityBackLink } from "@/components/activity/ActivityBackLink";
+import { ActivityQr } from "@/components/activity/ActivityQr";
+import { ActivitySourcePanel } from "@/components/activity/ActivitySourcePanel";
+import { AgeRules } from "@/components/activity/AgeRules";
+import { PlaceList } from "@/components/activity/PlaceList";
+import { ActivityPinsMapLazy } from "@/components/map/ActivityPinsMapLazy";
+import { Badge } from "@/components/ui/badge";
+import { accessibilityLabel } from "@/lib/accessibility";
+import { activityPath, categoryName } from "@/lib/data";
+import {
+  formatAgeLabel,
+  formatOccurrenceLabel,
+  formatRepeatLabel,
+} from "@/lib/filters";
+import { primaryPlace } from "@/lib/geo";
+import type { Activity } from "@/lib/types";
+
+export function ActivityDetail({ activity }: { activity: Activity }) {
+  const path = activityPath(activity);
+  const when = formatOccurrenceLabel(activity);
+  const age = formatAgeLabel(activity);
+  const repeat = formatRepeatLabel(activity);
+  const place = primaryPlace(activity.places);
+  const hasCoords = activity.places.some(
+    (p) => Number.isFinite(p.lat) && Number.isFinite(p.lng),
+  );
+  const description =
+    activity.suitableForText ||
+    (activity.keywords.length
+      ? `${activity.name} features ${activity.keywords.join(", ").toLowerCase()}.`
+      : null);
+
+  return (
+    <div className="mx-auto max-w-3xl space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <ActivityBackLink />
+        <ActivityActions
+          activityId={activity.id}
+          name={activity.name}
+          path={path}
+        />
+      </div>
+
+      <header className="space-y-2">
+        <p className="text-sm font-medium text-[#F28C5B]">
+          {activity.organisationName}
+        </p>
+        <h1 className="font-[family-name:var(--font-display)] text-3xl font-bold leading-tight text-[#14383A]">
+          {activity.name}
+        </h1>
+        {when && (
+          <p className="text-base font-semibold text-[#167C80]">{when}</p>
+        )}
+        {place && (
+          <p className="text-sm text-[#4A5C5D]">
+            {[place.name, place.address, place.postcode]
+              .filter(Boolean)
+              .join(" · ")}
+          </p>
+        )}
+        <div className="flex flex-wrap gap-2 text-sm text-[#4A5C5D]">
+          {age && <span>{age}</span>}
+          {repeat && <span>· {repeat}</span>}
+        </div>
+        <div className="flex flex-wrap gap-1.5 pt-1">
+          {activity.categoryIds.map((cid) => (
+            <Badge
+              key={cid}
+              variant="secondary"
+              className="bg-[#E8F4F4] text-[#167C80]"
+            >
+              {categoryName(cid)}
+            </Badge>
+          ))}
+        </div>
+      </header>
+
+      {description && (
+        <section>
+          <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-[#6B7C7D]">
+            Description
+          </h2>
+          <p className="text-sm leading-relaxed text-[#4A5C5D]">{description}</p>
+        </section>
+      )}
+
+      {activity.keywords.length > 0 && (
+        <section>
+          <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-[#6B7C7D]">
+            Highlights
+          </h2>
+          <p className="text-[#14383A]">{activity.keywords.join(" · ")}</p>
+        </section>
+      )}
+
+      {(activity.ageRules.length > 0 || age) && (
+        <section>
+          <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-[#6B7C7D]">
+            Ages &amp; price bands
+          </h2>
+          {age && (
+            <p className="mb-2 text-sm text-[#4A5C5D]">Age range: {age}</p>
+          )}
+          {activity.ageRules.length > 0 ? (
+            <AgeRules rules={activity.ageRules} />
+          ) : (
+            <p className="text-sm text-[#8A9A9B]">No separate price bands listed.</p>
+          )}
+        </section>
+      )}
+
+      {activity.suitableForText && (
+        <section>
+          <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-[#6B7C7D]">
+            Target / suitable for
+          </h2>
+          <p className="text-sm text-[#4A5C5D]">{activity.suitableForText}</p>
+        </section>
+      )}
+
+      {activity.tags.length > 0 && (
+        <section>
+          <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-[#6B7C7D]">
+            Accessibility &amp; more
+          </h2>
+          <div className="flex flex-wrap gap-1.5">
+            {activity.tags.map((tag) => (
+              <Badge
+                key={tag}
+                variant="outline"
+                className="border-[#D7E4E5] text-[#14383A]"
+              >
+                {accessibilityLabel(tag)}
+              </Badge>
+            ))}
+          </div>
+        </section>
+      )}
+
+      <section>
+        <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-[#6B7C7D]">
+          Map &amp; locations
+        </h2>
+        <p className="mb-3 text-sm text-[#5A6A6B]">
+          Each place has its own Directions button. MHC shows where to go —
+          your maps app handles navigation.
+        </p>
+        {hasCoords ? (
+          <ActivityPinsMapLazy places={activity.places} />
+        ) : (
+          <PlaceList places={activity.places} />
+        )}
+      </section>
+
+      <ActivitySourcePanel
+        activityName={activity.name}
+        organisationName={activity.organisationName}
+        links={activity.links}
+      />
+
+      <ActivityQr path={path} title={activity.name} />
+    </div>
+  );
+}

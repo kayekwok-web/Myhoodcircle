@@ -1,6 +1,7 @@
 "use client";
 
 import { Heart, Share2 } from "lucide-react";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useSavedHydrated, useSavedStore } from "@/store/saved";
 import { cn } from "@/lib/utils";
@@ -17,51 +18,67 @@ export function ActivityActions({
   const hydrated = useSavedHydrated();
   const saved = useSavedStore((s) => s.ids.includes(activityId));
   const toggle = useSavedStore((s) => s.toggle);
+  const [shareNote, setShareNote] = useState<string | null>(null);
 
   async function onShare() {
     const url = `${window.location.origin}${path}`;
     if (navigator.share) {
       try {
-        await navigator.share({ title: name, url });
+        await navigator.share({ title: name, text: name, url });
+        setShareNote("Shared");
         return;
       } catch {
-        /* cancelled */
+        /* cancelled — fall through to copy */
       }
     }
-    await navigator.clipboard.writeText(url);
+    try {
+      await navigator.clipboard.writeText(url);
+      setShareNote("Link copied");
+    } catch {
+      window.open(url, "_blank", "noopener,noreferrer");
+      setShareNote("Opened link");
+    }
+    window.setTimeout(() => setShareNote(null), 2000);
   }
 
   return (
-    <div className="flex gap-2">
-      <Button
-        type="button"
-        variant="outline"
-        size="icon"
-        aria-label={saved ? "Remove from saved" : "Save activity"}
-        aria-pressed={saved}
-        disabled={!hydrated}
-        onClick={() => {
-          if (!hydrated) return;
-          toggle(activityId);
-        }}
-        className="border-[#D7E4E5]"
-      >
-        <Heart
-          className={cn(
-            hydrated && saved && "fill-[#F28C5B] text-[#F28C5B]",
-          )}
-        />
-      </Button>
-      <Button
-        type="button"
-        variant="outline"
-        size="icon"
-        aria-label="Share"
-        onClick={() => void onShare()}
-        className="border-[#D7E4E5]"
-      >
-        <Share2 />
-      </Button>
+    <div className="flex flex-col items-end gap-1">
+      <div className="flex gap-2">
+        <Button
+          type="button"
+          variant="outline"
+          size="icon"
+          aria-label={saved ? "Remove from saved" : "Save activity"}
+          aria-pressed={saved}
+          disabled={!hydrated}
+          onClick={() => {
+            if (!hydrated) return;
+            toggle(activityId);
+          }}
+          className="border-[#D7E4E5]"
+        >
+          <Heart
+            className={cn(
+              hydrated && saved && "fill-[#F28C5B] text-[#F28C5B]",
+            )}
+          />
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          size="icon"
+          aria-label="Share activity link"
+          onClick={() => void onShare()}
+          className="border-[#D7E4E5]"
+        >
+          <Share2 />
+        </Button>
+      </div>
+      {shareNote && (
+        <p className="text-xs font-medium text-[#167C80]" role="status">
+          {shareNote}
+        </p>
+      )}
     </div>
   );
 }

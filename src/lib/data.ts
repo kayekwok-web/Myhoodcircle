@@ -576,7 +576,7 @@ export function getActivityByIdOrSlug(idOrSlug: string): Activity | undefined {
 }
 
 export function activityPath(activity: Activity): string {
-  return `/activity/${activity.slug}`;
+  return `/activities/${activity.slug}`;
 }
 
 export function categoryName(id: string): string {

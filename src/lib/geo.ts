@@ -31,6 +31,27 @@ export function primaryPlace(places: Place[]): Place | undefined {
   return places.find((p) => p.primary) ?? places[0];
 }
 
+/**
+ * Open the device maps app (Google / Apple / Waze via OS handler).
+ * Prefer geo: for native apps; Google Maps directions as https fallback.
+ */
+export function openMapsForPlace(place: Place): void {
+  if (typeof window === "undefined") return;
+  const geo = geoUri(place);
+  const maps = directionsUrl(place);
+  try {
+    window.location.href = geo;
+    // If geo: is ignored (desktop), fall back shortly.
+    window.setTimeout(() => {
+      if (document.visibilityState === "visible") {
+        window.open(maps, "_blank", "noopener,noreferrer");
+      }
+    }, 600);
+  } catch {
+    window.open(maps, "_blank", "noopener,noreferrer");
+  }
+}
+
 /** Local mock geocoder — Mapbox can replace this when NEXT_PUBLIC_MAPBOX_TOKEN is set. */
 export const MOCK_LOCATIONS: SearchLocation[] = [
   {

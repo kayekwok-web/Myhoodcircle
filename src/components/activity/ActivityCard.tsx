@@ -1,6 +1,6 @@
 "use client";
 
-import { ExternalLink, Heart, Share2 } from "lucide-react";
+import { ExternalLink, Heart, MapPinned, Share2 } from "lucide-react";
 import Link from "next/link";
 import {
   formatAgeLabel,
@@ -9,6 +9,7 @@ import {
   locationLabel,
 } from "@/lib/filters";
 import { activityPath } from "@/lib/data";
+import { openMapsForPlace, primaryPlace } from "@/lib/geo";
 import type { Activity, SearchLocation } from "@/lib/types";
 import { useSavedHydrated, useSavedStore } from "@/store/saved";
 import { cn } from "@/lib/utils";
@@ -29,22 +30,35 @@ export function ActivityCard({
   const age = formatAgeLabel(activity);
   const repeat = formatRepeatLabel(activity);
   const source = activity.links.find((l) => l.type === "event_website");
+  const mapPlace = primaryPlace(
+    activity.places.filter(
+      (p) => Number.isFinite(p.lat) && Number.isFinite(p.lng),
+    ),
+  );
 
   async function onShare() {
     const url = `${window.location.origin}${activityPath(activity)}`;
     if (navigator.share) {
       try {
-        await navigator.share({ title: activity.name, url });
+        await navigator.share({
+          title: activity.name,
+          text: activity.name,
+          url,
+        });
         return;
       } catch {
-        /* user cancelled */
+        /* cancelled — copy instead */
       }
     }
-    await navigator.clipboard.writeText(url);
+    try {
+      await navigator.clipboard.writeText(url);
+    } catch {
+      window.open(url, "_blank", "noopener,noreferrer");
+    }
   }
 
   return (
-    <article className="rounded-2xl border border-[#D7E4E5] bg-white/90 p-4 shadow-[0_8px_24px_rgba(22,124,128,0.06)] transition hover:border-[#167C80]/40">
+    <article className="relative rounded-2xl border border-[#D7E4E5] bg-white/90 p-4 pb-12 shadow-[0_8px_24px_rgba(22,124,128,0.06)] transition hover:border-[#167C80]/40">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
           <Link
@@ -108,7 +122,7 @@ export function ActivityCard({
         </p>
       )}
 
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm">
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 pr-12 text-sm">
         <span className="text-[#4A5C5D]">
           {locationLabel(activity, where, distanceMiles ?? activity.distanceMiles)}
         </span>
@@ -124,6 +138,23 @@ export function ActivityCard({
           </a>
         )}
       </div>
+
+      {mapPlace && (
+        <button
+          type="button"
+          data-testid={`maps-${activity.id}`}
+          aria-label={`Open ${activity.name} in maps`}
+          title="Open in maps"
+          onClick={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            openMapsForPlace(mapPlace);
+          }}
+          className="absolute bottom-3 right-3 inline-flex size-10 items-center justify-center rounded-full bg-[#167C80] text-white shadow-sm transition hover:bg-[#126568]"
+        >
+          <MapPinned className="size-5" />
+        </button>
+      )}
     </article>
   );
 }
