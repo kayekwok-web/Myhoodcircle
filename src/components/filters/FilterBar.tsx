@@ -55,7 +55,8 @@ export function FilterBar({
     filters.otherCategoryText,
   );
   const [draftMore, setDraftMore] = useState(filters.more);
-  const [whereText, setWhereText] = useState("");
+  // Prefill from homepage / current discovery location; type over for another place.
+  const [whereText, setWhereText] = useState(filters.where?.label ?? "");
 
   function setFilters(next: FilterState) {
     onChange(next);
@@ -134,7 +135,7 @@ export function FilterBar({
           setWhereText(e.target.value);
           applyWhereText(e.target.value);
         }}
-        placeholder="Type a place, town or postcode"
+        placeholder="Your current location"
         className="h-11 rounded-xl text-base"
         aria-label="Change location"
         data-testid="filter-where-input"
