@@ -111,6 +111,8 @@ export interface Activity {
   keywords: string[];
   tags: AccessibilityTag[];
   suitableForText?: string;
+  description?: string;
+  priceText?: string;
   ageMin?: number;
   ageMax?: number;
   ageSpecial?: ("18+" | "60+" | "65+")[];

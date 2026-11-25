@@ -71,6 +71,9 @@ export async function POST(request: Request) {
       businessName?: string;
       keywords?: string[];
       suitableForText?: string;
+      description?: string;
+      priceText?: string;
+      sourceUrl?: string;
       ageMin?: number | null;
       ageMax?: number | null;
       startsAt?: string | null;
@@ -182,6 +185,9 @@ export async function POST(request: Request) {
       organisationName,
       keywords,
       suitableForText: body.suitableForText,
+      description: body.description,
+      priceText: body.priceText,
+      sourceUrl: body.sourceUrl,
       ageMin: body.ageMin,
       ageMax: body.ageMax,
       startsAt: body.startsAt,

@@ -2,6 +2,7 @@
 
 import { ExternalLink, Heart, MapPinned, Share2 } from "lucide-react";
 import Link from "next/link";
+import { ReportActivityButton } from "@/components/activity/ReportActivityDialog";
 import {
   formatAgeLabel,
   formatOccurrenceLabel,
@@ -78,7 +79,11 @@ export function ActivityCard({
           <button
             type="button"
             data-testid={`save-${activity.id}`}
-            aria-label={saved ? "Remove from saved" : "Save activity"}
+            aria-label={
+              saved
+                ? "Unlike and unsubscribe from updates"
+                : "Like and get updates when this changes"
+            }
             aria-pressed={saved}
             disabled={!hydrated}
             onClick={(e) => {
@@ -108,6 +113,7 @@ export function ActivityCard({
           >
             <Share2 className="size-5" />
           </button>
+          <ReportActivityButton activity={activity} />
         </div>
       </div>
 
@@ -143,8 +149,8 @@ export function ActivityCard({
         <button
           type="button"
           data-testid={`maps-${activity.id}`}
-          aria-label={`Open ${activity.name} in maps`}
-          title="Open in maps"
+          aria-label={`Directions to ${activity.name}`}
+          title="Directions"
           onClick={(e) => {
             e.preventDefault();
             e.stopPropagation();

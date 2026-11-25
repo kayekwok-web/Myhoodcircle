@@ -48,7 +48,11 @@ export function ActivityActions({
           type="button"
           variant="outline"
           size="icon"
-          aria-label={saved ? "Remove from saved" : "Save activity"}
+          aria-label={
+            saved
+              ? "Unlike and unsubscribe from updates"
+              : "Like and get updates when this changes"
+          }
           aria-pressed={saved}
           disabled={!hydrated}
           onClick={() => {

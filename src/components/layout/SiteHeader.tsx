@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { Logo } from "@/components/brand/Logo";
+import { NotificationBell } from "@/components/notifications/NotificationBell";
 import { cn } from "@/lib/utils";
 
 const primaryNav = [
@@ -54,6 +55,7 @@ export function SiteHeader() {
         </nav>
 
         <div className="ml-auto hidden items-center gap-1 md:flex">
+          <NotificationBell />
           {utilityNav.map(({ href, label, icon: Icon }) => (
             <Link
               key={href}
@@ -71,16 +73,19 @@ export function SiteHeader() {
           ))}
         </div>
 
-        <button
-          type="button"
-          className="ml-auto inline-flex size-10 items-center justify-center rounded-lg text-[#14383A] hover:bg-[#F0F7F7] md:hidden"
-          aria-expanded={open}
-          aria-controls="mobile-nav"
-          aria-label={open ? "Close menu" : "Open menu"}
-          onClick={() => setOpen((v) => !v)}
-        >
-          {open ? <X className="size-5" /> : <Menu className="size-5" />}
-        </button>
+        <div className="ml-auto flex items-center gap-1 md:hidden">
+          <NotificationBell className="px-2" />
+          <button
+            type="button"
+            className="inline-flex size-10 items-center justify-center rounded-lg text-[#14383A] hover:bg-[#F0F7F7]"
+            aria-expanded={open}
+            aria-controls="mobile-nav"
+            aria-label={open ? "Close menu" : "Open menu"}
+            onClick={() => setOpen((v) => !v)}
+          >
+            {open ? <X className="size-5" /> : <Menu className="size-5" />}
+          </button>
+        </div>
       </div>
 
       {open && (
@@ -90,7 +95,11 @@ export function SiteHeader() {
           aria-label="Mobile"
         >
           <ul className="grid gap-1">
-            {[...primaryNav, ...utilityNav].map((item) => (
+            {[
+              ...primaryNav,
+              { href: "/notifications", label: "Updates" },
+              ...utilityNav,
+            ].map((item) => (
               <li key={item.href}>
                 <Link
                   href={item.href}

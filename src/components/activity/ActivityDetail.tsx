@@ -26,6 +26,7 @@ export function ActivityDetail({ activity }: { activity: Activity }) {
     (p) => Number.isFinite(p.lat) && Number.isFinite(p.lng),
   );
   const description =
+    activity.description ||
     activity.suitableForText ||
     (activity.keywords.length
       ? `${activity.name} features ${activity.keywords.join(", ").toLowerCase()}.`

@@ -24,8 +24,8 @@ export default function SavedPage() {
             Saved / Useful
           </h1>
           <p className="mt-2 text-sm text-[#5A6A6B]">
-            Your useful activities — hearts save for later. This is not a social
-            like system.
+            Hearts save activities here. When you are signed in, a like also
+            subscribes you to in-app updates if the organiser changes key details.
           </p>
         </header>
 
