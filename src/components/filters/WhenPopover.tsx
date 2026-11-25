@@ -35,6 +35,7 @@ export function WhenPopover({
   onApply,
   onReset,
   embedded = false,
+  compact = false,
 }: {
   filters: FilterState;
   onApply: (next: FilterState) => void;
@@ -42,6 +43,8 @@ export function WhenPopover({
   onReset: () => void;
   /** When true, render without outer card chrome (used in stacked filter screen). */
   embedded?: boolean;
+  /** Tighter calendar cells for multi-column filter layouts. */
+  compact?: boolean;
 }) {
   const defaults = createDefaultFilters();
   const today = toDateKey(new Date());
@@ -122,16 +125,24 @@ export function WhenPopover({
     return false;
   }
 
+  const dayCellClass = compact
+    ? "h-8 w-full rounded-md text-xs font-medium transition"
+    : "aspect-square rounded-lg text-sm font-medium transition";
+  const emptyDayClass = compact ? "h-8" : "aspect-square";
+
   const body = (
     <>
-      <div className="mb-3 flex items-center justify-between gap-2">
+      <div className={cn("flex items-center justify-between gap-2", compact ? "mb-2" : "mb-3")}>
         <p className="text-sm font-semibold text-[#14383A]">When</p>
         <div className="flex items-center gap-1">
           <button
             type="button"
             aria-label="Confirm when filter"
             data-testid="when-apply"
-            className="inline-flex size-10 items-center justify-center rounded-lg bg-[#167C80] text-white hover:bg-[#126568]"
+            className={cn(
+              "inline-flex items-center justify-center rounded-lg bg-[#167C80] text-white hover:bg-[#126568]",
+              compact ? "size-9" : "size-10",
+            )}
             onClick={() =>
               onApply({
                 ...filters,
@@ -149,7 +160,10 @@ export function WhenPopover({
             type="button"
             aria-label="Reset when filter to today"
             data-testid="when-reset"
-            className="inline-flex size-10 items-center justify-center rounded-lg text-[#6B7C7D] hover:bg-[#F0F7F7]"
+            className={cn(
+              "inline-flex items-center justify-center rounded-lg text-[#6B7C7D] hover:bg-[#F0F7F7]",
+              compact ? "size-9" : "size-10",
+            )}
             onClick={resetToTodayNow}
           >
             <X className="size-4" />
@@ -157,12 +171,12 @@ export function WhenPopover({
         </div>
       </div>
 
-      <div className="space-y-3">
+      <div className={cn(compact ? "space-y-2" : "space-y-3")}>
         <div>
-          <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-[#6B7C7D]">
+          <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-[#6B7C7D]">
             Date
           </p>
-          <div className="mb-3 flex gap-2">
+          <div className="mb-2 flex flex-wrap gap-2">
             <button
               type="button"
               className="rounded-full border border-[#D7E4E5] bg-white px-3 py-1.5 text-sm font-semibold text-[#14383A] hover:border-[#167C80]/50"
@@ -189,7 +203,7 @@ export function WhenPopover({
             </button>
           </div>
 
-          <div className="mb-2 flex items-center justify-between">
+          <div className="mb-1.5 flex items-center justify-between">
             <button
               type="button"
               aria-label="Previous month"
@@ -221,7 +235,7 @@ export function WhenPopover({
 
           <div className="grid grid-cols-7 gap-0.5 text-center text-[11px] font-medium text-[#8A9A9B]">
             {WEEKDAYS.map((d) => (
-              <div key={d} className="py-1">
+              <div key={d} className="py-0.5">
                 {d}
               </div>
             ))}
@@ -230,7 +244,9 @@ export function WhenPopover({
             {rows.flatMap((row, ri) =>
               row.map((key, ci) => {
                 if (!key) {
-                  return <div key={`e-${ri}-${ci}`} className="aspect-square" />;
+                  return (
+                    <div key={`e-${ri}-${ci}`} className={emptyDayClass} />
+                  );
                 }
                 const selected = isEdge(key);
                 const ranged = inRange(key);
@@ -241,7 +257,7 @@ export function WhenPopover({
                     type="button"
                     onClick={() => onDayClick(key)}
                     className={cn(
-                      "aspect-square rounded-lg text-sm font-medium transition",
+                      dayCellClass,
                       selected
                         ? "bg-[#167C80] text-white"
                         : ranged
@@ -258,8 +274,8 @@ export function WhenPopover({
           </div>
         </div>
 
-        <div className="border-t border-[#E3EEEE] pt-3">
-          <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-[#6B7C7D]">
+        <div className="border-t border-[#E3EEEE] pt-2.5">
+          <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-[#6B7C7D]">
             Time
           </p>
           <TimeTimeline

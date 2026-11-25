@@ -31,15 +31,15 @@ const OTHER_CATEGORY_ID = "cat-other";
 
 const chipClass = (active: boolean) =>
   cn(
-    "min-h-11 shrink-0 rounded-full border px-3 py-1.5 text-sm font-semibold transition",
+    "min-h-10 shrink-0 rounded-full border px-3 py-1.5 text-sm font-semibold transition",
     active
       ? "border-[#167C80] bg-[#167C80] text-white"
       : "border-[#D7E4E5] bg-white text-[#14383A] hover:border-[#167C80]/45",
   );
 
 /**
- * All filter sections shown at once (scroll on mobile, full view on desktop).
- * Each of When / Age / Category has tick (confirm) and cross (reset that section).
+ * Filter sections: stacked on mobile; 3 columns on desktop (L/C/R).
+ * Each of When / Age / Category has tick (confirm) and cross (reset).
  */
 export function FilterBar({
   filters,
@@ -48,7 +48,6 @@ export function FilterBar({
   filters: FilterState;
   onChange: (next: FilterState) => void;
 }) {
-  // Local drafts so tick confirms and cross can cancel without saving mid-edit
   const [draftAges, setDraftAges] = useState(filters.ages);
   const [draftSpecialAges, setDraftSpecialAges] = useState(filters.specialAges);
   const [draftCategories, setDraftCategories] = useState(filters.categoryIds);
@@ -56,7 +55,6 @@ export function FilterBar({
     filters.otherCategoryText,
   );
   const [draftMore, setDraftMore] = useState(filters.more);
-  // Empty by default — user types free text or postcode themselves
   const [whereText, setWhereText] = useState("");
 
   function setFilters(next: FilterState) {
@@ -127,256 +125,277 @@ export function FilterBar({
     });
   }
 
+  const whereSection = (
+    <section className="space-y-2 rounded-2xl border border-[#E3EEEE] bg-white p-3 sm:p-4">
+      <p className="text-sm font-semibold text-[#14383A]">Where</p>
+      <Input
+        value={whereText}
+        onChange={(e) => {
+          setWhereText(e.target.value);
+          applyWhereText(e.target.value);
+        }}
+        placeholder="Type a place, town or postcode"
+        className="h-11 rounded-xl text-base"
+        aria-label="Change location"
+        data-testid="filter-where-input"
+      />
+    </section>
+  );
+
+  const whenSection = (
+    <section className="rounded-2xl border border-[#E3EEEE] bg-white p-3 sm:p-4">
+      <WhenPopover
+        embedded
+        compact
+        filters={filters}
+        onApply={(next) => setFilters(next)}
+        onReset={() => {
+          const defaults = createDefaultFilters();
+          setFilters({
+            ...filters,
+            dateStart: defaults.dateStart,
+            dateEnd: defaults.dateEnd,
+            timeStartMinutes: defaults.timeStartMinutes,
+            timeEndMinutes: defaults.timeEndMinutes,
+            timePreset: null,
+          });
+        }}
+      />
+    </section>
+  );
+
+  const ageSection = (
+    <section className="space-y-2.5 rounded-2xl border border-[#E3EEEE] bg-white p-3 sm:p-4">
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-sm font-semibold text-[#14383A]">Age</p>
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            aria-label="Confirm age filter"
+            data-testid="age-apply"
+            className="inline-flex size-9 items-center justify-center rounded-lg bg-[#167C80] text-white hover:bg-[#126568]"
+            onClick={confirmAge}
+          >
+            <Check className="size-4" />
+          </button>
+          <button
+            type="button"
+            aria-label="Clear age filter"
+            data-testid="age-reset"
+            className="inline-flex size-9 items-center justify-center rounded-lg text-[#6B7C7D] hover:bg-[#F0F7F7]"
+            onClick={resetAge}
+          >
+            <X className="size-4" />
+          </button>
+        </div>
+      </div>
+      <p className="text-xs text-[#5A6A6B] sm:text-sm">
+        Multiple ages mean the activity must suit{" "}
+        <strong className="font-semibold text-[#14383A]">all</strong> selected
+        ages.
+      </p>
+      <div className="flex flex-wrap gap-1.5">
+        {specialAges.map((age) => {
+          const active = draftSpecialAges.includes(age);
+          return (
+            <button
+              key={age}
+              type="button"
+              data-testid={`age-special-${age}`}
+              onClick={() =>
+                setDraftSpecialAges(
+                  active
+                    ? draftSpecialAges.filter((a) => a !== age)
+                    : [...draftSpecialAges, age],
+                )
+              }
+              className={chipClass(active)}
+            >
+              {age}
+            </button>
+          );
+        })}
+      </div>
+      <div className="grid grid-cols-6 gap-1.5 lg:grid-cols-6">
+        {numericAges.map((age) => {
+          const active = draftAges.includes(age);
+          return (
+            <button
+              key={age}
+              type="button"
+              data-testid={`age-${age}`}
+              onClick={() =>
+                setDraftAges(
+                  active
+                    ? draftAges.filter((a) => a !== age)
+                    : [...draftAges, age].sort((a, b) => b - a),
+                )
+              }
+              className={cn(
+                "min-h-9 rounded-lg border py-1.5 text-sm font-semibold",
+                active
+                  ? "border-[#167C80] bg-[#167C80] text-white"
+                  : "border-[#E3EEEE] bg-white text-[#14383A]",
+              )}
+            >
+              {age}
+            </button>
+          );
+        })}
+      </div>
+    </section>
+  );
+
+  const categorySection = (
+    <section className="space-y-2.5 rounded-2xl border border-[#E3EEEE] bg-white p-3 sm:p-4">
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-sm font-semibold text-[#14383A]">Category</p>
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            aria-label="Confirm category filter"
+            data-testid="category-apply"
+            className="inline-flex size-9 items-center justify-center rounded-lg bg-[#167C80] text-white hover:bg-[#126568]"
+            onClick={confirmCategory}
+          >
+            <Check className="size-4" />
+          </button>
+          <button
+            type="button"
+            aria-label="Clear category filter"
+            data-testid="category-reset"
+            className="inline-flex size-9 items-center justify-center rounded-lg text-[#6B7C7D] hover:bg-[#F0F7F7]"
+            onClick={resetCategory}
+          >
+            <X className="size-4" />
+          </button>
+        </div>
+      </div>
+      <div className="flex flex-wrap gap-1.5">
+        {categories.map((cat) => {
+          const checked = draftCategories.includes(cat.id);
+          return (
+            <button
+              key={cat.id}
+              type="button"
+              onClick={() =>
+                setDraftCategories(
+                  checked
+                    ? draftCategories.filter((id) => id !== cat.id)
+                    : [...draftCategories, cat.id],
+                )
+              }
+              className={chipClass(checked)}
+            >
+              {cat.name}
+            </button>
+          );
+        })}
+      </div>
+      {draftCategories.includes(OTHER_CATEGORY_ID) && (
+        <Input
+          value={draftOtherText}
+          onChange={(e) => setDraftOtherText(e.target.value)}
+          placeholder="Type what you want"
+          className="h-11 rounded-xl text-base"
+          aria-label="Other category"
+          data-testid="category-other-input"
+        />
+      )}
+    </section>
+  );
+
+  const moreSection = (
+    <section className="space-y-2.5 rounded-2xl border border-[#E3EEEE] bg-white p-3 sm:p-4">
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-sm font-semibold text-[#14383A]">More</p>
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            aria-label="Confirm more filters"
+            className="inline-flex size-9 items-center justify-center rounded-lg bg-[#167C80] text-white hover:bg-[#126568]"
+            onClick={confirmMore}
+          >
+            <Check className="size-4" />
+          </button>
+          <button
+            type="button"
+            aria-label="Clear more filters"
+            className="inline-flex size-9 items-center justify-center rounded-lg text-[#6B7C7D] hover:bg-[#F0F7F7]"
+            onClick={resetMore}
+          >
+            <X className="size-4" />
+          </button>
+        </div>
+      </div>
+      <div className="flex flex-wrap gap-1.5">
+        {moreOptions.map((opt) => {
+          const checked = draftMore.includes(opt.id);
+          return (
+            <button
+              key={opt.id}
+              type="button"
+              onClick={() =>
+                setDraftMore(
+                  checked
+                    ? draftMore.filter((t) => t !== opt.id)
+                    : [...draftMore, opt.id],
+                )
+              }
+              className={chipClass(checked)}
+            >
+              {opt.label}
+            </button>
+          );
+        })}
+      </div>
+    </section>
+  );
+
+  const searchSection = (
+    <section className="relative rounded-2xl border border-[#E3EEEE] bg-white p-3 sm:p-4">
+      <p className="mb-2 text-sm font-semibold text-[#14383A]">Search</p>
+      <div className="relative">
+        <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[#6B7C7D]" />
+        <Input
+          value={filters.keyword}
+          onChange={(e) => setFilters({ ...filters, keyword: e.target.value })}
+          placeholder="Search, e.g. football"
+          className="h-11 rounded-xl border-[#D7E4E5] bg-white pl-9 pr-9 text-base"
+          aria-label="Search"
+        />
+        {filters.keyword && (
+          <button
+            type="button"
+            aria-label="Clear search"
+            className="absolute right-3 top-1/2 -translate-y-1/2 text-[#6B7C7D]"
+            onClick={() => setFilters({ ...filters, keyword: "" })}
+          >
+            <X className="size-4" />
+          </button>
+        )}
+      </div>
+    </section>
+  );
+
   return (
     <div
-      className="mx-auto flex w-full max-w-3xl flex-col gap-5 lg:gap-6"
+      className="mx-auto flex w-full max-w-3xl flex-col gap-4 lg:max-w-none lg:grid lg:h-full lg:grid-cols-3 lg:gap-4 lg:overflow-hidden"
       data-testid="filter-panel"
     >
-      {/* Where — blank field for free text / postcode */}
-      <section className="space-y-2 rounded-2xl border border-[#E3EEEE] bg-white p-4">
-        <p className="text-sm font-semibold text-[#14383A]">Where</p>
-        <Input
-          value={whereText}
-          onChange={(e) => {
-            setWhereText(e.target.value);
-            applyWhereText(e.target.value);
-          }}
-          placeholder="Type a place, town or postcode"
-          className="h-12 rounded-xl text-base"
-          aria-label="Change location"
-          data-testid="filter-where-input"
-        />
-      </section>
-
-      {/* When — all date/time controls visible */}
-      <section className="rounded-2xl border border-[#E3EEEE] bg-white p-4">
-        <WhenPopover
-          embedded
-          filters={filters}
-          onApply={(next) => setFilters(next)}
-          onReset={() => {
-            const defaults = createDefaultFilters();
-            setFilters({
-              ...filters,
-              dateStart: defaults.dateStart,
-              dateEnd: defaults.dateEnd,
-              timeStartMinutes: defaults.timeStartMinutes,
-              timeEndMinutes: defaults.timeEndMinutes,
-              timePreset: null,
-            });
-          }}
-        />
-      </section>
-
-      {/* Age */}
-      <section className="space-y-3 rounded-2xl border border-[#E3EEEE] bg-white p-4">
-        <div className="flex items-center justify-between gap-2">
-          <p className="text-sm font-semibold text-[#14383A]">Age</p>
-          <div className="flex items-center gap-1">
-            <button
-              type="button"
-              aria-label="Confirm age filter"
-              data-testid="age-apply"
-              className="inline-flex size-10 items-center justify-center rounded-lg bg-[#167C80] text-white hover:bg-[#126568]"
-              onClick={confirmAge}
-            >
-              <Check className="size-4" />
-            </button>
-            <button
-              type="button"
-              aria-label="Clear age filter"
-              data-testid="age-reset"
-              className="inline-flex size-10 items-center justify-center rounded-lg text-[#6B7C7D] hover:bg-[#F0F7F7]"
-              onClick={resetAge}
-            >
-              <X className="size-4" />
-            </button>
-          </div>
-        </div>
-        <p className="text-sm text-[#5A6A6B]">
-          Multiple ages mean the activity must suit{" "}
-          <strong className="font-semibold text-[#14383A]">all</strong> selected
-          ages.
-        </p>
-        <div className="flex flex-wrap gap-2">
-          {specialAges.map((age) => {
-            const active = draftSpecialAges.includes(age);
-            return (
-              <button
-                key={age}
-                type="button"
-                data-testid={`age-special-${age}`}
-                onClick={() =>
-                  setDraftSpecialAges(
-                    active
-                      ? draftSpecialAges.filter((a) => a !== age)
-                      : [...draftSpecialAges, age],
-                  )
-                }
-                className={chipClass(active)}
-              >
-                {age}
-              </button>
-            );
-          })}
-        </div>
-        <div className="grid grid-cols-4 gap-2 sm:grid-cols-6 md:grid-cols-9">
-          {numericAges.map((age) => {
-            const active = draftAges.includes(age);
-            return (
-              <button
-                key={age}
-                type="button"
-                data-testid={`age-${age}`}
-                onClick={() =>
-                  setDraftAges(
-                    active
-                      ? draftAges.filter((a) => a !== age)
-                      : [...draftAges, age].sort((a, b) => b - a),
-                  )
-                }
-                className={cn(
-                  "min-h-11 rounded-lg border py-2 text-sm font-semibold",
-                  active
-                    ? "border-[#167C80] bg-[#167C80] text-white"
-                    : "border-[#E3EEEE] bg-white text-[#14383A]",
-                )}
-              >
-                {age}
-              </button>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* Category */}
-      <section className="space-y-3 rounded-2xl border border-[#E3EEEE] bg-white p-4">
-        <div className="flex items-center justify-between gap-2">
-          <p className="text-sm font-semibold text-[#14383A]">Category</p>
-          <div className="flex items-center gap-1">
-            <button
-              type="button"
-              aria-label="Confirm category filter"
-              data-testid="category-apply"
-              className="inline-flex size-10 items-center justify-center rounded-lg bg-[#167C80] text-white hover:bg-[#126568]"
-              onClick={confirmCategory}
-            >
-              <Check className="size-4" />
-            </button>
-            <button
-              type="button"
-              aria-label="Clear category filter"
-              data-testid="category-reset"
-              className="inline-flex size-10 items-center justify-center rounded-lg text-[#6B7C7D] hover:bg-[#F0F7F7]"
-              onClick={resetCategory}
-            >
-              <X className="size-4" />
-            </button>
-          </div>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {categories.map((cat) => {
-            const checked = draftCategories.includes(cat.id);
-            return (
-              <button
-                key={cat.id}
-                type="button"
-                onClick={() =>
-                  setDraftCategories(
-                    checked
-                      ? draftCategories.filter((id) => id !== cat.id)
-                      : [...draftCategories, cat.id],
-                  )
-                }
-                className={chipClass(checked)}
-              >
-                {cat.name}
-              </button>
-            );
-          })}
-        </div>
-        {draftCategories.includes(OTHER_CATEGORY_ID) && (
-          <Input
-            value={draftOtherText}
-            onChange={(e) => setDraftOtherText(e.target.value)}
-            placeholder="Type what you want"
-            className="h-12 rounded-xl text-base"
-            aria-label="Other category"
-            data-testid="category-other-input"
-          />
-        )}
-      </section>
-
-      {/* More */}
-      <section className="space-y-3 rounded-2xl border border-[#E3EEEE] bg-white p-4">
-        <div className="flex items-center justify-between gap-2">
-          <p className="text-sm font-semibold text-[#14383A]">More</p>
-          <div className="flex items-center gap-1">
-            <button
-              type="button"
-              aria-label="Confirm more filters"
-              className="inline-flex size-10 items-center justify-center rounded-lg bg-[#167C80] text-white hover:bg-[#126568]"
-              onClick={confirmMore}
-            >
-              <Check className="size-4" />
-            </button>
-            <button
-              type="button"
-              aria-label="Clear more filters"
-              className="inline-flex size-10 items-center justify-center rounded-lg text-[#6B7C7D] hover:bg-[#F0F7F7]"
-              onClick={resetMore}
-            >
-              <X className="size-4" />
-            </button>
-          </div>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {moreOptions.map((opt) => {
-            const checked = draftMore.includes(opt.id);
-            return (
-              <button
-                key={opt.id}
-                type="button"
-                onClick={() =>
-                  setDraftMore(
-                    checked
-                      ? draftMore.filter((t) => t !== opt.id)
-                      : [...draftMore, opt.id],
-                  )
-                }
-                className={chipClass(checked)}
-              >
-                {opt.label}
-              </button>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* Keyword search */}
-      <section className="relative rounded-2xl border border-[#E3EEEE] bg-white p-4">
-        <p className="mb-2 text-sm font-semibold text-[#14383A]">Search</p>
-        <div className="relative">
-          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[#6B7C7D]" />
-          <Input
-            value={filters.keyword}
-            onChange={(e) => setFilters({ ...filters, keyword: e.target.value })}
-            placeholder="Search, e.g. football"
-            className="h-12 rounded-xl border-[#D7E4E5] bg-white pl-9 pr-9 text-base"
-            aria-label="Search"
-          />
-          {filters.keyword && (
-            <button
-              type="button"
-              aria-label="Clear search"
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-[#6B7C7D]"
-              onClick={() => setFilters({ ...filters, keyword: "" })}
-            >
-              <X className="size-4" />
-            </button>
-          )}
-        </div>
-      </section>
+      {/* Mobile: single column stack. Desktop L / C / R. */}
+      <div className="flex flex-col gap-4 lg:min-h-0 lg:overflow-y-auto lg:pr-1">
+        {whereSection}
+        {whenSection}
+      </div>
+      <div className="flex flex-col gap-4 lg:min-h-0 lg:overflow-y-auto lg:pr-1">
+        {ageSection}
+        {categorySection}
+      </div>
+      <div className="flex flex-col gap-4 lg:min-h-0 lg:overflow-y-auto lg:pr-1">
+        {moreSection}
+        {searchSection}
+      </div>
     </div>
   );
 }

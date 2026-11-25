@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { searchLocations } from "@/lib/geo";
 import type { FilterState } from "@/lib/types";
+import { cn } from "@/lib/utils";
 import {
   defaultCouponFilters,
   type CouponFilterState,
@@ -223,16 +224,44 @@ function FilterScreenBody({
         </button>
       </header>
 
-      <div className="flex-1 overflow-y-auto px-4 py-4">
-        <div className="mx-auto flex max-w-3xl flex-col gap-8">
+      <div
+        className={cn(
+          "flex-1 px-4 py-4",
+          mode === "activity"
+            ? "overflow-y-auto lg:min-h-0 lg:overflow-hidden"
+            : "overflow-y-auto",
+        )}
+      >
+        <div
+          className={cn(
+            "mx-auto flex flex-col gap-8",
+            mode === "activity"
+              ? "max-w-3xl lg:h-full lg:max-w-6xl lg:gap-0"
+              : "max-w-3xl",
+          )}
+        >
           {showActivity && (
-            <section className="space-y-3">
+            <section
+              className={cn(
+                "space-y-3",
+                mode === "activity" && "lg:flex lg:h-full lg:min-h-0 lg:flex-col lg:space-y-0",
+              )}
+            >
               {mode === "combined" && (
                 <h3 className="font-[family-name:var(--font-display)] text-lg font-bold text-[#14383A]">
                   Activities
                 </h3>
               )}
-              <FilterBar filters={draftActivity} onChange={setDraftActivity} />
+              <div
+                className={
+                  mode === "activity" ? "lg:min-h-0 lg:flex-1" : undefined
+                }
+              >
+                <FilterBar
+                  filters={draftActivity}
+                  onChange={setDraftActivity}
+                />
+              </div>
             </section>
           )}
           {showCoupon && (
