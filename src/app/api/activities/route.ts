@@ -2,11 +2,23 @@ import { NextResponse } from "next/server";
 import { requireSignedInUser } from "@/lib/auth";
 import { requireCursorEmailMatch, requireCursorPerson } from "@/lib/cursor-viewer";
 import {
+  getSavedPlaceById,
+  isValidCoords,
+} from "@/lib/places";
+import {
   createUserActivity,
   listPublishedUserActivities,
 } from "@/lib/user-activities";
 
 export type PosterIdentityKind = "personal" | "home_business" | "company";
+
+const MAX_PINS = 40;
+const MAX_NAME = 160;
+const MAX_KEYWORDS = 24;
+const MAX_KEYWORD_LEN = 48;
+const MAX_SUITABLE = 280;
+const MAX_PIN_LABEL = 120;
+const MAX_PIN_DESC = 400;
 
 function resolvePosterLabel(input: {
   kind: PosterIdentityKind;
@@ -31,14 +43,18 @@ export async function GET(request: Request) {
   try {
     const cursor = await requireCursorPerson(request);
     if (!cursor.ok) {
-      return NextResponse.json({ error: cursor.error, activities: [] }, { status: 403 });
+      return NextResponse.json(
+        { error: "Could not load activities.", activities: [] },
+        { status: 403 },
+      );
     }
     const activities = await listPublishedUserActivities();
     return NextResponse.json({ activities });
-  } catch (error) {
-    const message =
-      error instanceof Error ? error.message : "Could not load activities.";
-    return NextResponse.json({ error: message, activities: [] }, { status: 500 });
+  } catch {
+    return NextResponse.json(
+      { error: "Could not load activities.", activities: [] },
+      { status: 500 },
+    );
   }
 }
 
@@ -64,18 +80,38 @@ export async function POST(request: Request) {
         description?: string;
         lat: number;
         lng: number;
+        placeId?: string;
       }>;
     };
 
-    if (!body.name?.trim()) {
+    const name = body.name?.trim() ?? "";
+    if (!name) {
       return NextResponse.json(
         { error: "Activity name is required." },
         { status: 400 },
       );
     }
+    if (name.length > MAX_NAME) {
+      return NextResponse.json({ error: "Activity name is too long." }, { status: 400 });
+    }
     if (!body.pins?.length) {
       return NextResponse.json(
         { error: "Add at least one map pin." },
+        { status: 400 },
+      );
+    }
+    if (body.pins.length > MAX_PINS) {
+      return NextResponse.json(
+        { error: `At most ${MAX_PINS} pins per activity.` },
+        { status: 400 },
+      );
+    }
+    if ((body.keywords?.length ?? 0) > MAX_KEYWORDS) {
+      return NextResponse.json({ error: "Too many keywords." }, { status: 400 });
+    }
+    if ((body.suitableForText?.length ?? 0) > MAX_SUITABLE) {
+      return NextResponse.json(
+        { error: "Suitable-for text is too long." },
         { status: 400 },
       );
     }
@@ -93,30 +129,71 @@ export async function POST(request: Request) {
         email: user.email,
         businessName: body.businessName,
       });
-    } catch (error) {
-      const message =
-        error instanceof Error ? error.message : "Invalid poster identity.";
-      return NextResponse.json({ error: message }, { status: 400 });
+    } catch {
+      return NextResponse.json(
+        { error: "Invalid poster identity." },
+        { status: 400 },
+      );
     }
+
+    const pins: Array<{
+      label: string;
+      description?: string;
+      lat: number;
+      lng: number;
+    }> = [];
+
+    for (const pin of body.pins) {
+      const label = (pin.label ?? "").trim().slice(0, MAX_PIN_LABEL) || "Pin";
+      const description = (pin.description ?? "").trim().slice(0, MAX_PIN_DESC);
+      let lat = Number(pin.lat);
+      let lng = Number(pin.lng);
+
+      if (pin.placeId?.trim()) {
+        const saved = await getSavedPlaceById(pin.placeId.trim());
+        if (!saved) {
+          return NextResponse.json(
+            { error: "A selected place was not found. Search again." },
+            { status: 400 },
+          );
+        }
+        lat = saved.lat;
+        lng = saved.lng;
+      }
+
+      if (!isValidCoords(lat, lng)) {
+        return NextResponse.json(
+          { error: "Each pin needs valid map coordinates." },
+          { status: 400 },
+        );
+      }
+
+      pins.push({ label, description, lat, lng });
+    }
+
+    const keywords = (body.keywords ?? [])
+      .map((k) => k.trim().slice(0, MAX_KEYWORD_LEN))
+      .filter(Boolean)
+      .slice(0, MAX_KEYWORDS);
 
     const activity = await createUserActivity({
       ownerUserId: user.id,
-      name: body.name,
+      name,
       organisationName,
-      keywords: body.keywords,
+      keywords,
       suitableForText: body.suitableForText,
       ageMin: body.ageMin,
       ageMax: body.ageMax,
       startsAt: body.startsAt,
       endsAt: body.endsAt,
-      pins: body.pins,
+      pins,
     });
 
     return NextResponse.json({ activity }, { status: 201 });
-  } catch (error) {
-    const message =
-      error instanceof Error ? error.message : "Could not create activity.";
-    const status = /sign in/i.test(message) ? 401 : 400;
-    return NextResponse.json({ error: message }, { status });
+  } catch {
+    return NextResponse.json(
+      { error: "Could not create activity." },
+      { status: 400 },
+    );
   }
 }

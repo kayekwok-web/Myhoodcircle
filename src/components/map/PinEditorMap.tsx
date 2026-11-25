@@ -10,6 +10,7 @@ import {
 } from "react-leaflet";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
+import { PlaceSearchInput } from "@/components/places/PlaceSearchInput";
 
 export type DraftPin = {
   id: string;
@@ -17,6 +18,7 @@ export type DraftPin = {
   description: string;
   lat: number;
   lng: number;
+  placeId?: string;
 };
 
 const markerIcon = L.icon({
@@ -53,6 +55,7 @@ export function PinEditorMap({
   center?: [number, number];
 }) {
   const [mounted, setMounted] = useState(false);
+  const [placeQuery, setPlaceQuery] = useState("");
   useEffect(() => setMounted(true), []);
 
   const mapCenter = useMemo<[number, number]>(() => {
@@ -71,9 +74,31 @@ export function PinEditorMap({
   return (
     <div className="space-y-3">
       <p className="text-sm text-[#5A6A6B]">
-        Tap the map to drop a pin. Give each pin any label you like — car park,
-        entrance, tree 12, landmark, etc.
+        Search a saved place (or OpenStreetMap if new), or tap the map to drop a
+        pin.
       </p>
+      <PlaceSearchInput
+        value={placeQuery}
+        onChange={setPlaceQuery}
+        onSelect={(place) => {
+          setPlaceQuery("");
+          onChange([
+            ...pins,
+            {
+              id: `pin-${Date.now()}-${pins.length}`,
+              label: place.label.split(",")[0]?.trim() || place.label,
+              description: place.label,
+              lat: place.lat,
+              lng: place.lng,
+              placeId: place.id,
+            },
+          ]);
+        }}
+        placeholder="Search place for a pin…"
+        inputClassName="h-11 rounded-xl text-base"
+        aria-label="Search place for a pin"
+        data-testid="pin-place-search"
+      />
       <div className="h-80 overflow-hidden rounded-2xl border border-[#D7E4E5]">
         <MapContainer
           center={mapCenter}
@@ -123,7 +148,7 @@ export function PinEditorMap({
                   value={pin.label}
                   onChange={(e) => {
                     const next = [...pins];
-                    next[index] = { ...pin, label: e.target.value };
+                    next[index] = { ...pin, label: e.target.value, placeId: undefined };
                     onChange(next);
                   }}
                   placeholder="Label (e.g. Car Park A, Tree 7)"
@@ -142,6 +167,7 @@ export function PinEditorMap({
                 />
                 <p className="text-xs text-[#8A9A9B]">
                   {pin.lat.toFixed(5)}, {pin.lng.toFixed(5)}
+                  {pin.placeId ? " · saved place" : ""}
                 </p>
               </div>
               <button

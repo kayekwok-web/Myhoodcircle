@@ -128,6 +128,7 @@ export default function CreateActivityPage() {
             description: p.description,
             lat: p.lat,
             lng: p.lng,
+            placeId: p.placeId,
           })),
         }),
       });

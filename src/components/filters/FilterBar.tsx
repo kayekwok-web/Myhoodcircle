@@ -3,6 +3,7 @@
 import { Check, Search, X } from "lucide-react";
 import { useState } from "react";
 import { WhenPopover } from "@/components/filters/WhenPopover";
+import { PlaceSearchInput } from "@/components/places/PlaceSearchInput";
 import { Input } from "@/components/ui/input";
 import { categories } from "@/lib/data";
 import { createDefaultFilters } from "@/lib/filters";
@@ -109,37 +110,39 @@ export function FilterBar({
     setFilters({ ...filters, more: [] });
   }
 
-  function applyWhereText(value: string) {
-    const trimmed = value.trim();
-    if (!trimmed) {
-      setFilters({ ...filters, where: null });
-      return;
-    }
-    setFilters({
-      ...filters,
-      where: {
-        label: trimmed,
-        lat: filters.where?.lat ?? 52.5703,
-        lng: filters.where?.lng ?? 1.1157,
-        kind: "place",
-      },
-    });
-  }
-
   const whereSection = (
     <section className="space-y-2 rounded-2xl border border-[#E3EEEE] bg-white p-3 sm:p-4">
       <p className="text-sm font-semibold text-[#14383A]">Where</p>
-      <Input
+      <PlaceSearchInput
         value={whereText}
-        onChange={(e) => {
-          setWhereText(e.target.value);
-          applyWhereText(e.target.value);
+        onChange={(next) => {
+          setWhereText(next);
+          if (!next.trim()) {
+            setFilters({ ...filters, where: null });
+          }
+        }}
+        onSelect={(place) => {
+          setWhereText(place.label);
+          setFilters({
+            ...filters,
+            where: {
+              label: place.label,
+              lat: place.lat,
+              lng: place.lng,
+              kind: place.kind === "town" || place.kind === "postcode"
+                ? place.kind
+                : "place",
+            },
+          });
         }}
         placeholder="Your current location"
-        className="h-11 rounded-xl text-base"
+        inputClassName="h-11 rounded-xl text-base"
         aria-label="Change location"
         data-testid="filter-where-input"
       />
+      <p className="text-xs text-[#6B7C7D]">
+        Saved places first; OpenStreetMap only if nothing local matches.
+      </p>
     </section>
   );
 
