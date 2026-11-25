@@ -35,4 +35,12 @@ export const promoBanners: PromoBanner[] = [
     sponsored: false,
     tone: "cream",
   },
+  {
+    id: "bnr-4",
+    title: "Local Buzz",
+    subtitle: "Seven UK feel-good stories — nearest first",
+    href: "/local-buzz",
+    sponsored: false,
+    tone: "teal",
+  },
 ];

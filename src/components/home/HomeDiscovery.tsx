@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { ActivityCard } from "@/components/activity/ActivityCard";
+import { LocalBuzzCard } from "@/components/buzz/LocalBuzzCard";
 import { CouponCard } from "@/components/coupon/CouponCard";
 import { FilterScreen } from "@/components/filters/FilterScreen";
 import { BannerCarousel } from "@/components/home/BannerCarousel";
@@ -13,6 +14,10 @@ import { promoBanners } from "@/lib/banners";
 import { activities as seedActivities, coupons } from "@/lib/data";
 import { createDefaultFilters, filterActivities } from "@/lib/filters";
 import { selectHomeActivities } from "@/lib/home-selection";
+import {
+  localBuzzPosts,
+  sortLocalBuzzNearest,
+} from "@/lib/local-buzz";
 import type { Activity } from "@/lib/types";
 import {
   filterCoupons,
@@ -269,6 +274,35 @@ export function HomeDiscovery({
           </div>
         )}
       </section>
+
+      {/* Local Buzz — nearest UK feel-good posts */}
+      {mode === "home" && (
+        <section className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="font-[family-name:var(--font-display)] text-xl font-bold text-[#14383A]">
+                Local Buzz
+              </h2>
+              <p className="text-sm text-[#6B7C7D]">
+                Feel-good UK stories, nearest first
+              </p>
+            </div>
+            <Link
+              href="/local-buzz"
+              className="min-h-11 rounded-full border border-[#167C80] px-4 text-sm font-semibold text-[#167C80] hover:bg-[#E8F4F4]"
+            >
+              See all
+            </Link>
+          </div>
+          <div className="space-y-3">
+            {sortLocalBuzzNearest(localBuzzPosts, filters.where)
+              .slice(0, 3)
+              .map((post) => (
+                <LocalBuzzCard key={post.id} post={post} />
+              ))}
+          </div>
+        </section>
+      )}
 
       {/* Row 2 — Coupons */}
       {mode === "home" && (

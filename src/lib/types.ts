@@ -143,6 +143,19 @@ export interface Coupon {
   distanceMiles?: number;
 }
 
+/** Feel-good Local Buzz story with a place for nearest→farthest sort. */
+export interface LocalBuzzPost {
+  id: string;
+  title: string;
+  placeLabel: string;
+  lat: number;
+  lng: number;
+  /** Two short sentences. */
+  blurb: string;
+  sourceUrl: string;
+  sourceLabel: string;
+}
+
 export interface SearchLocation {
   label: string;
   lat: number;

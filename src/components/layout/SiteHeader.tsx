@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 const primaryNav = [
   { href: "/", label: "Home" },
   { href: "/activities", label: "Activities" },
+  { href: "/local-buzz", label: "Local Buzz" },
   { href: "/coupons", label: "Coupons" },
   { href: "/post", label: "Post" },
 ] as const;
