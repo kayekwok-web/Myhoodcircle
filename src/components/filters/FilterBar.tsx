@@ -355,20 +355,19 @@ export function FilterBar({
 
   const searchSection = (
     <section className="relative rounded-2xl border border-[#E3EEEE] bg-white p-3 sm:p-4">
-      <p className="mb-2 text-sm font-semibold text-[#14383A]">Search</p>
       <div className="relative">
         <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[#6B7C7D]" />
         <Input
           value={filters.keyword}
           onChange={(e) => setFilters({ ...filters, keyword: e.target.value })}
-          placeholder="Search, e.g. football"
+          placeholder="Enter keywords"
           className="h-11 rounded-xl border-[#D7E4E5] bg-white pl-9 pr-9 text-base"
-          aria-label="Search"
+          aria-label="Enter keywords"
         />
         {filters.keyword && (
           <button
             type="button"
-            aria-label="Clear search"
+            aria-label="Clear keywords"
             className="absolute right-3 top-1/2 -translate-y-1/2 text-[#6B7C7D]"
             onClick={() => setFilters({ ...filters, keyword: "" })}
           >
