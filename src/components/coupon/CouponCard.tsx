@@ -1,5 +1,6 @@
 import { Ticket } from "lucide-react";
 import Link from "next/link";
+import { HeartButton } from "@/components/ui/HeartButton";
 import { CouponShareButton } from "@/components/coupon/CouponShareButton";
 import { couponPath } from "@/lib/data";
 import { organiserPath } from "@/lib/organisers";
@@ -52,7 +53,14 @@ export function CouponCard({ coupon }: { coupon: Coupon }) {
             </p>
           )}
         </div>
-        <CouponShareButton title={coupon.title} path={path} variant="card" />
+        <div className="flex shrink-0 items-start">
+          <HeartButton
+            variant="card"
+            favouriteKey={`coupon:${coupon.id}`}
+            label={coupon.title}
+          />
+          <CouponShareButton title={coupon.title} path={path} variant="card" />
+        </div>
       </div>
     </article>
   );

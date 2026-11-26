@@ -1,3 +1,4 @@
+import { DEFAULT_SEND_ACCESS, isSendAccess, type SendAccess } from "@/lib/send-access";
 import { createHash } from "node:crypto";
 import { sql } from "@/lib/db";
 import { safeHttpUrl } from "@/lib/links";
@@ -28,6 +29,7 @@ export type DbActivityRow = {
   recurrence?: RecurrencePattern | null;
   recurrence_ends_on?: string | null;
   published: boolean;
+  send_access?: string | null;
 };
 
 export type DbPinRow = {
@@ -121,6 +123,7 @@ async function hydrateActivity(row: DbActivityRow): Promise<Activity> {
     categoryIds: ["cat-community"],
     keywords: row.keywords ?? [],
     tags: [],
+    sendAccess: isSendAccess(row.send_access) ? row.send_access : DEFAULT_SEND_ACCESS,
     suitableForText: row.suitable_for_text ?? undefined,
     description,
     priceText,
@@ -168,6 +171,7 @@ export async function createUserActivity(input: {
   endsAt?: string | null;
   recurrence?: RecurrencePattern | null;
   recurrenceEndsOn?: string | null;
+  sendAccess?: SendAccess;
   published?: boolean;
   pins: Array<{ label: string; description?: string; lat: number; lng: number }>;
 }): Promise<Activity> {
@@ -180,8 +184,8 @@ export async function createUserActivity(input: {
     `insert into user_activities
       (slug, name, organisation_name, owner_user_id, keywords, suitable_for_text,
        description, price_text, source_url, age_min, age_max, starts_at, ends_at,
-       recurrence, recurrence_ends_on, published)
-     values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)
+       recurrence, recurrence_ends_on, published, send_access)
+     values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)
      returning *`,
     [
       slug,
@@ -200,6 +204,7 @@ export async function createUserActivity(input: {
       input.recurrence ? JSON.stringify(input.recurrence) : null,
       input.recurrence ? input.recurrenceEndsOn || null : null,
       published,
+      isSendAccess(input.sendAccess) ? input.sendAccess : DEFAULT_SEND_ACCESS,
     ],
   );
   const activity = rows[0];
@@ -307,6 +312,7 @@ export async function updateUserActivity(
     endsAt: string | null;
     recurrence: RecurrencePattern | null;
     recurrenceEndsOn: string | null;
+    sendAccess: SendAccess;
     published: boolean;
     pins: Array<{ label: string; description?: string; lat: number; lng: number }>;
   },
@@ -316,7 +322,7 @@ export async function updateUserActivity(
        name = $3, organisation_name = $4, keywords = $5, suitable_for_text = $6,
        description = $7, price_text = $8, source_url = $9, age_min = $10, age_max = $11,
        starts_at = $12, ends_at = $13, recurrence = $14, recurrence_ends_on = $15,
-       published = $16
+       published = $16, send_access = $17
      where id::text = $1 and owner_user_id = $2
      returning *`,
     [
@@ -336,6 +342,7 @@ export async function updateUserActivity(
       input.recurrence ? JSON.stringify(input.recurrence) : null,
       input.recurrence ? input.recurrenceEndsOn : null,
       input.published,
+      isSendAccess(input.sendAccess) ? input.sendAccess : DEFAULT_SEND_ACCESS,
     ],
   );
   const row = rows[0];
@@ -369,6 +376,7 @@ export function activityFormFromRecord(
     endsAt: row.ends_at ? new Date(row.ends_at).toISOString() : "",
     repeat: patternToRepeat(recurrence),
     repeatUntil: row.recurrence_ends_on ?? "",
+    sendAccess: isSendAccess(row.send_access) ? row.send_access : DEFAULT_SEND_ACCESS,
     couponId: "",
     pins: pins.map((p) => ({
       label: p.label,

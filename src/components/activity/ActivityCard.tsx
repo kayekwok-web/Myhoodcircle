@@ -1,6 +1,6 @@
 "use client";
 
-import { ExternalLink, MapPinned, Share2 } from "lucide-react";
+import { ExternalLink, MapPinned } from "lucide-react";
 import Link from "next/link";
 import {
   formatAgeLabel,
@@ -8,7 +8,10 @@ import {
   formatRepeatLabel,
   locationLabel,
 } from "@/lib/filters";
+import { HeartButton } from "@/components/ui/HeartButton";
+import { ShareButton } from "@/components/ui/ShareButton";
 import { activityPath } from "@/lib/data";
+import { sendBadgeLabel } from "@/lib/send-access";
 import { SAFE_LINK_REL, safeHref } from "@/lib/links";
 import { openMapsForPlace, primaryPlace } from "@/lib/geo";
 import type { Activity, SearchLocation } from "@/lib/types";
@@ -35,27 +38,6 @@ export function ActivityCard({
       (p) => Number.isFinite(p.lat) && Number.isFinite(p.lng),
     ),
   );
-
-  async function onShare() {
-    const url = `${window.location.origin}${activityPath(activity)}`;
-    if (navigator.share) {
-      try {
-        await navigator.share({
-          title: activity.name,
-          text: activity.name,
-          url,
-        });
-        return;
-      } catch {
-        /* cancelled — copy instead */
-      }
-    }
-    try {
-      await navigator.clipboard.writeText(url);
-    } catch {
-      window.open(url, "_blank", "noopener,noreferrer");
-    }
-  }
 
   return (
     <article className="rounded-2xl border border-[#D7E4E5] bg-white/90 p-4 shadow-[0_8px_24px_rgba(22,124,128,0.06)] transition hover:border-[#167C80]/40">
@@ -86,23 +68,30 @@ export function ActivityCard({
             <p className="mt-1 text-xs font-medium text-[#167C80]">{when}</p>
           )}
         </div>
-        <div className="flex shrink-0 gap-1">
-          <button
-            type="button"
-            aria-label="Share activity"
-            onClick={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              void onShare();
-            }}
-            className="rounded-full p-2 text-[#6B7C7D] transition hover:bg-[#F0F7F7] hover:text-[#167C80]"
-          >
-            <Share2 className="size-5" />
-          </button>
+        <div className="flex shrink-0 items-start">
+          <HeartButton
+            variant="card"
+            favouriteKey={`activity:${activity.id}`}
+            label={activity.name}
+          />
+          <ShareButton
+            variant="card"
+            title={activity.name}
+            path={activityPath(activity)}
+            label="Share activity"
+          />
         </div>
       </div>
 
       <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-[#4A5C5D]">
+        {sendBadgeLabel(activity.sendAccess) && (
+          <span
+            data-testid="send-badge"
+            className="rounded-full bg-[#14383A] px-2 py-0.5 font-semibold text-white"
+          >
+            {sendBadgeLabel(activity.sendAccess)}
+          </span>
+        )}
         {age && <span>{age}</span>}
         {repeat && <span>{repeat}</span>}
       </div>

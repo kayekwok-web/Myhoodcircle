@@ -1,3 +1,4 @@
+import type { SendAccess } from "@/lib/send-access";
 import type { RepeatOption } from "@/lib/recurrence";
 
 export type PosterIdentityKind = "personal" | "home_business" | "company";
@@ -26,6 +27,7 @@ export type ActivityFormData = {
   endsAt: string;
   repeat: RepeatOption;
   repeatUntil: string;
+  sendAccess: SendAccess;
   couponId: string;
   pins: FormPin[];
 };
@@ -45,6 +47,7 @@ export const EMPTY_ACTIVITY_FORM: ActivityFormData = {
   endsAt: "",
   repeat: "none",
   repeatUntil: "",
+  sendAccess: "none",
   couponId: "",
   pins: [],
 };
@@ -141,6 +144,7 @@ export function activityFormToBody(
     endsAt: form.endsAt || null,
     repeat: form.repeat,
     repeatUntil: form.repeatUntil || undefined,
+    sendAccess: form.sendAccess,
     couponId: options.includeCoupon ? form.couponId || undefined : undefined,
     draft: options.draft,
     pins: form.pins.map((p) => ({

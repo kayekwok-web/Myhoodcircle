@@ -1,6 +1,7 @@
 import { format, parseISO } from "date-fns";
 import { distanceMiles, formatDistance, primaryPlace } from "@/lib/geo";
 import { formatRecurrence } from "@/lib/recurrence";
+import { matchesSendChoices } from "@/lib/send-access";
 import {
   TRACK_END,
   defaultTimeForDates,
@@ -191,6 +192,7 @@ export function filterActivities(
     ) {
       return false;
     }
+    if (!matchesSendChoices(activity.sendAccess, filters.send)) return false;
     if (filters.keyword.trim()) {
       const q = filters.keyword.trim().toLowerCase();
       const hay = [
@@ -311,6 +313,7 @@ export function createDefaultFilters(now = new Date()): FilterState {
     categoryIds: [],
     otherCategoryText: "",
     more: [],
+    send: [],
     keyword: "",
     where: defaultWhere,
     organiser: null,

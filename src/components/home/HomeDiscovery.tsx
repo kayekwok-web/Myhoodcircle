@@ -218,6 +218,13 @@ export function HomeDiscovery({
                 >
                   Filter
                 </button>
+                <Link
+                  href="/activities/new"
+                  data-testid="activity-post"
+                  className="inline-flex min-h-11 items-center rounded-full bg-[#167C80] px-4 text-sm font-semibold text-white hover:bg-[#126568]"
+                >
+                  Post
+                </Link>
               </div>
             </div>
 
@@ -323,6 +330,13 @@ export function HomeDiscovery({
                   >
                     Filter
                   </button>
+                  <Link
+                    href="/coupons/new"
+                    data-testid="coupon-post"
+                    className="inline-flex min-h-11 items-center rounded-full bg-[#167C80] px-4 text-sm font-semibold text-white hover:bg-[#126568]"
+                  >
+                    Post
+                  </Link>
                 </div>
               </div>
 

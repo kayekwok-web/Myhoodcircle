@@ -7,6 +7,7 @@ import { PlaceList } from "@/components/activity/PlaceList";
 import { ActivityPinsMapLazy } from "@/components/map/ActivityPinsMapLazy";
 import { Ticket } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { sendBadgeHint, sendBadgeLabel } from "@/lib/send-access";
 import { RelatedItemLink } from "@/components/ui/RelatedItemLink";
 import { accessibilityLabel } from "@/lib/accessibility";
 import { activityPath, categoryName } from "@/lib/data";
@@ -75,6 +76,15 @@ export function ActivityDetail({
           {repeat && <span>· {repeat}</span>}
         </div>
         <div className="flex flex-wrap gap-1.5 pt-1">
+          {sendBadgeLabel(activity.sendAccess) && (
+            <Badge
+              data-testid="send-badge"
+              className="bg-[#14383A] text-white"
+              title={sendBadgeHint(activity.sendAccess) ?? undefined}
+            >
+              {sendBadgeLabel(activity.sendAccess)}
+            </Badge>
+          )}
           {activity.categoryIds.map((cid) => (
             <Badge
               key={cid}
@@ -86,6 +96,10 @@ export function ActivityDetail({
           ))}
         </div>
       </header>
+
+      {sendBadgeHint(activity.sendAccess) && (
+        <p className="text-sm text-[#4A5C5D]">{sendBadgeHint(activity.sendAccess)}</p>
+      )}
 
       {relatedCoupon && (
         <RelatedItemLink

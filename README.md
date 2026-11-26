@@ -56,6 +56,10 @@ Profile (display name up to 60 characters, bio up to 300, plain text only), phot
 - Language: English is the only language offered, because it is the only one the app has copy for.
 - Delete account: typed `DELETE` confirmation, then the profile, photo, hides, drafts, published activities and coupons are deleted (not anonymised). Other people's coupons linked to the deleted activities stay and become unlinked.
 
+## SEND access
+
+Activities carry `send_access`: `none` (default), `welcome` (open to children with SEND and to other children too) or `only` (for children with SEND only). Organisers choose it on the activity form; cards, detail pages and My schedule show a "SEND welcome" or "SEND only" badge. The two filters ("SEND only", "SEND welcome") are independent and can be combined; "SEND welcome" matches only activities marked welcome, since an "only" activity is not open to other children. Before this there was only a seed-data "SEN" tag, which is now `welcome` on the one activity that had it; organiser activities had no SEND data, so existing rows start at `none` (migration 013).
+
 ## Sample data
 
 Seeded activities and coupons (Cromer Carnival, Greening Wymondham Tree Trail, Saturday Art Club, Junior Football Coaching, Makers Market; two coupons) are demo content with placeholder source links. Replace or remove them in `src/lib/data.ts` before launch.

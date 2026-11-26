@@ -1,3 +1,4 @@
+import { DEFAULT_SEND_ACCESS, isSendAccess, type SendAccess } from "@/lib/send-access";
 import "server-only";
 import { safeHttpUrl } from "@/lib/links";
 import { isValidCoords } from "@/lib/places";
@@ -37,6 +38,7 @@ export type ActivityBody = {
   repeat?: string;
   repeatUntil?: string;
   couponId?: string;
+  sendAccess?: string;
   draft?: boolean;
   pins?: Array<{ label?: string; description?: string; lat: number; lng: number }>;
 };
@@ -56,6 +58,7 @@ export type ParsedActivity = {
   recurrence: RecurrencePattern | null;
   recurrenceEndsOn: string | null;
   couponId: string;
+  sendAccess: SendAccess;
   pins: Array<{ label: string; description: string; lat: number; lng: number }>;
 };
 
@@ -110,6 +113,13 @@ export function parseActivityBody(
       lng,
     });
   }
+
+  if (body.sendAccess !== undefined && !isSendAccess(body.sendAccess)) {
+    return { ok: false, error: "Choose a valid SEND option." };
+  }
+  const sendAccess: SendAccess = isSendAccess(body.sendAccess)
+    ? body.sendAccess
+    : DEFAULT_SEND_ACCESS;
 
   const keywordsIn = body.keywords ?? [];
   if (!Array.isArray(keywordsIn) || keywordsIn.length > MAX_KEYWORDS) {
@@ -221,6 +231,7 @@ export function parseActivityBody(
       recurrence,
       recurrenceEndsOn,
       couponId: (body.couponId ?? "").trim(),
+      sendAccess,
       pins,
     },
   };

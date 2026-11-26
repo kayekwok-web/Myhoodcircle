@@ -20,6 +20,7 @@ import {
   type PosterIdentityKind,
 } from "@/lib/activity-form";
 import { safeHttpUrl } from "@/lib/links";
+import { SEND_ACCESS_OPTIONS } from "@/lib/send-access";
 import type { RepeatOption } from "@/lib/recurrence";
 import { cn } from "@/lib/utils";
 
@@ -494,6 +495,41 @@ export function ActivityFormScreen({
                 placeholder="Families, pushchairs welcome"
               />
             </div>
+
+            <fieldset className="space-y-2">
+              <legend className="text-sm font-medium">SEND access</legend>
+              <p className="text-xs text-[#5A6A6B]">
+                SEND means special educational needs and disabilities.
+              </p>
+              <div className="space-y-2">
+                {SEND_ACCESS_OPTIONS.map((o) => (
+                  <label
+                    key={o.id}
+                    className={cn(
+                      "flex min-h-11 cursor-pointer items-start gap-3 rounded-xl border px-3 py-2",
+                      form.sendAccess === o.id
+                        ? "border-[#167C80] bg-[#E8F4F4]"
+                        : "border-[#D7E4E5] bg-white",
+                    )}
+                  >
+                    <input
+                      type="radio"
+                      name="send-access"
+                      value={o.id}
+                      checked={form.sendAccess === o.id}
+                      onChange={() => set("sendAccess", o.id)}
+                      className="mt-1 size-4 accent-[#167C80]"
+                    />
+                    <span>
+                      <span className="block text-sm font-semibold text-[#14383A]">
+                        {o.label}
+                      </span>
+                      <span className="block text-xs text-[#5A6A6B]">{o.hint}</span>
+                    </span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
 
             {mode === "create" && !savedId ? (
               <LinkedItemSelect

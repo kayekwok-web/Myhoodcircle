@@ -1,5 +1,6 @@
 import { ExternalLink, Sparkles } from "lucide-react";
-import { safeHttpUrl } from "@/lib/links";
+import Link from "next/link";
+import { SAFE_LINK_REL, safeHttpUrl } from "@/lib/links";
 import type { LocalBuzzPostWithDistance } from "@/lib/local-buzz";
 
 export function LocalBuzzCard({ post }: { post: LocalBuzzPostWithDistance }) {
@@ -13,7 +14,13 @@ export function LocalBuzzCard({ post }: { post: LocalBuzzPostWithDistance }) {
         </span>
         <div className="min-w-0 flex-1">
           <h3 className="font-[family-name:var(--font-display)] text-lg font-bold leading-snug text-[#14383A]">
-            {post.title}
+            <Link
+              href={`/local-buzz/${post.id}`}
+              data-testid={`buzz-${post.id}`}
+              className="hover:text-[#167C80]"
+            >
+              {post.title}
+            </Link>
           </h3>
           <p className="mt-1 text-sm text-[#5A6A6B]">
             {post.placeLabel}
@@ -22,14 +29,20 @@ export function LocalBuzzCard({ post }: { post: LocalBuzzPostWithDistance }) {
           <p className="mt-2 text-sm leading-relaxed text-[#4A5C5D]">
             {post.blurb}
           </p>
+          <Link
+            href={`/local-buzz/${post.id}`}
+            className="mt-3 mr-4 inline-flex min-h-10 items-center text-sm font-semibold text-[#167C80] hover:underline"
+          >
+            Read story
+          </Link>
           {href && (
             <a
               href={href}
               target="_blank"
-              rel="noopener noreferrer"
-              className="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-[#167C80] hover:underline"
+              rel={SAFE_LINK_REL}
+              className="mt-3 inline-flex min-h-10 items-center gap-1 text-sm font-semibold text-[#167C80] hover:underline"
             >
-              Read on {post.sourceLabel}
+              Full story on {post.sourceLabel}
               <ExternalLink className="size-3.5" />
             </a>
           )}

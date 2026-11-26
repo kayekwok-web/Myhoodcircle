@@ -1,3 +1,9 @@
+import {
+  DEFAULT_SEND_ACCESS,
+  matchesSendChoices,
+  type SendAccess,
+  type SendChoice,
+} from "./send-access.ts";
 import type { Activity, Coupon } from "@/lib/types";
 
 export type ScheduleKind = "activity" | "coupon";
@@ -19,6 +25,8 @@ export type ScheduleRow = {
   reuseHref: string | null;
   favouriteKey: string | null;
   searchText: string;
+  /** Activities only; coupons have no SEND setting. */
+  sendAccess: SendAccess | null;
 };
 
 export type KindFilter = "all" | ScheduleKind;
@@ -87,6 +95,7 @@ export function activityRow(
     href: draft ? null : `/activities/${activity.slug}`,
     editHref: ownership === "own" ? `/activities/${activity.id}/edit` : null,
     reuseHref: ownership === "own" && !draft ? `/activities/new?reuse=${activity.id}` : null,
+    sendAccess: activity.sendAccess ?? DEFAULT_SEND_ACCESS,
     favouriteKey: ownership === "saved" ? `activity:${activity.id}` : null,
     searchText: words([
       activity.name,
@@ -125,6 +134,7 @@ export function couponRow(
     href: draft ? null : `/coupons/${coupon.slug}`,
     editHref: ownership === "own" ? `/coupons/${coupon.id}/edit` : null,
     reuseHref: null,
+    sendAccess: null,
     favouriteKey: ownership === "saved" ? `coupon:${coupon.id}` : null,
     searchText: words([
       coupon.title,
@@ -153,10 +163,15 @@ export function mergeRows(rows: ScheduleRow[]): ScheduleRow[] {
 
 export function matchesFilters(
   row: ScheduleRow,
-  filters: { kind: KindFilter; ownership: OwnershipFilter; query: string },
+  filters: { kind: KindFilter; ownership: OwnershipFilter; query: string; send?: SendChoice[] },
 ): boolean {
   if (filters.kind !== "all" && row.kind !== filters.kind) return false;
   if (filters.ownership !== "all" && row.ownership !== filters.ownership) return false;
+  if (filters.send && filters.send.length > 0) {
+    if (row.kind !== "activity" || !matchesSendChoices(row.sendAccess ?? undefined, filters.send)) {
+      return false;
+    }
+  }
   const q = filters.query.trim().toLowerCase();
   if (!q) return true;
   return q.split(/\s+/).every((term) => row.searchText.includes(term));
@@ -180,7 +195,7 @@ const byDateAsc = (a: ScheduleRow, b: ScheduleRow) => {
 /** Drafts, then today-onwards by date, then past items grouped by year (newest first). */
 export function buildSections(
   rows: ScheduleRow[],
-  filters: { kind: KindFilter; ownership: OwnershipFilter; query: string },
+  filters: { kind: KindFilter; ownership: OwnershipFilter; query: string; send?: SendChoice[] },
   today: string,
 ): ScheduleSections {
   const shown = rows.filter((r) => matchesFilters(r, filters));

@@ -3,7 +3,6 @@ import type { AccessibilityTag } from "@/lib/types";
 export const ACCESSIBILITY_LABELS: Record<AccessibilityTag, string> = {
   free: "Free",
   family: "Family",
-  sen: "SEN",
   walking_independently: "Walking independently",
   wheelchair: "Wheelchair accessible",
   pushchair: "Pushchair friendly",

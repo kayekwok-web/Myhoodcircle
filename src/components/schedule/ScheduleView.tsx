@@ -19,6 +19,7 @@ import {
   type OwnershipFilter,
   type ScheduleRow,
 } from "@/lib/schedule";
+import { SEND_FILTER_OPTIONS, sendBadgeLabel, type SendChoice } from "@/lib/send-access";
 import type { Activity, Coupon } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { useFavourites } from "@/store/favourites";
@@ -115,6 +116,9 @@ function Row({
             </Chip>
             <Chip tone="grey">{row.ownership === "own" ? "Own" : "Saved"}</Chip>
             {row.draft && <Chip tone="amber">Draft</Chip>}
+            {sendBadgeLabel(row.sendAccess ?? undefined) && (
+              <Chip tone="teal">{sendBadgeLabel(row.sendAccess ?? undefined)}</Chip>
+            )}
           </div>
           {row.href ? (
             <Link
@@ -218,6 +222,7 @@ export function ScheduleView() {
   const [query, setQuery] = useState("");
   const [kind, setKind] = useState<KindFilter>("all");
   const [ownership, setOwnership] = useState<OwnershipFilter>("all");
+  const [send, setSend] = useState<SendChoice[]>([]);
   const [yearToggles, setYearToggles] = useState<Record<number, boolean>>({});
   const [publishingKey, setPublishingKey] = useState<string | null>(null);
   const [problems, setProblems] = useState<Record<string, string>>({});
@@ -281,8 +286,8 @@ export function ScheduleView() {
   }, [mine, published, favourites, hidden, today]);
 
   const sections = useMemo(
-    () => buildSections(rows, { kind, ownership, query }, today),
-    [rows, kind, ownership, query, today],
+    () => buildSections(rows, { kind, ownership, query, send }, today),
+    [rows, kind, ownership, query, send, today],
   );
 
   async function publish(row: ScheduleRow) {
@@ -393,7 +398,8 @@ export function ScheduleView() {
 
   const nothingMatches =
     sections.drafts.length + sections.upcoming.length + sections.past.length === 0;
-  const filtering = query.trim() !== "" || kind !== "all" || ownership !== "all";
+  const filtering =
+    query.trim() !== "" || kind !== "all" || ownership !== "all" || send.length > 0;
   const pastCount = sections.past.reduce((n, g) => n + g.rows.length, 0);
 
   return (
@@ -428,6 +434,30 @@ export function ScheduleView() {
               options={OWNERSHIP_OPTIONS}
               onChange={setOwnership}
             />
+          </div>
+          <div role="group" aria-label="SEND" className="flex flex-wrap gap-2">
+            {SEND_FILTER_OPTIONS.map((o) => {
+              const on = send.includes(o.id);
+              return (
+                <button
+                  key={o.id}
+                  type="button"
+                  data-testid={`send-${o.id}`}
+                  aria-pressed={on}
+                  onClick={() =>
+                    setSend(on ? send.filter((s) => s !== o.id) : [...send, o.id])
+                  }
+                  className={cn(
+                    "min-h-10 rounded-full border px-4 text-sm font-medium",
+                    on
+                      ? "border-[#167C80] bg-[#167C80] text-white"
+                      : "border-[#D7E4E5] bg-white text-[#4A5C5D] hover:bg-[#E8F4F4]",
+                  )}
+                >
+                  {o.label}
+                </button>
+              );
+            })}
           </div>
         </div>
 

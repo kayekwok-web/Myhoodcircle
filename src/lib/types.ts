@@ -1,3 +1,4 @@
+import type { SendAccess, SendChoice } from "@/lib/send-access";
 export type PlaceType =
   | "parking"
   | "shuttle"
@@ -55,7 +56,6 @@ export type AgeRule =
 export type AccessibilityTag =
   | "free"
   | "family"
-  | "sen"
   | "walking_independently"
   | "wheelchair"
   | "pushchair"
@@ -110,6 +110,8 @@ export interface Activity {
   categoryIds: string[];
   keywords: string[];
   tags: AccessibilityTag[];
+  /** Defaults to "none" when absent. */
+  sendAccess?: SendAccess;
   suitableForText?: string;
   description?: string;
   priceText?: string;
@@ -191,6 +193,8 @@ export interface FilterState {
   /** Free-text when Category "Other" is selected. */
   otherCategoryText: string;
   more: AccessibilityTag[];
+  /** Independent SEND choices; empty = no SEND filter. */
+  send: SendChoice[];
   keyword: string;
   where: SearchLocation | null;
   /** Set by tapping an organiser name on a card. */
