@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { ActivityCard } from "@/components/activity/ActivityCard";
+import { LocalBuzzCard } from "@/components/buzz/LocalBuzzCard";
 import { CouponCard } from "@/components/coupon/CouponCard";
 import { FilterScreen } from "@/components/filters/FilterScreen";
 import { PeekCarousel } from "@/components/home/PeekCarousel";
@@ -11,11 +12,9 @@ import { InstallGuide } from "@/components/pwa/InstallGuide";
 import { activities as seedActivities, coupons } from "@/lib/data";
 import { createDefaultFilters, filterActivities } from "@/lib/filters";
 import { selectHomeActivities } from "@/lib/home-selection";
+import { localBuzzPosts, sortLocalBuzzNearest } from "@/lib/local-buzz";
 import type { Activity } from "@/lib/types";
-import {
-  filterCoupons,
-  useCouponFilters,
-} from "@/store/coupon-filters";
+import { filterCoupons, useCouponFilters } from "@/store/coupon-filters";
 import { useDiscoveryFilters } from "@/store/discovery-filters";
 import { useUiState } from "@/store/ui-state";
 
@@ -75,10 +74,7 @@ export function HomeDiscovery({
 
   const allActivities = useMemo(() => {
     const ids = new Set(seedActivities.map((a) => a.id));
-    return [
-      ...seedActivities,
-      ...userActivities.filter((a) => !ids.has(a.id)),
-    ];
+    return [...seedActivities, ...userActivities.filter((a) => !ids.has(a.id))];
   }, [userActivities]);
 
   const results = useMemo(() => {
@@ -128,194 +124,231 @@ export function HomeDiscovery({
         {mode === "home" && <InstallGuide />}
       </section>
 
-      {/* Row 1 — Activities */}
-      <section aria-live="polite" className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="font-[family-name:var(--font-display)] text-xl font-bold text-[#14383A]">
-              Activities Near You
-            </h2>
-            <p className="text-sm text-[#6B7C7D]">
-              {results.length} near {filters.where?.label.split(",")[0] ?? "you"}
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              data-testid="open-activity-filters"
-              className="min-h-11 rounded-full border border-[#167C80] px-4 text-sm font-semibold text-[#167C80] hover:bg-[#E8F4F4]"
-              onClick={openActivityFilters}
-            >
-              Filter
-            </button>
-            <div className="relative">
-              <button
-                type="button"
-                data-testid="activity-post"
-                className="min-h-11 rounded-full border border-[#167C80] bg-white px-4 text-sm font-semibold text-[#167C80] hover:bg-[#E8F4F4]"
-                aria-expanded={activityPostOpen}
-                aria-haspopup="menu"
-                onClick={() => {
-                  setActivityPostOpen((open) => !open);
-                }}
-              >
-                Post
-              </button>
-              {activityPostOpen && (
-                <div
-                  role="menu"
-                  className="absolute right-0 z-10 mt-2 min-w-[13rem] rounded-xl border border-[#E3EEEE] bg-white p-1 shadow-sm"
+      <div
+        className={
+          mode === "home"
+            ? "grid gap-8 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start"
+            : "contents"
+        }
+      >
+        <div className="flex min-w-0 flex-col gap-8">
+          {/* Row 1 — Activities */}
+          <section aria-live="polite" className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="font-[family-name:var(--font-display)] text-xl font-bold text-[#14383A]">
+                  Activities Near You
+                </h2>
+                <p className="text-sm text-[#6B7C7D]">
+                  {results.length} near{" "}
+                  {filters.where?.label.split(",")[0] ?? "you"}
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  data-testid="open-activity-filters"
+                  className="min-h-11 rounded-full border border-[#167C80] px-4 text-sm font-semibold text-[#167C80] hover:bg-[#E8F4F4]"
+                  onClick={openActivityFilters}
                 >
-                  <Link
-                    role="menuitem"
-                    href="/activities/new"
-                    className="block rounded-lg px-3 py-2.5 text-sm font-semibold text-[#14383A] hover:bg-[#F0F7F7]"
-                    onClick={() => setActivityPostOpen(false)}
+                  Filter
+                </button>
+                <div className="relative">
+                  <button
+                    type="button"
+                    data-testid="activity-post"
+                    className="min-h-11 rounded-full border border-[#167C80] bg-white px-4 text-sm font-semibold text-[#167C80] hover:bg-[#E8F4F4]"
+                    aria-expanded={activityPostOpen}
+                    aria-haspopup="menu"
+                    onClick={() => {
+                      setActivityPostOpen((open) => !open);
+                    }}
                   >
-                    Create an activity
-                  </Link>
+                    Post
+                  </button>
+                  {activityPostOpen && (
+                    <div
+                      role="menu"
+                      className="absolute right-0 z-10 mt-2 min-w-[13rem] rounded-xl border border-[#E3EEEE] bg-white p-1 shadow-sm"
+                    >
+                      <Link
+                        role="menuitem"
+                        href="/activities/new"
+                        className="block rounded-lg px-3 py-2.5 text-sm font-semibold text-[#14383A] hover:bg-[#F0F7F7]"
+                        onClick={() => setActivityPostOpen(false)}
+                      >
+                        Create an activity
+                      </Link>
+                    </div>
+                  )}
                 </div>
-              )}
+              </div>
             </div>
-          </div>
-        </div>
 
-        {!ready ? (
-          <div className="rounded-2xl border border-[#E3EEEE] bg-white/70 px-4 py-10 text-center text-sm text-[#5A6A6B]">
-            Loading activities…
-          </div>
-        ) : results.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-[#C9DADB] bg-white/70 px-4 py-10 text-center">
-            <p className="font-[family-name:var(--font-display)] text-lg font-bold text-[#14383A]">
-              Nothing matches these filters
-            </p>
-            <p className="mt-2 text-sm text-[#5A6A6B]">
-              Try a wider When range, or clear Age / More filters.
-            </p>
-            <button
-              type="button"
-              className="mt-4 min-h-11 text-sm font-semibold text-[#167C80] underline"
-              onClick={() => setFilters(createDefaultFilters())}
-            >
-              Reset filters
-            </button>
-          </div>
-        ) : mode === "home" ? (
-          <>
-            <div className="md:hidden">
-              <PeekCarousel
-                key={homeActivities.map((a) => a.id).join("|")}
-                items={homeActivities}
-                getKey={(a) => a.id}
-                hasMore={hasMoreActivities}
-                continueLabel="More nearby activities"
-                onContinueBeyond={() => {
-                  rememberScroll();
-                  router.push("/activities");
-                }}
-                renderItem={(activity) => (
-                  <div
-                    onClickCapture={rememberScroll}
-                    onKeyDownCapture={rememberScroll}
-                  >
-                    <ActivityCard
-                      activity={activity}
-                      where={filters.where}
-                      distanceMiles={activity.distanceMiles}
-                    />
-                  </div>
-                )}
-              />
-            </div>
-            <div className="hidden gap-4 overflow-x-auto pb-1 md:flex lg:grid lg:grid-cols-2 lg:overflow-visible xl:grid-cols-3 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-              {homeActivities.map((activity) => (
-                <div
-                  key={activity.id}
-                  className="w-[min(22rem,70%)] shrink-0 lg:w-auto"
-                  onClickCapture={rememberScroll}
+            {!ready ? (
+              <div className="rounded-2xl border border-[#E3EEEE] bg-white/70 px-4 py-10 text-center text-sm text-[#5A6A6B]">
+                Loading activities…
+              </div>
+            ) : results.length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-[#C9DADB] bg-white/70 px-4 py-10 text-center">
+                <p className="font-[family-name:var(--font-display)] text-lg font-bold text-[#14383A]">
+                  Nothing matches these filters
+                </p>
+                <p className="mt-2 text-sm text-[#5A6A6B]">
+                  Try a wider When range, or clear Age / More filters.
+                </p>
+                <button
+                  type="button"
+                  className="mt-4 min-h-11 text-sm font-semibold text-[#167C80] underline"
+                  onClick={() => setFilters(createDefaultFilters())}
                 >
+                  Reset filters
+                </button>
+              </div>
+            ) : mode === "home" ? (
+              <>
+                <div className="md:hidden">
+                  <PeekCarousel
+                    key={homeActivities.map((a) => a.id).join("|")}
+                    items={homeActivities}
+                    getKey={(a) => a.id}
+                    hasMore={hasMoreActivities}
+                    continueLabel="More nearby activities"
+                    onContinueBeyond={() => {
+                      rememberScroll();
+                      router.push("/activities");
+                    }}
+                    renderItem={(activity) => (
+                      <div
+                        onClickCapture={rememberScroll}
+                        onKeyDownCapture={rememberScroll}
+                      >
+                        <ActivityCard
+                          activity={activity}
+                          where={filters.where}
+                          distanceMiles={activity.distanceMiles}
+                        />
+                      </div>
+                    )}
+                  />
+                </div>
+                <div className="hidden gap-4 overflow-x-auto pb-1 md:flex lg:grid lg:grid-cols-2 lg:overflow-visible xl:grid-cols-2 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                  {homeActivities.map((activity) => (
+                    <div
+                      key={activity.id}
+                      className="w-[min(22rem,70%)] shrink-0 lg:w-auto"
+                      onClickCapture={rememberScroll}
+                    >
+                      <ActivityCard
+                        activity={activity}
+                        where={filters.where}
+                        distanceMiles={activity.distanceMiles}
+                      />
+                    </div>
+                  ))}
+                </div>
+              </>
+            ) : (
+              <div className="grid gap-3 lg:grid-cols-2">
+                {results.map((activity) => (
                   <ActivityCard
+                    key={activity.id}
                     activity={activity}
                     where={filters.where}
                     distanceMiles={activity.distanceMiles}
                   />
-                </div>
-              ))}
-            </div>
-          </>
-        ) : (
-          <div className="grid gap-3 lg:grid-cols-2">
-            {results.map((activity) => (
-              <ActivityCard
-                key={activity.id}
-                activity={activity}
-                where={filters.where}
-                distanceMiles={activity.distanceMiles}
-              />
-            ))}
-          </div>
-        )}
-      </section>
-
-      {/* Row 2 — Coupons */}
-      {mode === "home" && (
-        <section className="space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 className="font-[family-name:var(--font-display)] text-xl font-bold text-[#14383A]">
-                Coupons Near You
-              </h2>
-              <p className="text-sm text-[#6B7C7D]">
-                {couponResults.length} near{" "}
-                {couponFilters.where?.label.split(",")[0] ?? "you"}
-              </p>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                data-testid="open-coupon-filters"
-                className="min-h-11 rounded-full border border-[#167C80] px-4 text-sm font-semibold text-[#167C80] hover:bg-[#E8F4F4]"
-                onClick={openCouponFilters}
-              >
-                Filter
-              </button>
-            </div>
-          </div>
-
-          {couponResults.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-[#C9DADB] bg-white/70 px-4 py-8 text-center text-sm text-[#5A6A6B]">
-              No coupons match these filters yet.
-            </div>
-          ) : (
-            <>
-              <div className="md:hidden">
-                <PeekCarousel
-                  key={homeCoupons.map((c) => c.id).join("|")}
-                  items={homeCoupons}
-                  getKey={(c) => c.id}
-                  hasMore={hasMoreCoupons}
-                  continueLabel="More nearby coupons"
-                  onContinueBeyond={() => {
-                    rememberScroll();
-                    router.push("/coupons");
-                  }}
-                  renderItem={(coupon) => <CouponCard coupon={coupon} />}
-                />
-              </div>
-              <div className="hidden gap-4 overflow-x-auto pb-1 md:flex lg:grid lg:grid-cols-2 lg:overflow-visible xl:grid-cols-3 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-                {homeCoupons.map((coupon) => (
-                  <div
-                    key={coupon.id}
-                    className="w-[min(22rem,70%)] shrink-0 lg:w-auto"
-                  >
-                    <CouponCard coupon={coupon} />
-                  </div>
                 ))}
               </div>
-            </>
+            )}
+          </section>
+
+          {/* Row 2 — Coupons */}
+          {mode === "home" && (
+            <section className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="font-[family-name:var(--font-display)] text-xl font-bold text-[#14383A]">
+                    Coupons Near You
+                  </h2>
+                  <p className="text-sm text-[#6B7C7D]">
+                    {couponResults.length} near{" "}
+                    {couponFilters.where?.label.split(",")[0] ?? "you"}
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    data-testid="open-coupon-filters"
+                    className="min-h-11 rounded-full border border-[#167C80] px-4 text-sm font-semibold text-[#167C80] hover:bg-[#E8F4F4]"
+                    onClick={openCouponFilters}
+                  >
+                    Filter
+                  </button>
+                </div>
+              </div>
+
+              {couponResults.length === 0 ? (
+                <div className="rounded-2xl border border-dashed border-[#C9DADB] bg-white/70 px-4 py-8 text-center text-sm text-[#5A6A6B]">
+                  No coupons match these filters yet.
+                </div>
+              ) : (
+                <>
+                  <div className="md:hidden">
+                    <PeekCarousel
+                      key={homeCoupons.map((c) => c.id).join("|")}
+                      items={homeCoupons}
+                      getKey={(c) => c.id}
+                      hasMore={hasMoreCoupons}
+                      continueLabel="More nearby coupons"
+                      onContinueBeyond={() => {
+                        rememberScroll();
+                        router.push("/coupons");
+                      }}
+                      renderItem={(coupon) => <CouponCard coupon={coupon} />}
+                    />
+                  </div>
+                  <div className="hidden gap-4 overflow-x-auto pb-1 md:flex lg:grid lg:grid-cols-2 lg:overflow-visible xl:grid-cols-2 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                    {homeCoupons.map((coupon) => (
+                      <div
+                        key={coupon.id}
+                        className="w-[min(22rem,70%)] shrink-0 lg:w-auto"
+                      >
+                        <CouponCard coupon={coupon} />
+                      </div>
+                    ))}
+                  </div>
+                </>
+              )}
+            </section>
           )}
-        </section>
-      )}
+        </div>
+
+        {mode === "home" && (
+          <aside className="space-y-3 lg:sticky lg:top-20">
+            <div>
+              <h2 className="font-[family-name:var(--font-display)] text-xl font-bold text-[#14383A]">
+                Local Buzz
+              </h2>
+              <p className="text-sm text-[#6B7C7D]">
+                Feel-good stories · monthly UK vote · Christmas award
+              </p>
+            </div>
+            <div className="space-y-3">
+              {sortLocalBuzzNearest(localBuzzPosts, filters.where)
+                .slice(0, 3)
+                .map((post) => (
+                  <LocalBuzzCard key={post.id} post={post} />
+                ))}
+            </div>
+            <Link
+              href="/local-buzz"
+              className="inline-flex min-h-11 items-center rounded-full border border-[#167C80] px-4 text-sm font-semibold text-[#167C80] hover:bg-[#E8F4F4]"
+            >
+              See all
+            </Link>
+          </aside>
+        )}
+      </div>
 
       <FilterScreen
         open={filterOpen}
