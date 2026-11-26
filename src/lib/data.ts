@@ -537,7 +537,6 @@ export const activities: Activity[] = [
 export const coupons: Coupon[] = [
   {
     id: "cpn-1",
-    type: "ongoing",
     title: "Hot chocolate for £1",
     merchantName: "Market Cross Café",
     offer: "Any size hot chocolate for £1 with MHC coupon",
@@ -545,29 +544,12 @@ export const coupons: Coupon[] = [
     distanceMiles: 0.2,
   },
   {
-    id: "cpn-2",
-    type: "surprise",
-    title: "Free kids face paint",
-    merchantName: "Cromer Pier Studio",
-    offer: "One free face paint design — surprise drop today",
-    distanceMiles: 12.4,
-  },
-  {
     id: "cpn-3",
-    type: "ongoing",
     title: "10% off trail maps",
     merchantName: "Wymondham Heritage",
     offer: "Show MHC for 10% off printed Tree Trail maps",
     validUntil: "2026-11-30",
     distanceMiles: 0.4,
-  },
-  {
-    id: "cpn-4",
-    type: "surprise",
-    title: "Buy one bun, get one free",
-    merchantName: "Saturday Bakery Stall",
-    offer: "BOGOF on iced buns while stocks last",
-    distanceMiles: 0.3,
   },
 ];
 

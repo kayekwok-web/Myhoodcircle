@@ -21,7 +21,7 @@ export const metadata: Metadata = {
     template: "%s · My Hood Circle",
   },
   description:
-    "Local activity discovery — find what’s nearby, check age and timing, and get directions to useful places.",
+    "Search and post local activities and ongoing coupons — check age, timing and get directions.",
   applicationName: "My Hood Circle",
   manifest: "/manifest.webmanifest",
   appleWebApp: {

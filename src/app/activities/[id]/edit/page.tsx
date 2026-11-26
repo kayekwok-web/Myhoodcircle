@@ -143,22 +143,13 @@ export default function EditActivityPage() {
       });
       const data = (await res.json()) as {
         activity?: Activity;
-        changes?: string[];
-        notified?: number;
         error?: string;
       };
       if (!res.ok || !data.activity) {
         setError(data.error ?? "Could not save changes.");
         return;
       }
-      const changeCount = data.changes?.length ?? 0;
-      if (changeCount === 0) {
-        setMessage("Saved — no watched fields changed, so likers were not notified.");
-      } else {
-        setMessage(
-          `Saved. Notified ${data.notified ?? 0} liker${(data.notified ?? 0) === 1 ? "" : "s"} about: ${(data.changes ?? []).join(", ")}.`,
-        );
-      }
+      setMessage("Saved.");
       router.refresh();
     } catch {
       setError("Could not reach the server.");
@@ -200,10 +191,6 @@ export default function EditActivityPage() {
           <h1 className="font-[family-name:var(--font-display)] text-3xl font-bold text-[#14383A]">
             Edit activity
           </h1>
-          <p className="text-sm text-[#5A6A6B]">
-            Real changes to time, location, pins, price, description or source
-            links notify people who liked this activity.
-          </p>
         </header>
 
         <form onSubmit={(e) => void onSave(e)} className="space-y-4">

@@ -1,12 +1,9 @@
 "use client";
 
-import { Heart, Share2 } from "lucide-react";
+import { Share2 } from "lucide-react";
 import { useState } from "react";
-import { ReportActivityButton } from "@/components/activity/ReportActivityDialog";
 import { Button } from "@/components/ui/button";
 import type { Activity } from "@/lib/types";
-import { useSavedHydrated, useSavedStore } from "@/store/saved";
-import { cn } from "@/lib/utils";
 
 export function ActivityActions({
   activity,
@@ -15,9 +12,6 @@ export function ActivityActions({
   activity: Activity;
   path: string;
 }) {
-  const hydrated = useSavedHydrated();
-  const saved = useSavedStore((s) => s.ids.includes(activity.id));
-  const toggle = useSavedStore((s) => s.toggle);
   const [shareNote, setShareNote] = useState<string | null>(null);
 
   async function onShare() {
@@ -52,36 +46,12 @@ export function ActivityActions({
           type="button"
           variant="outline"
           size="icon"
-          aria-label={
-            saved
-              ? "Unlike and unsubscribe from updates"
-              : "Like and get updates when this changes"
-          }
-          aria-pressed={saved}
-          disabled={!hydrated}
-          onClick={() => {
-            if (!hydrated) return;
-            toggle(activity.id);
-          }}
-          className="border-[#D7E4E5]"
-        >
-          <Heart
-            className={cn(
-              hydrated && saved && "fill-[#F28C5B] text-[#F28C5B]",
-            )}
-          />
-        </Button>
-        <Button
-          type="button"
-          variant="outline"
-          size="icon"
           aria-label="Share activity link"
           onClick={() => void onShare()}
           className="border-[#D7E4E5]"
         >
           <Share2 />
         </Button>
-        <ReportActivityButton activity={activity} />
       </div>
       {shareNote && (
         <p className="text-xs font-medium text-[#167C80]" role="status">

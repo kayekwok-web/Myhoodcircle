@@ -166,7 +166,6 @@ export default function CreateActivityPage() {
           </h1>
           <p className="text-sm text-[#5A6A6B]">
             Create a free MHC account to post activities and drop map pins.
-            Feel-good UK votes and the Christmas award live on Local Buzz.
           </p>
           <div className="flex flex-wrap gap-2">
             <Link
@@ -174,12 +173,6 @@ export default function CreateActivityPage() {
               className="inline-flex h-10 items-center rounded-lg bg-[#167C80] px-4 text-sm font-semibold text-white hover:bg-[#126568]"
             >
               Go to Account
-            </Link>
-            <Link
-              href="/local-buzz"
-              className="inline-flex h-10 items-center rounded-lg border border-[#167C80] px-4 text-sm font-semibold text-[#167C80] hover:bg-[#E8F4F4]"
-            >
-              Local Buzz
             </Link>
           </div>
         </div>
@@ -197,7 +190,7 @@ export default function CreateActivityPage() {
           </h1>
           <p className="text-sm text-[#5A6A6B]">
             {step === "details"
-              ? "Choose how you appear, add the basics, then continue to map pins. Monthly UK votes and the Christmas award for quiet contributors sit on Local Buzz — not in this form."
+              ? "Choose how you appear, add the basics, then continue to map pins."
               : "Drop as many pins as you need — car parks, entrances, trail trees, landmarks."}
           </p>
           <div className="flex flex-wrap items-center gap-2">
@@ -205,12 +198,6 @@ export default function CreateActivityPage() {
               Step{" "}
               {step === "details" ? "1 of 2 — Details" : "2 of 2 — Map pins"}
             </p>
-            <Link
-              href="/local-buzz"
-              className="text-sm font-semibold text-[#167C80] hover:underline"
-            >
-              See Local Buzz awards
-            </Link>
           </div>
         </header>
 

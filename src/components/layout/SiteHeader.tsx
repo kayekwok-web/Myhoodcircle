@@ -1,23 +1,20 @@
 "use client";
 
-import { Heart, Menu, User, X } from "lucide-react";
+import { Menu, User, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { Logo } from "@/components/brand/Logo";
-import { NotificationBell } from "@/components/notifications/NotificationBell";
 import { cn } from "@/lib/utils";
 
 const primaryNav = [
   { href: "/", label: "Home" },
   { href: "/activities", label: "Activities" },
-  { href: "/local-buzz", label: "Local Buzz" },
   { href: "/coupons", label: "Coupons" },
-  { href: "/post", label: "Post" },
+  { href: "/activities/new", label: "Post" },
 ] as const;
 
 const utilityNav = [
-  { href: "/saved", label: "Saved", icon: Heart },
   { href: "/account", label: "Account", icon: User },
 ] as const;
 
@@ -56,7 +53,6 @@ export function SiteHeader() {
         </nav>
 
         <div className="ml-auto hidden items-center gap-1 md:flex">
-          <NotificationBell />
           {utilityNav.map(({ href, label, icon: Icon }) => (
             <Link
               key={href}
@@ -75,7 +71,6 @@ export function SiteHeader() {
         </div>
 
         <div className="ml-auto flex items-center gap-1 md:hidden">
-          <NotificationBell className="px-2" />
           <button
             type="button"
             className="inline-flex size-10 items-center justify-center rounded-lg text-[#14383A] hover:bg-[#F0F7F7]"
@@ -98,7 +93,6 @@ export function SiteHeader() {
           <ul className="grid gap-1">
             {[
               ...primaryNav,
-              { href: "/notifications", label: "Updates" },
               ...utilityNav,
             ].map((item) => (
               <li key={item.href}>

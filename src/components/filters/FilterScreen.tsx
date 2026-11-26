@@ -103,31 +103,6 @@ function CouponFilterFields({
         />
       </div>
       <div className="space-y-2">
-        <p className="text-sm font-semibold text-[#14383A]">Type</p>
-        <div className="flex flex-wrap gap-2">
-          {(
-            [
-              ["all", "All"],
-              ["ongoing", "Ongoing"],
-              ["surprise", "Surprise"],
-            ] as const
-          ).map(([id, label]) => (
-            <button
-              key={id}
-              type="button"
-              className={
-                draftCoupon.type === id
-                  ? "min-h-11 rounded-full border border-[#167C80] bg-[#167C80] px-4 text-sm font-semibold text-white"
-                  : "min-h-11 rounded-full border border-[#D7E4E5] bg-white px-4 text-sm font-semibold text-[#14383A]"
-              }
-              onClick={() => setDraftCoupon({ ...draftCoupon, type: id })}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-      </div>
-      <div className="space-y-2">
         <Label htmlFor="coupon-where">Where</Label>
         <Input
           id="coupon-where"

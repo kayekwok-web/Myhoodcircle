@@ -4,16 +4,29 @@ import { Share, Smartphone, X } from "lucide-react";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { cn } from "@/lib/utils";
 
-type Platform = "ios" | "android" | "desktop" | "unknown";
+type Env =
+  | "ios-safari"
+  | "ios-other"
+  | "android"
+  | "mac-safari"
+  | "desktop-chromium"
+  | "desktop-other";
 
-function detectPlatform(): Platform {
+function detectEnv(): Env {
   const ua = window.navigator.userAgent;
   const isIos =
     /iPad|iPhone|iPod/.test(ua) ||
     (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-  if (isIos) return "ios";
+  if (isIos) {
+    const inAppOrOtherBrowser =
+      /CriOS|FxiOS|EdgiOS|OPiOS|GSA\/|FBAN|FBAV|Instagram|Line\//.test(ua) ||
+      !/Safari\//.test(ua);
+    return inAppOrOtherBrowser ? "ios-other" : "ios-safari";
+  }
   if (/Android/i.test(ua)) return "android";
-  return "desktop";
+  if (/Chrome|Chromium|CriOS|Edg\//.test(ua)) return "desktop-chromium";
+  if (/Safari\//.test(ua) && !/Firefox|OPR/.test(ua)) return "mac-safari";
+  return "desktop-other";
 }
 
 function isStandalone(): boolean {
@@ -28,14 +41,43 @@ function isStandalone(): boolean {
 
 const emptySubscribe = () => () => {};
 
-/**
- * Optional, dismissible install tips — never required to use MHC.
- */
+function ShareIcon() {
+  return <Share className="inline size-4 text-[#167C80]" />;
+}
+
+function Steps({ env }: { env: Env }) {
+  switch (env) {
+    case "ios-safari":
+      return (
+        <>
+          <ShareIcon /> Share, Add to Home Screen
+        </>
+      );
+    case "ios-other":
+      return (
+        <>
+          Safari: <ShareIcon /> Share, Add to Home Screen
+        </>
+      );
+    case "android":
+    case "desktop-chromium":
+      return <>Menu, Install</>;
+    case "mac-safari":
+      return (
+        <>
+          <ShareIcon /> Share, Add to Dock
+        </>
+      );
+    default:
+      return null;
+  }
+}
+
 export function InstallGuide({ className }: { className?: string }) {
-  const platform = useSyncExternalStore(
+  const env = useSyncExternalStore(
     emptySubscribe,
-    detectPlatform,
-    () => "desktop" as Platform,
+    detectEnv,
+    () => "desktop-other" as Env,
   );
   const standalone = useSyncExternalStore(
     emptySubscribe,
@@ -60,7 +102,7 @@ export function InstallGuide({ className }: { className?: string }) {
     return () => window.removeEventListener("beforeinstallprompt", onBip);
   }, []);
 
-  if (standalone || dismissed) return null;
+  if (standalone || dismissed || env === "desktop-other") return null;
 
   function dismiss() {
     sessionStorage.setItem("mhc-pwa-guide-dismissed", "1");
@@ -81,19 +123,16 @@ export function InstallGuide({ className }: { className?: string }) {
         </span>
         <div className="min-w-0 flex-1">
           <p className="font-semibold text-[#14383A]">
-            Add MHC to your Home Screen
-          </p>
-          <p className="mt-1 text-sm text-[#5A6A6B]">
-            Optional — the website works the same in your browser. Installing
-            can make it easier to open later.
+            Add to Home Screen
           </p>
           <div className="mt-3 flex flex-wrap gap-2">
             <button
               type="button"
+              data-testid="install-guide-toggle"
               className="min-h-11 rounded-full bg-[#167C80] px-4 text-sm font-semibold text-white hover:bg-[#126568]"
               onClick={() => setOpen((v) => !v)}
             >
-              {open ? "Hide guide" : "Show simple guide"}
+              {open ? "Hide steps" : "Show steps"}
             </button>
             {deferredPrompt && (
               <button
@@ -116,48 +155,13 @@ export function InstallGuide({ className }: { className?: string }) {
           </div>
 
           {open && (
-            <ol className="mt-3 list-decimal space-y-2 pl-5 text-sm text-[#4A5C5D]">
-              {platform === "ios" && (
-                <>
-                  <li>
-                    Tap the <Share className="inline size-4 text-[#167C80]" />{" "}
-                    <strong>Share</strong> button in Safari.
-                  </li>
-                  <li>
-                    Scroll and tap <strong>Add to Home Screen</strong>.
-                  </li>
-                  <li>
-                    Tap <strong>Add</strong>. My Hood Circle will appear like an
-                    app icon.
-                  </li>
-                </>
-              )}
-              {platform === "android" && (
-                <>
-                  <li>
-                    Tap the browser menu (⋮) and choose{" "}
-                    <strong>Install app</strong> or{" "}
-                    <strong>Add to Home screen</strong>.
-                  </li>
-                  <li>
-                    Confirm <strong>Install</strong> / <strong>Add</strong>.
-                  </li>
-                </>
-              )}
-              {(platform === "desktop" || platform === "unknown") && (
-                <>
-                  <li>
-                    In Chrome or Edge, open the browser menu and choose{" "}
-                    <strong>Install My Hood Circle</strong> (or the install icon
-                    in the address bar).
-                  </li>
-                  <li>
-                    Confirm install. MHC opens in its own window — still the
-                    same website.
-                  </li>
-                </>
-              )}
-            </ol>
+            <p
+              data-testid="install-guide-steps"
+              data-env={env}
+              className="mt-3 text-sm text-[#4A5C5D]"
+            >
+              <Steps env={env} />
+            </p>
           )}
         </div>
         <button

@@ -1,23 +1,18 @@
 # My Hood Circle (MHC)
 
-Local activity **discovery + filtering + useful location information**.
+Search and post local activities that people already know about, plus an ongoing coupon list.
 
 MHC is not a social network, booking platform, or navigation app. Organiser source sites remain authoritative for full details.
 
-## Phase 1 slice
+## Dec 1 launch scope
 
-- Responsive **website-first** layout with a normal header (Home · Activities · Coupons · Post · Saved · Account)
-- **PWA** install support (manifest + service worker; optional Home Screen guide)
-- Home: promotional banners · Activities Near You · Coupons Near You (horizontal carousels on mobile)
-- Full-screen **Filter** screens (activity filters separate from coupon filters)
-- Compact Activity cards; detail pages keep info on MHC and open sources in an in-app viewer when possible
-- **Stable activity URL + QR code** (`/activity/[slug]`)
-- Coupons, Post, Saved / Useful
-- **Account**: Cursor-verified email + MHC password (postcode optional); anyone can create activities
-- **Create activity**: choose personal name or business identity (home/small or company), then multi-pin map
-- **Maps**: Leaflet + OpenStreetMap multi-pin editor on create; pins + Directions / Open maps on activity detail
-- Share is a card/detail **action**, not a page
-- Feature flags (routes / Muse auto-post off)
+- **Activity feed** — search and filter activities; organisers sign in and post their own activity (name, times, age, price, description, source link, map pins) and can edit it later
+- **Ongoing coupons** — a simple list of local merchant offers with keyword search; expired coupons drop off automatically
+- **Account** — Cursor-verified email + MHC password (postcode optional); needed only to post
+- **PWA** — installable; an optional dismissible guide shows the right Add-to-Home-Screen steps for iPhone/iPad Safari, Android and desktop browsers
+- Share and Directions on activity cards; maps via Leaflet + OpenStreetMap
+
+Local Buzz, awards, likes/Saved, notifications, reports, promo banners and surprise coupons are removed from the app for launch. Their database tables from earlier migrations are left in place and unused.
 
 ## Run locally
 
@@ -37,24 +32,14 @@ cp .env.example .env.local
 # NEXT_PUBLIC_MAPBOX_TOKEN=  # optional; mock Norfolk locations otherwise
 ```
 
-Create flow: Account → Continue → Create an activity → choose personal or business identity → drop pins → publish.
+Post flow: Account → Post → choose personal or business identity → details → drop pins → publish.
 
-## Demo data
+## Sample data
 
-| Activity | Notes |
-| --- | --- |
-| Cromer Carnival | Many places (parking, parade, toilets, shuttle) |
-| Greening Wymondham Tree Trail | 10 trail points, no route ordering |
-| Saturday Art Club | Recurring + age pricing rules |
-| Junior Football Coaching | Ages 5–10 |
-
-Organisation management links use secret tokens from environment variables
-(`MHC_MGMT_TOKEN_*`). They are not shipped in the public demo seed data.
+Seeded activities and coupons (Cromer Carnival, Greening Wymondham Tree Trail, Saturday Art Club, Junior Football Coaching, Makers Market; two coupons) are demo content with placeholder source links. Replace or remove them in `src/lib/data.ts` before real organisers go live.
 
 ## Stack
 
 Next.js · TypeScript · Tailwind · shadcn/ui
 
 Brand colours: teal `#167C80`, orange `#F28C5B`.
-
-See `docs/INSPECTION.md` for the greenfield architecture notes.

@@ -1,6 +1,5 @@
 import { createHash } from "node:crypto";
 import { sql } from "@/lib/db";
-import { notifyActivityLikers } from "@/lib/activity-notifications";
 import type { Activity, Place, UsefulLink } from "@/lib/types";
 
 /** Public org id — stable, not the raw user UUID. */
@@ -25,14 +24,6 @@ export type DbActivityRow = {
   ends_at: string | null;
   published: boolean;
 };
-
-export type ActivityChangeField =
-  | "time"
-  | "location"
-  | "pins"
-  | "price"
-  | "description"
-  | "source_links";
 
 type PinSnapshot = {
   label: string;
@@ -93,98 +84,6 @@ function sourceLinksFromUrl(url: string | null | undefined): UsefulLink[] {
       url: trimmed,
     },
   ];
-}
-
-function pinSnapshot(pins: PinSnapshot[]): string {
-  return JSON.stringify(
-    pins.map((p) => ({
-      label: p.label.trim().toLowerCase(),
-      description: p.description.trim().toLowerCase(),
-      lat: Number(p.lat.toFixed(5)),
-      lng: Number(p.lng.toFixed(5)),
-    })),
-  );
-}
-
-function isoOrEmpty(value: string | null | undefined): string {
-  if (!value) return "";
-  const t = Date.parse(value);
-  return Number.isFinite(t) ? new Date(t).toISOString() : value;
-}
-
-function detectActivityChanges(input: {
-  before: {
-    startsAt: string | null;
-    endsAt: string | null;
-    description: string;
-    priceText: string;
-    sourceUrl: string;
-    pins: PinSnapshot[];
-  };
-  after: {
-    startsAt: string | null;
-    endsAt: string | null;
-    description: string;
-    priceText: string;
-    sourceUrl: string;
-    pins: PinSnapshot[];
-  };
-}): ActivityChangeField[] {
-  const changed: ActivityChangeField[] = [];
-  if (
-    isoOrEmpty(input.before.startsAt) !== isoOrEmpty(input.after.startsAt) ||
-    isoOrEmpty(input.before.endsAt) !== isoOrEmpty(input.after.endsAt)
-  ) {
-    changed.push("time");
-  }
-  const beforePins = pinSnapshot(input.before.pins);
-  const afterPins = pinSnapshot(input.after.pins);
-  if (beforePins !== afterPins) {
-    changed.push("pins");
-    const beforePrimary = input.before.pins[0];
-    const afterPrimary = input.after.pins[0];
-    const locationMoved =
-      !beforePrimary ||
-      !afterPrimary ||
-      Number(beforePrimary.lat.toFixed(5)) !==
-        Number(afterPrimary.lat.toFixed(5)) ||
-      Number(beforePrimary.lng.toFixed(5)) !==
-        Number(afterPrimary.lng.toFixed(5)) ||
-      beforePrimary.label.trim().toLowerCase() !==
-        afterPrimary.label.trim().toLowerCase();
-    if (locationMoved) changed.push("location");
-  }
-  if (
-    input.before.priceText.trim() !== input.after.priceText.trim()
-  ) {
-    changed.push("price");
-  }
-  if (
-    input.before.description.trim() !== input.after.description.trim()
-  ) {
-    changed.push("description");
-  }
-  if (
-    input.before.sourceUrl.trim() !== input.after.sourceUrl.trim()
-  ) {
-    changed.push("source_links");
-  }
-  return changed;
-}
-
-function summariseChanges(fields: ActivityChangeField[]): string {
-  const labels: Record<ActivityChangeField, string> = {
-    time: "time",
-    location: "location",
-    pins: "map pins",
-    price: "price",
-    description: "description",
-    source_links: "source links",
-  };
-  const parts = fields.map((f) => labels[f]);
-  if (parts.length === 1) return `Updated ${parts[0]}.`;
-  if (parts.length === 2) return `Updated ${parts[0]} and ${parts[1]}.`;
-  return `Updated ${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}.`;
 }
 
 async function hydrateActivity(row: DbActivityRow): Promise<Activity> {
@@ -346,7 +245,7 @@ export async function updateUserActivity(input: {
   startsAt?: string | null;
   endsAt?: string | null;
   pins: Array<{ label: string; description?: string; lat: number; lng: number }>;
-}): Promise<{ activity: Activity; notified: number; changes: ActivityChangeField[] }> {
+}): Promise<{ activity: Activity }> {
   if (!input.pins.length) {
     throw new Error("Add at least one map pin.");
   }
@@ -356,41 +255,12 @@ export async function updateUserActivity(input: {
     throw new Error("Activity not found.");
   }
 
-  const beforePins = await sql<DbPinRow>(
-    `select * from activity_pins where activity_id = $1 order by sort_order asc, created_at asc`,
-    [before.id],
-  );
-
   const afterPins: PinSnapshot[] = input.pins.map((p) => ({
     label: p.label.trim() || "Pin",
     description: p.description?.trim() || "",
     lat: p.lat,
     lng: p.lng,
   }));
-
-  const changes = detectActivityChanges({
-    before: {
-      startsAt: before.starts_at,
-      endsAt: before.ends_at,
-      description: before.description ?? "",
-      priceText: before.price_text ?? "",
-      sourceUrl: before.source_url ?? "",
-      pins: beforePins.map((p) => ({
-        label: p.label,
-        description: p.description,
-        lat: Number(p.lat),
-        lng: Number(p.lng),
-      })),
-    },
-    after: {
-      startsAt: input.startsAt || null,
-      endsAt: input.endsAt || null,
-      description: input.description?.trim() || "",
-      priceText: input.priceText?.trim() || "",
-      sourceUrl: input.sourceUrl?.trim() || "",
-      pins: afterPins,
-    },
-  });
 
   const rows = await sql<DbActivityRow>(
     `update user_activities set
@@ -436,20 +306,5 @@ export async function updateUserActivity(input: {
     );
   }
 
-  let notified = 0;
-  if (changes.length > 0) {
-    notified = await notifyActivityLikers({
-      activityId: updated.id,
-      activitySlug: updated.slug,
-      activityName: updated.name,
-      summary: summariseChanges(changes),
-      excludeUserId: input.ownerUserId,
-    });
-  }
-
-  return {
-    activity: await hydrateActivity(updated),
-    notified,
-    changes,
-  };
+  return { activity: await hydrateActivity(updated) };
 }

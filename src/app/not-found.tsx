@@ -9,8 +9,8 @@ export default function NotFound() {
           Page not found
         </h1>
         <p className="text-sm text-[#5A6A6B]">
-          That activity or link may have moved. Try discovering something nearby
-          instead.
+          That activity or link may have moved. Head back to Home to search
+          activities and coupons.
         </p>
         <Link
           href="/"

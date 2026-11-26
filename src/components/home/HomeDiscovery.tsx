@@ -4,20 +4,13 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { ActivityCard } from "@/components/activity/ActivityCard";
-import { LocalBuzzCard } from "@/components/buzz/LocalBuzzCard";
 import { CouponCard } from "@/components/coupon/CouponCard";
 import { FilterScreen } from "@/components/filters/FilterScreen";
-import { BannerCarousel } from "@/components/home/BannerCarousel";
 import { PeekCarousel } from "@/components/home/PeekCarousel";
 import { InstallGuide } from "@/components/pwa/InstallGuide";
-import { promoBanners } from "@/lib/banners";
 import { activities as seedActivities, coupons } from "@/lib/data";
 import { createDefaultFilters, filterActivities } from "@/lib/filters";
 import { selectHomeActivities } from "@/lib/home-selection";
-import {
-  localBuzzPosts,
-  sortLocalBuzzNearest,
-} from "@/lib/local-buzz";
 import type { Activity } from "@/lib/types";
 import {
   filterCoupons,
@@ -51,7 +44,6 @@ export function HomeDiscovery({
     "activity",
   );
   const [activityPostOpen, setActivityPostOpen] = useState(false);
-  const [couponPostOpen, setCouponPostOpen] = useState(false);
   const [userActivities, setUserActivities] = useState<Activity[]>([]);
 
   const ready = useSyncExternalStore(
@@ -136,15 +128,6 @@ export function HomeDiscovery({
         {mode === "home" && <InstallGuide />}
       </section>
 
-      {mode === "home" && (
-        <section className="space-y-2">
-          <h2 className="text-sm font-semibold uppercase tracking-wide text-[#6B7C7D]">
-            Nearby
-          </h2>
-          <BannerCarousel banners={promoBanners} />
-        </section>
-      )}
-
       {/* Row 1 — Activities */}
       <section aria-live="polite" className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -173,7 +156,6 @@ export function HomeDiscovery({
                 aria-expanded={activityPostOpen}
                 aria-haspopup="menu"
                 onClick={() => {
-                  setCouponPostOpen(false);
                   setActivityPostOpen((open) => !open);
                 }}
               >
@@ -275,35 +257,6 @@ export function HomeDiscovery({
         )}
       </section>
 
-      {/* Local Buzz — nearest UK feel-good posts */}
-      {mode === "home" && (
-        <section className="space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 className="font-[family-name:var(--font-display)] text-xl font-bold text-[#14383A]">
-                Local Buzz
-              </h2>
-              <p className="text-sm text-[#6B7C7D]">
-                Feel-good stories · monthly UK vote · Christmas award
-              </p>
-            </div>
-            <Link
-              href="/local-buzz"
-              className="min-h-11 rounded-full border border-[#167C80] px-4 text-sm font-semibold text-[#167C80] hover:bg-[#E8F4F4]"
-            >
-              See all
-            </Link>
-          </div>
-          <div className="space-y-3">
-            {sortLocalBuzzNearest(localBuzzPosts, filters.where)
-              .slice(0, 3)
-              .map((post) => (
-                <LocalBuzzCard key={post.id} post={post} />
-              ))}
-          </div>
-        </section>
-      )}
-
       {/* Row 2 — Coupons */}
       {mode === "home" && (
         <section className="space-y-3">
@@ -326,36 +279,6 @@ export function HomeDiscovery({
               >
                 Filter
               </button>
-              <div className="relative">
-                <button
-                  type="button"
-                  data-testid="coupon-post"
-                  className="min-h-11 rounded-full border border-[#167C80] bg-white px-4 text-sm font-semibold text-[#167C80] hover:bg-[#E8F4F4]"
-                  aria-expanded={couponPostOpen}
-                  aria-haspopup="menu"
-                  onClick={() => {
-                    setActivityPostOpen(false);
-                    setCouponPostOpen((open) => !open);
-                  }}
-                >
-                  Post
-                </button>
-                {couponPostOpen && (
-                  <div
-                    role="menu"
-                    className="absolute right-0 z-10 mt-2 min-w-[13rem] rounded-xl border border-[#E3EEEE] bg-white p-1 shadow-sm"
-                  >
-                    <Link
-                      role="menuitem"
-                      href="/post"
-                      className="block rounded-lg px-3 py-2.5 text-sm font-semibold text-[#14383A] hover:bg-[#F0F7F7]"
-                      onClick={() => setCouponPostOpen(false)}
-                    >
-                      Post a coupon
-                    </Link>
-                  </div>
-                )}
-              </div>
             </div>
           </div>
 

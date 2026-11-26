@@ -1,5 +1,4 @@
 import { Ticket } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import type { Coupon } from "@/lib/types";
 
 export function CouponCard({ coupon }: { coupon: Coupon }) {
@@ -12,15 +11,6 @@ export function CouponCard({ coupon }: { coupon: Coupon }) {
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="font-semibold text-[#14383A]">{coupon.title}</h3>
-            <Badge
-              className={
-                coupon.type === "surprise"
-                  ? "bg-[#F28C5B] text-white"
-                  : "bg-[#167C80] text-white"
-              }
-            >
-              {coupon.type === "surprise" ? "Surprise" : "Ongoing"}
-            </Badge>
           </div>
           <p className="mt-1 text-sm text-[#5A6A6B]">
             {coupon.merchantName}

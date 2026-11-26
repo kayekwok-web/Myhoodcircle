@@ -141,12 +141,6 @@ export default function AccountPage() {
               >
                 Create an activity
               </Link>
-              <Link
-                href="/notifications"
-                className="inline-flex h-10 items-center justify-center rounded-lg border border-[#167C80] px-4 text-sm font-medium text-[#167C80] hover:bg-[#E8F4F4]"
-              >
-                Updates
-              </Link>
             </div>
             {mine.length > 0 && (
               <div className="space-y-2 border-t border-[#E3EEEE] pt-4">

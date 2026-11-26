@@ -1,6 +1,6 @@
 "use client";
 
-import { ExternalLink, Heart, MapPinned, Share2 } from "lucide-react";
+import { ExternalLink, MapPinned, Share2 } from "lucide-react";
 import Link from "next/link";
 import {
   formatAgeLabel,
@@ -11,8 +11,6 @@ import {
 import { activityPath } from "@/lib/data";
 import { openMapsForPlace, primaryPlace } from "@/lib/geo";
 import type { Activity, SearchLocation } from "@/lib/types";
-import { useSavedHydrated, useSavedStore } from "@/store/saved";
-import { cn } from "@/lib/utils";
 
 export function ActivityCard({
   activity,
@@ -23,9 +21,6 @@ export function ActivityCard({
   where: SearchLocation | null;
   distanceMiles?: number;
 }) {
-  const hydrated = useSavedHydrated();
-  const saved = useSavedStore((s) => s.ids.includes(activity.id));
-  const toggle = useSavedStore((s) => s.toggle);
   const when = formatOccurrenceLabel(activity);
   const age = formatAgeLabel(activity);
   const repeat = formatRepeatLabel(activity);
@@ -75,31 +70,6 @@ export function ActivityCard({
           )}
         </div>
         <div className="flex shrink-0 gap-1">
-          <button
-            type="button"
-            data-testid={`save-${activity.id}`}
-            aria-label={
-              saved
-                ? "Unlike and unsubscribe from updates"
-                : "Like and get updates when this changes"
-            }
-            aria-pressed={saved}
-            disabled={!hydrated}
-            onClick={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              if (!hydrated) return;
-              toggle(activity.id);
-            }}
-            className="rounded-full p-2 text-[#6B7C7D] transition hover:bg-[#F0F7F7] hover:text-[#167C80] disabled:opacity-40"
-          >
-            <Heart
-              className={cn(
-                "size-5",
-                hydrated && saved && "fill-[#F28C5B] text-[#F28C5B]",
-              )}
-            />
-          </button>
           <button
             type="button"
             aria-label="Share activity"

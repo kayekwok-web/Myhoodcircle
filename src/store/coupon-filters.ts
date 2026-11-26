@@ -6,7 +6,6 @@ import type { SearchLocation } from "@/lib/types";
 export interface CouponFilterState {
   keyword: string;
   where: SearchLocation | null;
-  type: "all" | "ongoing" | "surprise";
 }
 
 export const defaultCouponFilters: CouponFilterState = {
@@ -17,7 +16,6 @@ export const defaultCouponFilters: CouponFilterState = {
     lng: 1.1157,
     kind: "town",
   },
-  type: "all",
 };
 
 interface CouponFilterStore {
@@ -37,12 +35,13 @@ export function filterCoupons<
     title: string;
     merchantName: string;
     offer: string;
-    type: "ongoing" | "surprise";
+    validUntil?: string;
   },
 >(items: T[], filters: CouponFilterState): T[] {
   const q = filters.keyword.trim().toLowerCase();
+  const today = new Date().toLocaleDateString("en-CA");
   return items.filter((c) => {
-    if (filters.type !== "all" && c.type !== filters.type) return false;
+    if (c.validUntil && c.validUntil < today) return false;
     if (!q) return true;
     const hay = `${c.title} ${c.merchantName} ${c.offer}`.toLowerCase();
     return hay.includes(q);

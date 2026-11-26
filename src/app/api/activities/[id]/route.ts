@@ -176,11 +176,7 @@ export async function PATCH(
       pins,
     });
 
-    return NextResponse.json({
-      activity: result.activity,
-      changes: result.changes,
-      notified: result.notified,
-    });
+    return NextResponse.json({ activity: result.activity });
   } catch (error) {
     const message =
       error instanceof Error ? error.message : "Could not update activity.";

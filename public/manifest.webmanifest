@@ -1,7 +1,7 @@
 {
   "name": "My Hood Circle",
   "short_name": "MHC",
-  "description": "Discover nearby activities and coupons in your local area.",
+  "description": "Search local activities and ongoing coupons near you.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
