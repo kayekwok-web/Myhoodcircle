@@ -1,3 +1,4 @@
+import { SiteFooter } from "@/components/layout/SiteFooter";
 import { SiteHeader } from "@/components/layout/SiteHeader";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -8,6 +9,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <div className="relative mx-auto flex w-full max-w-6xl flex-1 flex-col px-4 py-6 sm:px-6 sm:py-8">
         {children}
       </div>
+      <SiteFooter />
     </div>
   );
 }
