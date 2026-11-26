@@ -1,0 +1,278 @@
+"use server";
+
+import { headers } from "next/headers";
+import { revalidatePath } from "next/cache";
+import { currentViewer } from "@/lib/auth";
+import { RuleError } from "@/lib/campaign-rules";
+import { CAMPAIGN_KEYS, CATEGORIES, STATUSES, type CampaignKey, type Category, type Status } from "@/lib/constants";
+import {
+  cleanContactInput,
+  deleteContact,
+  insertContact,
+  setCategory,
+  setCorporateConfirmed,
+  updateContact,
+  ValidationError,
+} from "@/lib/contacts";
+import { runSearch, type SearchOutcome } from "@/lib/crawler";
+import {
+  previewRecipients,
+  renderPreview,
+  sendTestEmail,
+  startRun,
+  stepRun,
+  type RecipientPreview,
+  type RunProgress,
+} from "@/lib/sending";
+import { resetTemplate, saveTemplate } from "@/lib/templates";
+
+export type ActionResult<T = object> = ({ ok: true } & T) | { ok: false; error: string };
+
+const NOT_AUTHORISED = { ok: false as const, error: "Not authorised." };
+
+async function owner() {
+  const viewer = await currentViewer();
+  return viewer.ok ? viewer.viewer : null;
+}
+
+async function requestOrigin(): Promise<string> {
+  const h = await headers();
+  const host = (h.get("x-forwarded-host") ?? h.get("host") ?? "localhost").split(",")[0].trim();
+  const local = /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(host);
+  const proto = local ? "http" : (h.get("x-forwarded-proto") ?? "https").split(",")[0].trim();
+  return `${proto === "http" ? "http" : "https"}://${host}`;
+}
+
+function fail(error: unknown): { ok: false; error: string } {
+  if (error instanceof RuleError || error instanceof ValidationError) {
+    return { ok: false, error: error.message };
+  }
+  console.error("outreach action failed:", error instanceof Error ? error.name : "unknown error");
+  return { ok: false, error: "Something went wrong. Please try again." };
+}
+
+function asId(value: unknown): number {
+  const n = Number(value);
+  if (!Number.isSafeInteger(n) || n < 1) throw new ValidationError("Invalid contact.");
+  return n;
+}
+
+function asCampaign(value: unknown): CampaignKey {
+  if (!CAMPAIGN_KEYS.includes(value as CampaignKey)) throw new ValidationError("Unknown campaign.");
+  return value as CampaignKey;
+}
+
+function asIds(value: unknown): number[] {
+  if (!Array.isArray(value) || value.length > 500) throw new ValidationError("Invalid selection.");
+  return value.map(asId);
+}
+
+const text = (fd: FormData, key: string) => String(fd.get(key) ?? "");
+
+export async function searchAction(input: {
+  scope: string;
+  collect: string;
+  startIndex: number;
+}): Promise<SearchOutcome> {
+  if (!(await owner())) return NOT_AUTHORISED;
+  try {
+    const outcome = await runSearch({
+      scope: String(input.scope ?? "").slice(0, 300),
+      collect: String(input.collect ?? "").slice(0, 600),
+      startIndex: Number(input.startIndex) || 1,
+    });
+    revalidatePath("/results");
+    revalidatePath("/social");
+    return outcome;
+  } catch (error) {
+    return fail(error);
+  }
+}
+
+export type FormState = { ok: boolean; message: string } | null;
+
+export async function addContactAction(_prev: FormState, fd: FormData): Promise<FormState> {
+  if (!(await owner())) return { ok: false, message: NOT_AUTHORISED.error };
+  try {
+    const input = cleanContactInput({
+      category: text(fd, "category") as Category,
+      name: text(fd, "name"),
+      contact: text(fd, "contact"),
+      source_url: text(fd, "source_url"),
+      event_description: text(fd, "event_description"),
+      notes: text(fd, "notes"),
+    });
+    const saved = await insertContact(input);
+    revalidatePath("/results");
+    revalidatePath("/social");
+    return saved
+      ? { ok: true, message: "Contact added." }
+      : { ok: false, message: "That contact already exists, so nothing was added." };
+  } catch (error) {
+    const r = fail(error);
+    return { ok: false, message: r.error };
+  }
+}
+
+export async function updateContactAction(_prev: FormState, fd: FormData): Promise<FormState> {
+  if (!(await owner())) return { ok: false, message: NOT_AUTHORISED.error };
+  try {
+    const id = asId(fd.get("id"));
+    const status = text(fd, "status") as Status;
+    if (!STATUSES.includes(status)) throw new ValidationError("Unknown status.");
+    const input = cleanContactInput({
+      category: text(fd, "category") as Category,
+      name: text(fd, "name"),
+      contact: text(fd, "contact"),
+      source_url: text(fd, "source_url"),
+      event_description: text(fd, "event_description"),
+      notes: text(fd, "notes"),
+    });
+    await updateContact(id, input, { status, corporate_confirmed: fd.get("corporate_confirmed") === "on" });
+    revalidatePath("/results");
+    revalidatePath("/social");
+    revalidatePath("/campaigns");
+    return { ok: true, message: "Saved." };
+  } catch (error) {
+    const r = fail(error);
+    return { ok: false, message: r.error };
+  }
+}
+
+export async function setCategoryAction(id: number, category: string): Promise<ActionResult> {
+  if (!(await owner())) return NOT_AUTHORISED;
+  try {
+    if (!CATEGORIES.includes(category as Category)) throw new ValidationError("Unknown category.");
+    await setCategory(asId(id), category as Category);
+    revalidatePath("/results");
+    revalidatePath("/social");
+    revalidatePath("/campaigns");
+    return { ok: true };
+  } catch (error) {
+    return fail(error);
+  }
+}
+
+export async function setCorporateAction(id: number, value: boolean): Promise<ActionResult> {
+  if (!(await owner())) return NOT_AUTHORISED;
+  try {
+    await setCorporateConfirmed(asId(id), value === true);
+    revalidatePath("/results");
+    revalidatePath("/campaigns");
+    return { ok: true };
+  } catch (error) {
+    return fail(error);
+  }
+}
+
+export async function deleteContactAction(id: number): Promise<ActionResult> {
+  if (!(await owner())) return NOT_AUTHORISED;
+  try {
+    await deleteContact(asId(id));
+    revalidatePath("/results");
+    revalidatePath("/social");
+    revalidatePath("/campaigns");
+    return { ok: true };
+  } catch (error) {
+    return fail(error);
+  }
+}
+
+export async function saveTemplateAction(campaign: string, subject: string, body: string): Promise<ActionResult> {
+  if (!(await owner())) return NOT_AUTHORISED;
+  try {
+    await saveTemplate(asCampaign(campaign), String(subject), String(body));
+    revalidatePath("/campaigns");
+    return { ok: true };
+  } catch (error) {
+    return fail(error);
+  }
+}
+
+export async function resetTemplateAction(campaign: string): Promise<ActionResult> {
+  if (!(await owner())) return NOT_AUTHORISED;
+  try {
+    await resetTemplate(asCampaign(campaign));
+    revalidatePath("/campaigns");
+    return { ok: true };
+  } catch (error) {
+    return fail(error);
+  }
+}
+
+export type PreviewData = { subject: string; html: string; text: string; headers: Record<string, string> };
+
+export async function previewAction(campaign: string, subject: string, body: string): Promise<ActionResult<PreviewData>> {
+  if (!(await owner())) return NOT_AUTHORISED;
+  try {
+    const p = renderPreview({ campaign: asCampaign(campaign), subject: String(subject), body: String(body) });
+    return { ok: true, subject: p.subject, html: p.html, text: p.text, headers: p.headers };
+  } catch (error) {
+    return fail(error);
+  }
+}
+
+export async function testSendAction(
+  campaign: string,
+  subject: string,
+  body: string,
+): Promise<ActionResult<{ mode: string; result: string; detail: string; to: string }>> {
+  const viewer = await owner();
+  if (!viewer) return NOT_AUTHORISED;
+  try {
+    const out = await sendTestEmail({
+      campaign: asCampaign(campaign),
+      subject: String(subject),
+      body: String(body),
+      to: viewer.email,
+      requestOrigin: await requestOrigin(),
+    });
+    revalidatePath("/log");
+    return { ok: true, mode: out.mode, result: out.result, detail: out.detail, to: viewer.email };
+  } catch (error) {
+    return fail(error);
+  }
+}
+
+export async function previewRecipientsAction(campaign: string, ids: unknown): Promise<ActionResult<RecipientPreview>> {
+  if (!(await owner())) return NOT_AUTHORISED;
+  try {
+    const p = await previewRecipients(asCampaign(campaign), asIds(ids));
+    return { ok: true, ...p };
+  } catch (error) {
+    return fail(error);
+  }
+}
+
+export async function startRunAction(
+  campaign: string,
+  ids: unknown,
+  subject: string,
+  body: string,
+): Promise<ActionResult<{ runId: number; total: number; mode: string }>> {
+  if (!(await owner())) return NOT_AUTHORISED;
+  try {
+    const run = await startRun({
+      campaign: asCampaign(campaign),
+      ids: asIds(ids),
+      subject: String(subject),
+      body: String(body),
+      requestOrigin: await requestOrigin(),
+    });
+    return { ok: true, ...run };
+  } catch (error) {
+    return fail(error);
+  }
+}
+
+export async function stepRunAction(runId: number): Promise<ActionResult<{ progress: RunProgress }>> {
+  if (!(await owner())) return NOT_AUTHORISED;
+  try {
+    const progress = await stepRun(asId(runId));
+    revalidatePath("/log");
+    revalidatePath("/results");
+    return { ok: true, progress };
+  } catch (error) {
+    return fail(error);
+  }
+}

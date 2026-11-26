@@ -1,0 +1,135 @@
+import {
+  FOOTER_COLOUR,
+  FOOTER_FONT_SIZE_PX,
+  FOOTER_IDENTITY_LINE,
+  type CampaignKey,
+  type Category,
+} from "./constants.ts";
+import { assertCampaignContent, RuleError } from "./campaign-rules.ts";
+
+export type PreparedEmail = {
+  readonly __prepared: true;
+  readonly campaign: CampaignKey;
+  readonly category: Category;
+  readonly to: string;
+  readonly subject: string;
+  readonly html: string;
+  readonly text: string;
+  readonly headers: Record<string, string>;
+  readonly unsubscribeUrl: string;
+};
+
+export function escapeHtml(s: string): string {
+  return s
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+export function oneLine(s: string): string {
+  return s.replace(/[\r\n\u2028\u2029]+/g, " ").trim();
+}
+
+export function fillPlaceholders(text: string, name: string): string {
+  return text.replace(/\{\{\s*name\s*\}\}/gi, () => name);
+}
+
+function linkify(escaped: string): string {
+  return escaped.replace(/\bhttps?:\/\/[^\s<]+/g, (url) => {
+    const trimmed = url.replace(/[.,;:!?)]+$/, "");
+    const tail = url.slice(trimmed.length);
+    return `<a href="${trimmed}" style="color:#0f766e">${trimmed}</a>${tail}`;
+  });
+}
+
+export function bodyToHtml(body: string): string {
+  return body
+    .replace(/\r\n/g, "\n")
+    .split(/\n{2,}/)
+    .map((p) => p.trim())
+    .filter(Boolean)
+    .map(
+      (p) =>
+        `<p style="margin:0 0 16px;line-height:1.55">${linkify(escapeHtml(p)).replace(/\n/g, "<br>")}</p>`,
+    )
+    .join("\n");
+}
+
+const footerStyle = `margin:0;font-size:${FOOTER_FONT_SIZE_PX}px;line-height:1.5;color:${FOOTER_COLOUR}`;
+
+export function footerHtml(unsubscribeUrl: string): string {
+  return [
+    `<div class="mhc-footer" style="margin-top:32px;padding-top:12px;border-top:1px solid #e5e7eb">`,
+    `<p style="${footerStyle}">${escapeHtml(FOOTER_IDENTITY_LINE)}</p>`,
+    `<p style="${footerStyle};margin-top:6px"><a href="${escapeHtml(unsubscribeUrl)}" style="color:${FOOTER_COLOUR};text-decoration:underline">Unsubscribe</a></p>`,
+    `</div>`,
+  ].join("\n");
+}
+
+export function footerText(unsubscribeUrl: string): string {
+  return `\n\n--\n${FOOTER_IDENTITY_LINE}\nUnsubscribe: ${unsubscribeUrl}\n`;
+}
+
+/**
+ * The only place an outgoing message is built. The identity footer and the
+ * unsubscribe link are appended here, to the HTML and the plain text, for
+ * every campaign and category, whatever the saved body contains.
+ */
+export function composeEmail(input: {
+  campaign: CampaignKey;
+  category: Category;
+  subject: string;
+  body: string;
+  to: string;
+  name: string;
+  unsubscribeUrl: string;
+  oneClickUrl: string;
+}): PreparedEmail {
+  if (input.category === "social") {
+    throw new RuleError("Social media individuals are never emailed (UK law).");
+  }
+  assertCampaignContent(input.campaign, input.subject, input.body);
+  if (!/^https?:\/\//.test(input.unsubscribeUrl) || !/^https?:\/\//.test(input.oneClickUrl)) {
+    throw new RuleError("A real unsubscribe link is required on every email.");
+  }
+  const name = oneLine(input.name) || "your organisation";
+  const subject = oneLine(fillPlaceholders(input.subject, name));
+  const bodyText = fillPlaceholders(input.body, name).replace(/\r\n/g, "\n").trim();
+  const bodyHtml = bodyToHtml(fillPlaceholders(input.body, name));
+  const html = [
+    `<!doctype html><html lang="en-GB"><body style="margin:0;padding:24px;background:#ffffff;font-family:Arial,Helvetica,sans-serif;font-size:15px;color:#111827">`,
+    `<div style="max-width:560px">`,
+    bodyHtml,
+    footerHtml(input.unsubscribeUrl),
+    `</div></body></html>`,
+  ].join("\n");
+  const text = `${bodyText}${footerText(input.unsubscribeUrl)}`;
+  return {
+    __prepared: true,
+    campaign: input.campaign,
+    category: input.category,
+    to: input.to,
+    subject,
+    html,
+    text,
+    unsubscribeUrl: input.unsubscribeUrl,
+    headers: {
+      "List-Unsubscribe": `<${input.oneClickUrl}>`,
+      "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+    },
+  };
+}
+
+export function hasRequiredFooter(email: PreparedEmail): boolean {
+  return (
+    email.html.includes(FOOTER_IDENTITY_LINE) &&
+    email.text.includes(FOOTER_IDENTITY_LINE) &&
+    email.html.includes(email.unsubscribeUrl.replace(/&/g, "&amp;")) &&
+    email.text.includes(email.unsubscribeUrl) &&
+    email.text.trimEnd().endsWith(email.unsubscribeUrl) &&
+    "List-Unsubscribe" in email.headers &&
+    "List-Unsubscribe-Post" in email.headers
+  );
+}
