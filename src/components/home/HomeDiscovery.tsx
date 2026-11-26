@@ -14,7 +14,7 @@ import { activities as seedActivities, coupons } from "@/lib/data";
 import { createDefaultFilters, filterActivities } from "@/lib/filters";
 import { selectHomeActivities } from "@/lib/home-selection";
 import { localBuzzPosts, sortLocalBuzzNearest } from "@/lib/local-buzz";
-import type { Activity } from "@/lib/types";
+import type { Activity, Coupon } from "@/lib/types";
 import { filterCoupons, useCouponFilters } from "@/store/coupon-filters";
 import { useDiscoveryFilters } from "@/store/discovery-filters";
 import { useUiState } from "@/store/ui-state";
@@ -44,6 +44,7 @@ export function HomeDiscovery({
     "activity",
   );
   const [userActivities, setUserActivities] = useState<Activity[]>([]);
+  const [userCoupons, setUserCoupons] = useState<Coupon[]>([]);
 
   const ready = useSyncExternalStore(
     emptySubscribe,
@@ -66,6 +67,21 @@ export function HomeDiscovery({
       })
       .catch(() => {
         if (!cancelled) setUserActivities([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    void fetch("/api/coupons")
+      .then((r) => r.json())
+      .then((data: { coupons?: Coupon[] }) => {
+        if (!cancelled) setUserCoupons(data.coupons ?? []);
+      })
+      .catch(() => {
+        if (!cancelled) setUserCoupons([]);
       });
     return () => {
       cancelled = true;
@@ -95,8 +111,8 @@ export function HomeDiscovery({
     mode === "home" && results.length > homeActivities.length;
 
   const couponResults = useMemo(
-    () => filterCoupons(coupons, couponFilters),
-    [couponFilters],
+    () => filterCoupons([...coupons, ...userCoupons], couponFilters),
+    [couponFilters, userCoupons],
   );
   const homeCoupons = couponResults.slice(0, HOME_COUPON_PREVIEW);
   const hasMoreCoupons =

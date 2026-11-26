@@ -1,6 +1,6 @@
 "use client";
 
-import { Menu, User, X } from "lucide-react";
+import { Menu, PenSquare, User, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
@@ -16,6 +16,7 @@ const primaryNav = [
 
 const utilityNav = [
   { href: "/account", label: "Account", icon: User },
+  { href: "/post", label: "Post", icon: PenSquare },
 ] as const;
 
 function navActive(pathname: string, href: string) {

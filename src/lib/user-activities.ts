@@ -147,3 +147,68 @@ async function hydrateActivity(row: DbActivityRow): Promise<Activity> {
     status: "published",
   };
 }
+
+export async function createUserActivity(input: {
+  ownerUserId: string;
+  name: string;
+  organisationName: string;
+  keywords?: string[];
+  suitableForText?: string;
+  description?: string;
+  priceText?: string;
+  sourceUrl?: string;
+  ageMin?: number | null;
+  ageMax?: number | null;
+  startsAt?: string | null;
+  endsAt?: string | null;
+  recurrence?: RecurrencePattern | null;
+  recurrenceEndsOn?: string | null;
+  pins: Array<{ label: string; description?: string; lat: number; lng: number }>;
+}): Promise<Activity> {
+  if (!input.pins.length) {
+    throw new Error("Add at least one map pin.");
+  }
+  const slug = slugify(input.name);
+  const rows = await sql<DbActivityRow>(
+    `insert into user_activities
+      (slug, name, organisation_name, owner_user_id, keywords, suitable_for_text,
+       description, price_text, source_url, age_min, age_max, starts_at, ends_at,
+       recurrence, recurrence_ends_on, published)
+     values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,true)
+     returning *`,
+    [
+      slug,
+      input.name.trim(),
+      input.organisationName.trim(),
+      input.ownerUserId,
+      input.keywords ?? [],
+      input.suitableForText?.trim() || null,
+      input.description?.trim() || "",
+      input.priceText?.trim() || "",
+      input.sourceUrl?.trim() || "",
+      input.ageMin ?? null,
+      input.ageMax ?? null,
+      input.startsAt || null,
+      input.endsAt || null,
+      input.recurrence ? JSON.stringify(input.recurrence) : null,
+      input.recurrence ? input.recurrenceEndsOn || null : null,
+    ],
+  );
+  const activity = rows[0];
+  let order = 0;
+  for (const pin of input.pins) {
+    await sql(
+      `insert into activity_pins (activity_id, label, description, lat, lng, sort_order)
+       values ($1,$2,$3,$4,$5,$6)`,
+      [
+        activity.id,
+        pin.label.trim() || "Pin",
+        pin.description?.trim() || "",
+        pin.lat,
+        pin.lng,
+        order++,
+      ],
+    );
+  }
+  return hydrateActivity(activity);
+}

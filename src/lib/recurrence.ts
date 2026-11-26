@@ -60,6 +60,43 @@ export function defaultRecurrenceEndDate(from: Date = new Date()): string {
   return `${year}-12-31`;
 }
 
+export type RepeatOption = "none" | "weekly" | "fortnightly" | "monthly";
+
+export const REPEAT_LABELS: Record<RepeatOption, string> = {
+  none: "Does not repeat",
+  weekly: "Every week",
+  fortnightly: "Every 2 weeks",
+  monthly: "Every month",
+};
+
+export function repeatToPattern(option: RepeatOption): RecurrencePattern | null {
+  if (option === "weekly") return { kind: "every", interval: 1, unit: "week" };
+  if (option === "fortnightly") {
+    return { kind: "every", interval: 2, unit: "week" };
+  }
+  if (option === "monthly") return { kind: "every", interval: 1, unit: "month" };
+  return null;
+}
+
+export function patternToRepeat(
+  pattern: RecurrencePattern | undefined | null,
+): RepeatOption {
+  if (pattern?.kind !== "every") return "none";
+  if (pattern.unit === "week" && pattern.interval === 1) return "weekly";
+  if (pattern.unit === "week" && pattern.interval === 2) return "fortnightly";
+  if (pattern.unit === "month" && pattern.interval === 1) return "monthly";
+  return "none";
+}
+
+export function isRepeatOption(value: unknown): value is RepeatOption {
+  return (
+    value === "none" ||
+    value === "weekly" ||
+    value === "fortnightly" ||
+    value === "monthly"
+  );
+}
+
 const LONDON = "Europe/London";
 const MAX_EXPANDED = 8;
 const MAX_STEPS = 400;
@@ -158,4 +195,43 @@ export function expandOccurrences(input: {
     });
   }
   return out;
+}
+
+/** Validates the organiser's repeat choice; returns the rule to store (or null). */
+export function resolveRepeatInput(input: {
+  repeat?: unknown;
+  repeatUntil?: unknown;
+  startsAt?: string | null;
+  endsAt?: string | null;
+}):
+  | { ok: true; pattern: RecurrencePattern | null; endsOn: string | null }
+  | { ok: false; error: string } {
+  const option = isRepeatOption(input.repeat) ? input.repeat : "none";
+  const pattern = repeatToPattern(option);
+  if (!pattern) return { ok: true, pattern: null, endsOn: null };
+  if (!input.startsAt || !input.endsAt) {
+    return { ok: false, error: "Add a start and end time to repeat an activity." };
+  }
+  const start = Date.parse(input.startsAt);
+  const end = Date.parse(input.endsAt);
+  if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) {
+    return { ok: false, error: "End time must be after the start time." };
+  }
+  const startKey = dateKey(londonParts(start));
+  let endsOn = defaultRecurrenceEndDate(new Date(start));
+  if (typeof input.repeatUntil === "string" && input.repeatUntil.trim()) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(input.repeatUntil)) {
+      return { ok: false, error: "Repeat-until date is not valid." };
+    }
+    endsOn = input.repeatUntil;
+  }
+  if (endsOn < startKey) {
+    return { ok: false, error: "Repeat-until date must be after the first date." };
+  }
+  const limit = new Date(start);
+  limit.setUTCFullYear(limit.getUTCFullYear() + 2);
+  if (endsOn > dateKey(londonParts(limit.getTime()))) {
+    return { ok: false, error: "Repeat for at most 2 years." };
+  }
+  return { ok: true, pattern, endsOn };
 }

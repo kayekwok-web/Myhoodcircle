@@ -1,13 +1,14 @@
 # My Hood Circle (MHC)
 
-Browse local activities that people already know about, an ongoing coupon list and Local Buzz good-news stories. Read-only for launch.
+Browse local activities that people already know about, an ongoing coupon list and Local Buzz good-news stories. Local Buzz is read-only; activities and coupons can be posted from the Post page.
 
 MHC is not a social network, booking platform, or navigation app. Organiser source sites remain authoritative for full details.
 
 ## Dec 1 launch scope
 
-- **Activity feed** — search and filter activities (including by organiser); repeating activities show a repeat label. Nobody can post or edit activities in the app for launch
+- **Activity feed** — search and filter activities (including by organiser); repeating activities show a repeat label. Post an activity (one-time or repeating, optionally attached to one of your coupons) from **Post**; editing is not available
 - **Ongoing coupons** — a simple list of local merchant offers with keyword search; expired coupons drop off automatically
+- **Post** — two choices: Create an activity (optionally attach one coupon) or Create a coupon (optionally link it to one activity). One activity, one coupon
 - **Local Buzz** — read-only list of posted good-news stories, nearest first
 - **Account** — Cursor-verified email + MHC password (postcode optional)
 - **PWA** — installable; an optional dismissible guide shows the right Add-to-Home-Screen steps for iPhone/iPad Safari, Android and desktop browsers

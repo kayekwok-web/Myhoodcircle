@@ -24,14 +24,20 @@ export function CouponCard({ coupon }: { coupon: Coupon }) {
             </Link>
           </h3>
           <p className="mt-0.5 flex items-center text-sm text-[#5A6A6B]">
-            <Link
-              href={organiserPath(coupon.organiserSlug)}
-              data-testid={`organiser-link-${coupon.id}`}
-              aria-label={`View ${coupon.merchantName} profile`}
-              className="relative z-10 flex min-h-8 items-center underline decoration-dotted underline-offset-2 hover:text-[#167C80]"
-            >
-              {coupon.merchantName}
-            </Link>
+            {coupon.organiserSlug ? (
+              <Link
+                href={organiserPath(coupon.organiserSlug)}
+                data-testid={`organiser-link-${coupon.id}`}
+                aria-label={`View ${coupon.merchantName} profile`}
+                className="relative z-10 flex min-h-8 items-center underline decoration-dotted underline-offset-2 hover:text-[#167C80]"
+              >
+                {coupon.merchantName}
+              </Link>
+            ) : (
+              <span className="flex min-h-8 items-center">
+                {coupon.merchantName}
+              </span>
+            )}
             {coupon.distanceMiles !== undefined && (
               <span>&nbsp;· {coupon.distanceMiles} mi</span>
             )}

@@ -5,7 +5,9 @@ import { ActivitySourcePanel } from "@/components/activity/ActivitySourcePanel";
 import { AgeRules } from "@/components/activity/AgeRules";
 import { PlaceList } from "@/components/activity/PlaceList";
 import { ActivityPinsMapLazy } from "@/components/map/ActivityPinsMapLazy";
+import { Ticket } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { RelatedItemLink } from "@/components/ui/RelatedItemLink";
 import { accessibilityLabel } from "@/lib/accessibility";
 import { activityPath, categoryName } from "@/lib/data";
 import {
@@ -16,7 +18,19 @@ import {
 import { primaryPlace } from "@/lib/geo";
 import type { Activity } from "@/lib/types";
 
-export function ActivityDetail({ activity }: { activity: Activity }) {
+export interface RelatedCoupon {
+  title: string;
+  merchantName: string;
+  href: string;
+}
+
+export function ActivityDetail({
+  activity,
+  relatedCoupon,
+}: {
+  activity: Activity;
+  relatedCoupon?: RelatedCoupon;
+}) {
   const path = activityPath(activity);
   const when = formatOccurrenceLabel(activity);
   const age = formatAgeLabel(activity);
@@ -72,6 +86,16 @@ export function ActivityDetail({ activity }: { activity: Activity }) {
           ))}
         </div>
       </header>
+
+      {relatedCoupon && (
+        <RelatedItemLink
+          heading="Coupon"
+          title={relatedCoupon.title}
+          subtitle={relatedCoupon.merchantName}
+          href={relatedCoupon.href}
+          icon={<Ticket className="size-5" />}
+        />
+      )}
 
       {description && (
         <section>

@@ -123,6 +123,8 @@ export interface Activity {
   recurrenceEndsOn?: string;
   recurrenceExceptions?: string[];
   occurrences: Occurrence[];
+  /** The one coupon attached to this activity (coupon id), for seed data. */
+  couponId?: string;
   published: boolean;
   status: "draft" | "published" | "archived";
 }
@@ -136,12 +138,15 @@ export interface Organisation {
 export interface Coupon {
   id: string;
   slug: string;
-  organiserSlug: string;
+  /** Set for coupons whose merchant has a profile page. */
+  organiserSlug?: string;
   title: string;
   merchantName: string;
   offer: string;
   validUntil?: string;
   distanceMiles?: number;
+  /** The one activity this coupon belongs to (activity id). */
+  activityId?: string;
 }
 
 /** Feel-good Local Buzz story with a place for nearest→farthest sort. */

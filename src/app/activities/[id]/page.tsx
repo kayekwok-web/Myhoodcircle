@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ActivityDetail } from "@/components/activity/ActivityDetail";
 import { AppShell } from "@/components/layout/AppShell";
-import { activities, activityPath, categoryName } from "@/lib/data";
+import { resolveRelatedCoupon } from "@/lib/coupon-links";
+import { activities, activityPath, categoryName, couponPath } from "@/lib/data";
 import { formatOccurrenceLabel } from "@/lib/filters";
 import { resolveActivity } from "@/lib/resolve-activity";
 
@@ -61,9 +62,21 @@ export default async function ActivityByIdOrSlugPage({
   const activity = await resolveActivity(id);
   if (!activity || !activity.published) notFound();
 
+  const coupon = await resolveRelatedCoupon(activity);
   return (
     <AppShell>
-      <ActivityDetail activity={activity} />
+      <ActivityDetail
+        activity={activity}
+        relatedCoupon={
+          coupon
+            ? {
+                title: coupon.title,
+                merchantName: coupon.merchantName,
+                href: couponPath(coupon),
+              }
+            : undefined
+        }
+      />
     </AppShell>
   );
 }

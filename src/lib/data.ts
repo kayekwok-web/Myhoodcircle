@@ -170,6 +170,7 @@ export const activities: Activity[] = [
   },
   {
     id: "act-tree-trail",
+    couponId: "cpn-3",
     slug: "greening-wymondham-tree-trail",
     name: "Greening Wymondham Tree Trail",
     organisationId: "org-greening",
@@ -428,6 +429,7 @@ export const activities: Activity[] = [
   },
   {
     id: "act-senior-walk",
+    couponId: "cpn-1",
     slug: "gentle-norfolk-walk",
     name: "Gentle Norfolk Walk",
     organisationId: "org-greening",
@@ -544,6 +546,7 @@ export const coupons: Coupon[] = [
     offer: "Any size hot chocolate for £1 with MHC coupon",
     validUntil: "2026-12-31",
     distanceMiles: 0.2,
+    activityId: "act-senior-walk",
   },
   {
     id: "cpn-3",
@@ -554,6 +557,7 @@ export const coupons: Coupon[] = [
     offer: "Show MHC for 10% off printed Tree Trail maps",
     validUntil: "2026-11-30",
     distanceMiles: 0.4,
+    activityId: "act-tree-trail",
   },
 ];
 

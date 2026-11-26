@@ -1,10 +1,12 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import Link from "next/link";
+import { useEffect, useMemo, useState } from "react";
 import { CouponCard } from "@/components/coupon/CouponCard";
 import { FilterScreen } from "@/components/filters/FilterScreen";
 import { AppShell } from "@/components/layout/AppShell";
-import { coupons } from "@/lib/data";
+import { coupons as seedCoupons } from "@/lib/data";
+import type { Coupon } from "@/lib/types";
 import {
   filterCoupons,
   useCouponFilters,
@@ -17,10 +19,28 @@ export default function CouponsPage() {
   const activityFilters = useDiscoveryFilters((s) => s.filters);
   const setActivityFilters = useDiscoveryFilters((s) => s.setFilters);
   const [filterOpen, setFilterOpen] = useState(false);
+  const [userCoupons, setUserCoupons] = useState<Coupon[]>([]);
+
+  useEffect(() => {
+    let cancelled = false;
+    void fetch("/api/coupons")
+      .then((r) => r.json())
+      .then((data: { coupons?: Coupon[] }) => {
+        if (!cancelled) setUserCoupons(data.coupons ?? []);
+      })
+      .catch(() => {
+        if (!cancelled) setUserCoupons([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const coupons = useMemo(() => [...seedCoupons, ...userCoupons], [userCoupons]);
 
   const results = useMemo(
     () => filterCoupons(coupons, couponFilters),
-    [couponFilters],
+    [coupons, couponFilters],
   );
 
   return (
@@ -39,13 +59,22 @@ export default function CouponsPage() {
               . Card details are never stored in MHC.
             </p>
           </div>
-          <button
-            type="button"
-            className="min-h-11 rounded-full border border-[#167C80] px-4 text-sm font-semibold text-[#167C80] hover:bg-[#E8F4F4]"
-            onClick={() => setFilterOpen(true)}
-          >
-            Filter
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              className="min-h-11 rounded-full border border-[#167C80] px-4 text-sm font-semibold text-[#167C80] hover:bg-[#E8F4F4]"
+              onClick={() => setFilterOpen(true)}
+            >
+              Filter
+            </button>
+            <Link
+              href="/coupons/new"
+              data-testid="coupon-post"
+              className="inline-flex min-h-11 items-center rounded-full bg-[#167C80] px-4 text-sm font-semibold text-white hover:bg-[#126568]"
+            >
+              Post
+            </Link>
+          </div>
         </header>
 
         {results.length === 0 ? (

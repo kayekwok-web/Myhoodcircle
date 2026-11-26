@@ -1,15 +1,28 @@
 "use client";
 
-import { MapPin, Ticket } from "lucide-react";
+import { CalendarDays, MapPin, Ticket } from "lucide-react";
 import { ActivityBackLink } from "@/components/activity/ActivityBackLink";
 import Link from "next/link";
 import { CouponShareButton } from "@/components/coupon/CouponShareButton";
 import { HeartButton } from "@/components/ui/HeartButton";
+import { RelatedItemLink } from "@/components/ui/RelatedItemLink";
 import { organiserPath } from "@/lib/organisers";
 import { couponPath } from "@/lib/data";
 import type { Coupon } from "@/lib/types";
 
-export function CouponDetail({ coupon }: { coupon: Coupon }) {
+export interface RelatedActivity {
+  name: string;
+  organisationName: string;
+  href: string;
+}
+
+export function CouponDetail({
+  coupon,
+  relatedActivity,
+}: {
+  coupon: Coupon;
+  relatedActivity?: RelatedActivity;
+}) {
   const today = new Date().toLocaleDateString("en-CA");
   const expired = Boolean(coupon.validUntil && coupon.validUntil < today);
 
@@ -28,12 +41,18 @@ export function CouponDetail({ coupon }: { coupon: Coupon }) {
       </div>
 
       <header className="space-y-2">
-        <Link
-          href={organiserPath(coupon.organiserSlug)}
-          className="inline-flex min-h-8 items-center text-sm font-medium text-[#F28C5B] underline decoration-dotted underline-offset-2"
-        >
-          {coupon.merchantName}
-        </Link>
+        {coupon.organiserSlug ? (
+          <Link
+            href={organiserPath(coupon.organiserSlug)}
+            className="inline-flex min-h-8 items-center text-sm font-medium text-[#F28C5B] underline decoration-dotted underline-offset-2"
+          >
+            {coupon.merchantName}
+          </Link>
+        ) : (
+          <p className="text-sm font-medium text-[#F28C5B]">
+            {coupon.merchantName}
+          </p>
+        )}
         <h1 className="font-[family-name:var(--font-display)] text-3xl font-bold leading-tight text-[#14383A]">
           {coupon.title}
         </h1>
@@ -69,6 +88,16 @@ export function CouponDetail({ coupon }: { coupon: Coupon }) {
           )}
         </div>
       </section>
+
+      {relatedActivity && (
+        <RelatedItemLink
+          heading="Activity"
+          title={relatedActivity.name}
+          subtitle={relatedActivity.organisationName}
+          href={relatedActivity.href}
+          icon={<CalendarDays className="size-5" />}
+        />
+      )}
     </div>
   );
 }
