@@ -4,6 +4,8 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
+import { RepeatFields } from "@/components/activity/RepeatFields";
+import type { RepeatOption } from "@/lib/recurrence";
 import { AppShell } from "@/components/layout/AppShell";
 import type { DraftPin } from "@/components/map/PinEditorMap";
 import { Button } from "@/components/ui/button";
@@ -67,6 +69,8 @@ export default function CreateActivityPage() {
   const [suitableForText, setSuitableForText] = useState("");
   const [startsAt, setStartsAt] = useState("");
   const [endsAt, setEndsAt] = useState("");
+  const [repeat, setRepeat] = useState<RepeatOption>("none");
+  const [repeatUntil, setRepeatUntil] = useState("");
   const [pins, setPins] = useState<DraftPin[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -123,6 +127,8 @@ export default function CreateActivityPage() {
           suitableForText: suitableForText || undefined,
           startsAt: startsAt ? new Date(startsAt).toISOString() : null,
           endsAt: endsAt ? new Date(endsAt).toISOString() : null,
+          repeat,
+          repeatUntil: repeatUntil || undefined,
           pins: pins.map((p) => ({
             label: p.label,
             description: p.description,
@@ -299,6 +305,13 @@ export default function CreateActivityPage() {
                 />
               </div>
             </div>
+
+            <RepeatFields
+              repeat={repeat}
+              repeatUntil={repeatUntil}
+              onRepeatChange={setRepeat}
+              onRepeatUntilChange={setRepeatUntil}
+            />
 
             <div className="space-y-2">
               <Label htmlFor="keywords">Highlights (comma-separated)</Label>

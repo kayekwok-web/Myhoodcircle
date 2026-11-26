@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireSignedInUser } from "@/lib/auth";
+import { resolveRepeatInput } from "@/lib/recurrence";
 import { requireCursorEmailMatch, requireCursorPerson } from "@/lib/cursor-viewer";
 import {
   getSavedPlaceById,
@@ -78,6 +79,8 @@ export async function POST(request: Request) {
       ageMax?: number | null;
       startsAt?: string | null;
       endsAt?: string | null;
+      repeat?: string;
+      repeatUntil?: string;
       pins?: Array<{
         label: string;
         description?: string;
@@ -179,6 +182,16 @@ export async function POST(request: Request) {
       .filter(Boolean)
       .slice(0, MAX_KEYWORDS);
 
+    const repeatRule = resolveRepeatInput({
+      repeat: body.repeat,
+      repeatUntil: body.repeatUntil,
+      startsAt: body.startsAt,
+      endsAt: body.endsAt,
+    });
+    if (!repeatRule.ok) {
+      return NextResponse.json({ error: repeatRule.error }, { status: 400 });
+    }
+
     const activity = await createUserActivity({
       ownerUserId: user.id,
       name,
@@ -192,6 +205,8 @@ export async function POST(request: Request) {
       ageMax: body.ageMax,
       startsAt: body.startsAt,
       endsAt: body.endsAt,
+      recurrence: repeatRule.pattern,
+      recurrenceEndsOn: repeatRule.endsOn,
       pins,
     });
 

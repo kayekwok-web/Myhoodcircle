@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { sql } from "@/lib/db";
-import type { Activity, Place, UsefulLink } from "@/lib/types";
+import { expandOccurrences } from "@/lib/recurrence";
+import type { Activity, Place, RecurrencePattern, UsefulLink } from "@/lib/types";
 
 /** Public org id — stable, not the raw user UUID. */
 function publicOrganisationId(ownerUserId: string): string {
@@ -22,6 +23,8 @@ export type DbActivityRow = {
   age_max: number | null;
   starts_at: string | null;
   ends_at: string | null;
+  recurrence?: RecurrencePattern | null;
+  recurrence_ends_on?: string | null;
   published: boolean;
 };
 
@@ -107,6 +110,7 @@ async function hydrateActivity(row: DbActivityRow): Promise<Activity> {
     row.ends_at ??
     new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString();
 
+  const repeats = Boolean(row.recurrence && row.starts_at && row.ends_at);
   const description = row.description?.trim() || undefined;
   const priceText = row.price_text?.trim() || undefined;
 
@@ -129,13 +133,23 @@ async function hydrateActivity(row: DbActivityRow): Promise<Activity> {
       : [],
     places,
     links: sourceLinksFromUrl(row.source_url),
-    occurrences: [
-      {
-        id: `occ-${row.id}`,
-        startsAt,
-        endsAt,
-      },
-    ],
+    recurrence: repeats ? row.recurrence ?? undefined : undefined,
+    recurrenceEndsOn: repeats ? row.recurrence_ends_on ?? undefined : undefined,
+    occurrences: repeats
+      ? expandOccurrences({
+          idPrefix: `occ-${row.id}`,
+          startsAt,
+          endsAt,
+          pattern: row.recurrence as RecurrencePattern,
+          endsOn: row.recurrence_ends_on,
+        })
+      : [
+          {
+            id: `occ-${row.id}`,
+            startsAt,
+            endsAt,
+          },
+        ],
     published: row.published,
     status: "published",
   };
@@ -154,6 +168,8 @@ export async function createUserActivity(input: {
   ageMax?: number | null;
   startsAt?: string | null;
   endsAt?: string | null;
+  recurrence?: RecurrencePattern | null;
+  recurrenceEndsOn?: string | null;
   pins: Array<{ label: string; description?: string; lat: number; lng: number }>;
 }): Promise<Activity> {
   if (!input.pins.length) {
@@ -163,8 +179,9 @@ export async function createUserActivity(input: {
   const rows = await sql<DbActivityRow>(
     `insert into user_activities
       (slug, name, organisation_name, owner_user_id, keywords, suitable_for_text,
-       description, price_text, source_url, age_min, age_max, starts_at, ends_at, published)
-     values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,true)
+       description, price_text, source_url, age_min, age_max, starts_at, ends_at,
+       recurrence, recurrence_ends_on, published)
+     values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,true)
      returning *`,
     [
       slug,
@@ -180,6 +197,8 @@ export async function createUserActivity(input: {
       input.ageMax ?? null,
       input.startsAt || null,
       input.endsAt || null,
+      input.recurrence ? JSON.stringify(input.recurrence) : null,
+      input.recurrence ? input.recurrenceEndsOn || null : null,
     ],
   );
   const activity = rows[0];
@@ -244,6 +263,8 @@ export async function updateUserActivity(input: {
   ageMax?: number | null;
   startsAt?: string | null;
   endsAt?: string | null;
+  recurrence?: RecurrencePattern | null;
+  recurrenceEndsOn?: string | null;
   pins: Array<{ label: string; description?: string; lat: number; lng: number }>;
 }): Promise<{ activity: Activity }> {
   if (!input.pins.length) {
@@ -274,7 +295,9 @@ export async function updateUserActivity(input: {
        age_min = $10,
        age_max = $11,
        starts_at = $12,
-       ends_at = $13
+       ends_at = $13,
+       recurrence = $14,
+       recurrence_ends_on = $15
      where id = $1 and owner_user_id = $2
      returning *`,
     [
@@ -291,6 +314,8 @@ export async function updateUserActivity(input: {
       input.ageMax ?? null,
       input.startsAt || null,
       input.endsAt || null,
+      input.recurrence ? JSON.stringify(input.recurrence) : null,
+      input.recurrence ? input.recurrenceEndsOn || null : null,
     ],
   );
   const updated = rows[0];

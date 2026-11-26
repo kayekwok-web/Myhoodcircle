@@ -4,6 +4,8 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { RepeatFields } from "@/components/activity/RepeatFields";
+import { patternToRepeat, type RepeatOption } from "@/lib/recurrence";
 import { AppShell } from "@/components/layout/AppShell";
 import type { DraftPin } from "@/components/map/PinEditorMap";
 import { Button } from "@/components/ui/button";
@@ -49,6 +51,8 @@ export default function EditActivityPage() {
   const [sourceUrl, setSourceUrl] = useState("");
   const [startsAt, setStartsAt] = useState("");
   const [endsAt, setEndsAt] = useState("");
+  const [repeat, setRepeat] = useState<RepeatOption>("none");
+  const [repeatUntil, setRepeatUntil] = useState("");
   const [pins, setPins] = useState<DraftPin[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -82,6 +86,8 @@ export default function EditActivityPage() {
         );
         setStartsAt(toLocalInput(a.occurrences[0]?.startsAt));
         setEndsAt(toLocalInput(a.occurrences[0]?.endsAt));
+        setRepeat(patternToRepeat(a.recurrence));
+        setRepeatUntil(a.recurrenceEndsOn ?? "");
         setPins(
           a.places.map((p, i) => ({
             id: p.id || `pin-${i}`,
@@ -132,6 +138,8 @@ export default function EditActivityPage() {
           sourceUrl,
           startsAt: startsAt ? new Date(startsAt).toISOString() : null,
           endsAt: endsAt ? new Date(endsAt).toISOString() : null,
+          repeat,
+          repeatUntil: repeatUntil || undefined,
           pins: pins.map((p) => ({
             label: p.label,
             description: p.description,
@@ -227,6 +235,13 @@ export default function EditActivityPage() {
               />
             </div>
           </div>
+
+          <RepeatFields
+            repeat={repeat}
+            repeatUntil={repeatUntil}
+            onRepeatChange={setRepeat}
+            onRepeatUntilChange={setRepeatUntil}
+          />
 
           <div className="space-y-2">
             <Label htmlFor="description">Description</Label>
