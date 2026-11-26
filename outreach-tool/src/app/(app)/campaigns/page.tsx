@@ -32,6 +32,8 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pa
       name: c.name,
       contact: c.contact,
       status: c.status,
+      incorporation: c.incorporation_status,
+      incorporationNote: c.incorporation_signals,
       corporateConfirmed: c.corporate_confirmed,
       needsConfirmation: c.category === "organisation" && isValidEmail(c.contact),
       eligible: verdict.ok,

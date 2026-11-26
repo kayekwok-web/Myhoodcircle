@@ -15,13 +15,16 @@ import {
 } from "@/app/actions";
 import type { CampaignKey } from "@/lib/constants";
 import type { RecipientPreview, RunProgress, CapStatus } from "@/lib/sending";
-import { CORPORATE_EXPLANATION } from "@/components/ContactRow";
+import { CORPORATE_EXPLANATION, IncorporationBadge } from "@/components/ContactRow";
+import { INCORPORATION_EXPLANATION, type Incorporation } from "@/lib/constants";
 
 export type CampaignContact = {
   id: number;
   name: string;
   contact: string;
   status: string;
+  incorporation: Incorporation;
+  incorporationNote: string;
   corporateConfirmed: boolean;
   needsConfirmation: boolean;
   eligible: boolean;
@@ -255,6 +258,12 @@ export function CampaignEditor(p: Props) {
             </button>
           </div>
         </div>
+        <div className="notice notice-info small">
+          <strong>Incorporation.</strong> Incorporated bodies (councils and other government bodies, limited companies, registered CIOs and charitable
+          companies) can be cold-emailed without prior consent. Unincorporated contacts (sole traders, ordinary partnerships, unincorporated groups
+          and charity trusts) need prior consent. Unknown counts as unincorporated. The detected status is a hint, not a legal finding. It is shown
+          for information only and does not change who can be selected yet.
+        </div>
         {!isGovernment ? (
           <div className="notice notice-info small">
             <strong>Why confirm each address?</strong> {CORPORATE_EXPLANATION}
@@ -279,6 +288,13 @@ export function CampaignEditor(p: Props) {
                     {c.name}
                   </label>
                   <div className="small email-cell">{c.contact || "No email"}</div>
+                  <div className="small" style={{ marginTop: 2 }}>
+                    <IncorporationBadge status={c.incorporation} />{" "}
+                    <span className="muted">
+                      {c.incorporation === "unknown" ? "Treated as unincorporated. " : ""}
+                      {c.incorporationNote || INCORPORATION_EXPLANATION[c.incorporation]}
+                    </span>
+                  </div>
                   {!c.eligible ? <div className="why">{c.reason}</div> : null}
                   {c.needsConfirmation && c.status === "new" ? (
                     <label className="check small" style={{ marginTop: 4 }}>

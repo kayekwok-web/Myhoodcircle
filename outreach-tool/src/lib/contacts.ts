@@ -2,9 +2,11 @@ import { sql } from "./db.ts";
 import { isValidEmail, normaliseEmail } from "./campaign-rules.ts";
 import {
   CATEGORIES,
+  INCORPORATION_STATUSES,
   LIMITS,
   STATUSES,
   type Category,
+  type Incorporation,
   type Status,
 } from "./constants.ts";
 import { parseSocialUrl } from "./extract.ts";
@@ -20,6 +22,8 @@ export type Contact = {
   notes: string;
   status: Status;
   corporate_confirmed: boolean;
+  incorporation_status: Incorporation;
+  incorporation_signals: string;
   created_at: string;
   last_emailed_at: string | null;
 };
@@ -32,6 +36,8 @@ export type ContactInput = {
   event_description: string;
   notes: string;
 };
+
+export type IncorporationFields = { status: Incorporation; signals: string };
 
 export function dedupeKey(input: { category: Category; name: string; contact: string }): string {
   const contact = input.contact.trim().toLowerCase();
@@ -81,13 +87,27 @@ export function cleanContactInput(raw: Partial<ContactInput>): ContactInput {
   };
 }
 
-export async function insertContact(input: ContactInput): Promise<{ id: number } | null> {
+export async function insertContact(
+  input: ContactInput,
+  incorporation: IncorporationFields = { status: "unknown", signals: "" },
+): Promise<{ id: number } | null> {
+  const status = INCORPORATION_STATUSES.includes(incorporation.status) ? incorporation.status : "unknown";
   const rows = await sql<{ id: string }>(
-    `insert into contacts (category, name, contact, source_url, event_description, notes, dedupe_key)
-     values ($1, $2, $3, $4, $5, $6, $7)
+    `insert into contacts (category, name, contact, source_url, event_description, notes, dedupe_key, incorporation_status, incorporation_signals)
+     values ($1, $2, $3, $4, $5, $6, $7, $8, $9)
      on conflict (dedupe_key) do nothing
      returning id`,
-    [input.category, input.name, input.contact, input.source_url, input.event_description, input.notes, dedupeKey(input)],
+    [
+      input.category,
+      input.name,
+      input.contact,
+      input.source_url,
+      input.event_description,
+      input.notes,
+      dedupeKey(input),
+      status,
+      clip(incorporation.signals, 500),
+    ],
   );
   return rows[0] ? { id: Number(rows[0].id) } : null;
 }
@@ -95,13 +115,21 @@ export async function insertContact(input: ContactInput): Promise<{ id: number }
 export async function updateContact(
   id: number,
   input: ContactInput,
-  extra: { status: Status; corporate_confirmed: boolean },
+  extra: { status: Status; corporate_confirmed: boolean; incorporation_status?: Incorporation; incorporation_signals?: string },
 ): Promise<void> {
   if (!STATUSES.includes(extra.status)) throw new ValidationError("Unknown status.");
+  const previous = (await sql<Contact>("select * from contacts where id = $1", [id]))[0];
+  if (!previous) throw new ValidationError("Contact not found.");
+  const incorporation = extra.incorporation_status ?? previous.incorporation_status;
+  if (!INCORPORATION_STATUSES.includes(incorporation)) throw new ValidationError("Unknown incorporation status.");
+  let signals = clip(extra.incorporation_signals ?? previous.incorporation_signals, 500);
+  if (incorporation !== previous.incorporation_status && !/set by owner/i.test(signals)) {
+    signals = clip(`${signals} Set by owner.`, 500);
+  }
   try {
     await sql(
       `update contacts set category=$2, name=$3, contact=$4, source_url=$5, event_description=$6, notes=$7,
-         status=$8, corporate_confirmed=$9, dedupe_key=$10, updated_at=now() where id=$1`,
+         status=$8, corporate_confirmed=$9, dedupe_key=$10, incorporation_status=$11, incorporation_signals=$12, updated_at=now() where id=$1`,
       [
         id,
         input.category,
@@ -113,6 +141,8 @@ export async function updateContact(
         extra.status,
         extra.corporate_confirmed,
         dedupeKey(input),
+        incorporation,
+        signals,
       ],
     );
   } catch (error) {
@@ -148,6 +178,16 @@ export async function setCategory(id: number, category: Category): Promise<void>
   }
 }
 
+export async function setIncorporation(id: number, status: Incorporation): Promise<void> {
+  if (!INCORPORATION_STATUSES.includes(status)) throw new ValidationError("Unknown incorporation status.");
+  const rows = await sql<Contact>("select * from contacts where id = $1", [id]);
+  const c = rows[0];
+  if (!c) throw new ValidationError("Contact not found.");
+  if (c.incorporation_status === status) return;
+  const signals = /set by owner/i.test(c.incorporation_signals) ? c.incorporation_signals : clip(`${c.incorporation_signals} Set by owner.`, 500);
+  await sql("update contacts set incorporation_status=$2, incorporation_signals=$3, updated_at=now() where id=$1", [id, status, signals]);
+}
+
 export async function setCorporateConfirmed(id: number, value: boolean): Promise<void> {
   await sql("update contacts set corporate_confirmed=$2, updated_at=now() where id=$1", [id, value]);
 }
@@ -159,6 +199,7 @@ export async function deleteContact(id: number): Promise<void> {
 export type ContactFilter = {
   category?: string;
   status?: string;
+  incorporation?: string;
   q?: string;
   page?: number;
   limit?: number;
@@ -178,11 +219,15 @@ export async function listContacts(filter: ContactFilter): Promise<{ rows: Conta
     params.push(filter.status);
     where.push(`status = $${params.length}`);
   }
+  if (filter.incorporation && INCORPORATION_STATUSES.includes(filter.incorporation as Incorporation)) {
+    params.push(filter.incorporation);
+    where.push(`incorporation_status = $${params.length}`);
+  }
   const q = filter.q?.trim();
   if (q) {
     params.push(`%${q.replace(/[\\%_]/g, "\\$&")}%`);
     where.push(
-      `(name ilike $${params.length} or contact ilike $${params.length} or source_url ilike $${params.length} or notes ilike $${params.length} or event_description ilike $${params.length})`,
+      `(name ilike $${params.length} or contact ilike $${params.length} or source_url ilike $${params.length} or notes ilike $${params.length} or event_description ilike $${params.length} or incorporation_signals ilike $${params.length})`,
     );
   }
   const clause = where.length ? `where ${where.join(" and ")}` : "";

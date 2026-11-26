@@ -12,6 +12,29 @@ export const CATEGORY_LABELS: Record<Category, string> = {
 export const STATUSES = ["new", "emailed", "unsubscribed", "bounced"] as const;
 export type Status = (typeof STATUSES)[number];
 
+export const INCORPORATION_STATUSES = ["incorporated", "unincorporated", "unknown"] as const;
+export type Incorporation = (typeof INCORPORATION_STATUSES)[number];
+
+export const INCORPORATION_LABELS: Record<Incorporation, string> = {
+  incorporated: "Incorporated",
+  unincorporated: "Unincorporated",
+  unknown: "Unknown (treat as unincorporated)",
+};
+
+export const INCORPORATION_SHORT: Record<Incorporation, string> = {
+  incorporated: "Incorporated",
+  unincorporated: "Unincorporated",
+  unknown: "Unknown",
+};
+
+export const INCORPORATION_EXPLANATION: Record<Incorporation, string> = {
+  incorporated:
+    "Councils and other government bodies, limited companies, registered CIOs and charitable companies can be cold-emailed without prior consent. The identity footer and a working opt-out are still required.",
+  unincorporated:
+    "Sole traders, ordinary partnerships and unincorporated groups (including unincorporated charity trusts) need prior consent before any cold email.",
+  unknown: "Not clear from the page. Treat this contact as unincorporated, which needs prior consent, until you have checked.",
+};
+
 export type CampaignKey = "A" | "B";
 export const CAMPAIGN_KEYS: CampaignKey[] = ["A", "B"];
 

@@ -1,5 +1,6 @@
 import { sql } from "./db.ts";
-import { insertContact, type ContactInput } from "./contacts.ts";
+import { insertContact, type ContactInput, type IncorporationFields } from "./contacts.ts";
+import { detectIncorporation } from "./incorporation.ts";
 import { LIMITS } from "./constants.ts";
 import {
   extractRoleEmails,
@@ -21,6 +22,8 @@ export type FoundItem = {
   sourceUrl: string;
   event: string;
   note: string;
+  incorporation: string;
+  incorporationNote: string;
   outcome: "added" | "duplicate";
 };
 
@@ -34,10 +37,11 @@ export function buildQuery(scope: string, collect: string): string {
   return `${base} contact email${wantsEvents ? " events" : ""}`.slice(0, 220);
 }
 
-type PageResult = { emails: string[]; title: string; event: string; note: string; finalUrl: string };
+type PageResult = { emails: string[]; title: string; event: string; note: string; finalUrl: string; text: string };
+type Found = { input: ContactInput; incorporation: IncorporationFields };
 
 async function readPage(rawUrl: string, wantEvents: boolean, deadline: number): Promise<PageResult> {
-  const empty: PageResult = { emails: [], title: "", event: "", note: "", finalUrl: rawUrl };
+  const empty: PageResult = { emails: [], title: "", event: "", note: "", finalUrl: rawUrl, text: "" };
   if (Date.now() > deadline) return { ...empty, note: "Skipped: search time budget used up." };
   let url: URL;
   try {
@@ -51,7 +55,7 @@ async function readPage(rawUrl: string, wantEvents: boolean, deadline: number): 
     const page = await fetchPublicPage(url.toString());
     if (page.status >= 400) return { ...empty, note: `Page not read: HTTP ${page.status}.` };
     const emails = extractRoleEmails(page.body, page.url).map((e) => e.email);
-    const text = wantEvents ? visibleText(page.body) : "";
+    const text = visibleText(page.body).slice(0, 30_000);
     let contactLink = "";
     if (emails.length === 0) {
       const m = /href=["']([^"'#]*contact[^"'#]*)["']/i.exec(page.body);
@@ -69,6 +73,7 @@ async function readPage(rawUrl: string, wantEvents: boolean, deadline: number): 
       event: wantEvents ? findEventHint(text) : "",
       note: "",
       finalUrl: page.url,
+      text,
     };
     if (emails.length === 0 && contactLink) {
       const contactUrl = new URL(contactLink);
@@ -85,7 +90,7 @@ async function readPage(rawUrl: string, wantEvents: boolean, deadline: number): 
   }
 }
 
-async function processHit(hit: SearchHit, wantEvents: boolean, deadline: number): Promise<ContactInput[]> {
+async function processHit(hit: SearchHit, wantEvents: boolean, deadline: number): Promise<Found[]> {
   const title = stripHtml(hit.title);
   const snippet = stripHtml(hit.snippet);
   let host = "";
@@ -102,12 +107,15 @@ async function processHit(hit: SearchHit, wantEvents: boolean, deadline: number)
     const display = title.split(/\s[|\-–—·]\s/)[0]?.trim() || account.handle;
     return [
       {
-        category: "social",
-        name: display.slice(0, 160),
-        contact: account.label,
-        source_url: hit.url,
-        event_description: eventFromSnippet,
-        notes: "Account name taken from the URL and search snippet only. The social media page was not opened.",
+        input: {
+          category: "social",
+          name: display.slice(0, 160),
+          contact: account.label,
+          source_url: hit.url,
+          event_description: eventFromSnippet,
+          notes: "Account name taken from the URL and search snippet only. The social media page was not opened.",
+        },
+        incorporation: { status: "unknown", signals: "Social media account, never emailed. Incorporation not assessed." },
       },
     ];
   }
@@ -122,19 +130,27 @@ async function processHit(hit: SearchHit, wantEvents: boolean, deadline: number)
     source_url: page.finalUrl,
     event_description: event,
   };
+  const detected = detectIncorporation({ name: base.name, url: page.finalUrl, text: `${snippet} ${page.text}` });
+  const incorporation: IncorporationFields = { status: detected.status, signals: detected.note };
   if (page.emails.length === 0) {
     return [
       {
-        ...base,
-        contact: "",
-        notes: page.note || "No role or organisation email printed on the page. Add one manually if you find it.",
+        input: {
+          ...base,
+          contact: "",
+          notes: page.note || "No role or organisation email printed on the page. Add one manually if you find it.",
+        },
+        incorporation,
       },
     ];
   }
   return page.emails.slice(0, 2).map((email) => ({
-    ...base,
-    contact: email,
-    notes: page.note || "Role or organisation email printed on the organisation's own page.",
+    input: {
+      ...base,
+      contact: email,
+      notes: page.note || "Role or organisation email printed on the organisation's own page.",
+    },
+    incorporation,
   }));
 }
 
@@ -175,7 +191,7 @@ export async function runSearch(input: {
   let added = 0;
 
   const queue = hits.slice(0, 10);
-  const results: ContactInput[][] = new Array(queue.length);
+  const results: Found[][] = new Array(queue.length);
   let cursor = 0;
   const worker = async () => {
     while (cursor < queue.length) {
@@ -186,8 +202,9 @@ export async function runSearch(input: {
   await Promise.all([worker(), worker(), worker()]);
 
   for (const group of results) {
-    for (const c of group ?? []) {
-      const saved = await insertContact(c);
+    for (const found of group ?? []) {
+      const c = found.input;
+      const saved = await insertContact(c, found.incorporation);
       if (saved) added++;
       items.push({
         name: c.name,
@@ -196,6 +213,8 @@ export async function runSearch(input: {
         sourceUrl: c.source_url,
         event: c.event_description,
         note: c.notes,
+        incorporation: found.incorporation.status,
+        incorporationNote: found.incorporation.signals,
         outcome: saved ? "added" : "duplicate",
       });
     }

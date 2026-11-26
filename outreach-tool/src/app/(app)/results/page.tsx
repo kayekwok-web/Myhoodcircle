@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ContactRow } from "@/components/ContactRow";
-import { CATEGORIES, CATEGORY_LABELS, LIMITS, STATUSES } from "@/lib/constants";
+import { CATEGORIES, CATEGORY_LABELS, INCORPORATION_LABELS, INCORPORATION_STATUSES, LIMITS, STATUSES } from "@/lib/constants";
 import { listContacts } from "@/lib/contacts";
 
 export const dynamic = "force-dynamic";
@@ -13,14 +13,16 @@ export default async function ResultsPage({ searchParams }: { searchParams: Para
   const sp = await searchParams;
   const category = one(sp.category);
   const status = one(sp.status);
+  const incorporation = one(sp.incorporation);
   const q = one(sp.q);
   const page = Math.max(1, Number.parseInt(one(sp.page), 10) || 1);
-  const { rows, total } = await listContacts({ category, status, q, page });
+  const { rows, total } = await listContacts({ category, status, incorporation, q, page });
   const pages = Math.max(1, Math.ceil(total / LIMITS.maxContactsPerPage));
   const link = (p: number) => {
     const u = new URLSearchParams();
     if (category) u.set("category", category);
     if (status) u.set("status", status);
+    if (incorporation) u.set("incorporation", incorporation);
     if (q) u.set("q", q);
     if (p > 1) u.set("page", String(p));
     const s = u.toString();
@@ -61,6 +63,17 @@ export default async function ResultsPage({ searchParams }: { searchParams: Para
             ))}
           </select>
         </div>
+        <div>
+          <label htmlFor="incorporation">Incorporation</label>
+          <select id="incorporation" name="incorporation" defaultValue={incorporation}>
+            <option value="">Any incorporation status</option>
+            {INCORPORATION_STATUSES.map((i) => (
+              <option key={i} value={i}>
+                {INCORPORATION_LABELS[i]}
+              </option>
+            ))}
+          </select>
+        </div>
         <div className="row">
           <button className="btn btn-primary" type="submit">
             Filter
@@ -76,6 +89,13 @@ export default async function ResultsPage({ searchParams }: { searchParams: Para
         Government bodies and companies can be emailed for business-to-business outreach. Sole traders, partnerships and some unincorporated
         charities count as individuals under PECR, so a private organisation or charity can only be emailed once you have ticked &ldquo;Confirm
         corporate/organisational address&rdquo; for it.
+      </div>
+
+      <div className="notice notice-info small">
+        <strong>Incorporation status.</strong> Councils and other government bodies, limited companies, registered CIOs and charitable companies can be
+        cold-emailed without prior consent (the identity footer and a working opt-out are still required). Sole traders, ordinary partnerships and
+        unincorporated groups, including unincorporated charity trusts, need prior consent. The detected status is a hint, not a legal finding, so
+        check it here before sending. Unknown counts as unincorporated. This field is for information only and does not change sending yet.
       </div>
 
       <section className="card">
@@ -95,6 +115,7 @@ export default async function ResultsPage({ searchParams }: { searchParams: Para
                   <th>Name / organisation</th>
                   <th>Category</th>
                   <th>Contact</th>
+                  <th>Incorporation</th>
                   <th>Source</th>
                   <th>Event</th>
                   <th>Notes</th>
@@ -104,7 +125,7 @@ export default async function ResultsPage({ searchParams }: { searchParams: Para
               </thead>
               <tbody>
                 {rows.map((c) => (
-                  <ContactRow key={`${c.id}-${c.category}-${c.corporate_confirmed}-${c.status}-${c.contact}`} contact={c} />
+                  <ContactRow key={`${c.id}-${c.category}-${c.corporate_confirmed}-${c.status}-${c.contact}-${c.incorporation_status}`} contact={c} />
                 ))}
               </tbody>
             </table>

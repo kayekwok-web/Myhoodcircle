@@ -108,6 +108,11 @@ input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--accent);
 .badge-new { background: #eef1f4; }
 .badge-emailed { background: var(--ok-soft); color: var(--ok); }
 .badge-unsubscribed { background: var(--warn-soft); color: var(--warn); }
+.badge-inc-incorporated { background: var(--ok-soft); color: var(--ok); }
+.badge-inc-unincorporated { background: var(--warn-soft); color: var(--warn); }
+.badge-inc-unknown { background: #eef1f4; color: #344054; }
+.inc-cell { min-width: 150px; max-width: 210px; }
+.inc-select { margin-top: 6px; font-size: 12px; padding: 4px 6px; min-height: 0; width: 100%; }
 .badge-bounced { background: var(--danger-soft); color: var(--danger); }
 
 .filters { display: grid; gap: 10px; grid-template-columns: 1fr; align-items: end; }

@@ -230,7 +230,7 @@ export function parseSocialUrl(rawUrl: string): SocialAccount | null {
   return { platform, handle: shown, label: `${platform}: ${shown}` };
 }
 
-const GOV_HOST = /(\.gov\.uk|\.gov|\.gov\.scot|\.gov\.wales|\.police\.uk|\.nhs\.uk|\.mod\.uk|\.parliament\.uk)$/i;
+export const GOV_HOST = /(\.gov\.uk|\.gov|\.gov\.scot|\.gov\.wales|\.police\.uk|\.nhs\.uk|\.mod\.uk|\.parliament\.uk)$/i;
 
 export function guessCategory(url: string, title: string): "government" | "organisation" | "social" {
   try {

@@ -4,16 +4,27 @@ import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { currentViewer } from "@/lib/auth";
 import { RuleError } from "@/lib/campaign-rules";
-import { CAMPAIGN_KEYS, CATEGORIES, STATUSES, type CampaignKey, type Category, type Status } from "@/lib/constants";
+import {
+  CAMPAIGN_KEYS,
+  CATEGORIES,
+  INCORPORATION_STATUSES,
+  STATUSES,
+  type CampaignKey,
+  type Category,
+  type Incorporation,
+  type Status,
+} from "@/lib/constants";
 import {
   cleanContactInput,
   deleteContact,
   insertContact,
   setCategory,
   setCorporateConfirmed,
+  setIncorporation,
   updateContact,
   ValidationError,
 } from "@/lib/contacts";
+import { detectIncorporation } from "@/lib/incorporation";
 import { runSearch, type SearchOutcome } from "@/lib/crawler";
 import {
   previewRecipients,
@@ -102,7 +113,11 @@ export async function addContactAction(_prev: FormState, fd: FormData): Promise<
       event_description: text(fd, "event_description"),
       notes: text(fd, "notes"),
     });
-    const saved = await insertContact(input);
+    const detected = input.category === "social" ? null : detectIncorporation({ name: input.name, url: input.source_url });
+    const saved = await insertContact(
+      input,
+      detected ? { status: detected.status, signals: detected.note } : { status: "unknown", signals: "Social media account, never emailed. Incorporation not assessed." },
+    );
     revalidatePath("/results");
     revalidatePath("/social");
     return saved
@@ -128,7 +143,14 @@ export async function updateContactAction(_prev: FormState, fd: FormData): Promi
       event_description: text(fd, "event_description"),
       notes: text(fd, "notes"),
     });
-    await updateContact(id, input, { status, corporate_confirmed: fd.get("corporate_confirmed") === "on" });
+    const incorporation = text(fd, "incorporation_status") as Incorporation;
+    if (!INCORPORATION_STATUSES.includes(incorporation)) throw new ValidationError("Unknown incorporation status.");
+    await updateContact(id, input, {
+      status,
+      corporate_confirmed: fd.get("corporate_confirmed") === "on",
+      incorporation_status: incorporation,
+      incorporation_signals: text(fd, "incorporation_signals"),
+    });
     revalidatePath("/results");
     revalidatePath("/social");
     revalidatePath("/campaigns");
@@ -157,6 +179,19 @@ export async function setCorporateAction(id: number, value: boolean): Promise<Ac
   if (!(await owner())) return NOT_AUTHORISED;
   try {
     await setCorporateConfirmed(asId(id), value === true);
+    revalidatePath("/results");
+    revalidatePath("/campaigns");
+    return { ok: true };
+  } catch (error) {
+    return fail(error);
+  }
+}
+
+export async function setIncorporationAction(id: number, value: string): Promise<ActionResult> {
+  if (!(await owner())) return NOT_AUTHORISED;
+  try {
+    if (!INCORPORATION_STATUSES.includes(value as Incorporation)) throw new ValidationError("Unknown incorporation status.");
+    await setIncorporation(asId(id), value as Incorporation);
     revalidatePath("/results");
     revalidatePath("/campaigns");
     return { ok: true };

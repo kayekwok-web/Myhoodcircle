@@ -6,14 +6,32 @@ import {
   deleteContactAction,
   setCategoryAction,
   setCorporateAction,
+  setIncorporationAction,
   updateContactAction,
   type FormState,
 } from "@/app/actions";
-import { CATEGORIES, CATEGORY_LABELS, STATUSES } from "@/lib/constants";
+import {
+  CATEGORIES,
+  CATEGORY_LABELS,
+  INCORPORATION_EXPLANATION,
+  INCORPORATION_LABELS,
+  INCORPORATION_SHORT,
+  INCORPORATION_STATUSES,
+  STATUSES,
+  type Incorporation,
+} from "@/lib/constants";
 import type { Contact } from "@/lib/contacts";
 
 export const CORPORATE_EXPLANATION =
   "Under PECR, government bodies and limited companies can receive business marketing email, but sole traders, partnerships and some unincorporated charities count as individuals and need prior consent. Tick this only when you are satisfied the address belongs to an organisation of the first kind.";
+
+export function IncorporationBadge({ status }: { status: Incorporation }) {
+  return (
+    <span className={`badge badge-inc-${status}`} title={INCORPORATION_EXPLANATION[status]}>
+      {INCORPORATION_SHORT[status]}
+    </span>
+  );
+}
 
 function EditForm({ contact, onDone }: { contact: Contact; onDone: () => void }) {
   const [state, action, pending] = useActionState<FormState, FormData>(async (prev, fd) => {
@@ -61,6 +79,21 @@ function EditForm({ contact, onDone }: { contact: Contact; onDone: () => void })
             ))}
           </select>
         </div>
+        <div>
+          <label htmlFor={`i-${contact.id}`}>Incorporation</label>
+          <select id={`i-${contact.id}`} name="incorporation_status" defaultValue={contact.incorporation_status}>
+            {INCORPORATION_STATUSES.map((i) => (
+              <option key={i} value={i}>
+                {INCORPORATION_LABELS[i]}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+      <div>
+        <label htmlFor={`g-${contact.id}`}>Incorporation signals</label>
+        <input id={`g-${contact.id}`} name="incorporation_signals" type="text" defaultValue={contact.incorporation_signals} maxLength={500} />
+        <div className="small muted">{INCORPORATION_EXPLANATION[contact.incorporation_status]} The detected status is a hint, not a legal finding.</div>
       </div>
       <div>
         <label htmlFor={`o-${contact.id}`}>Notes</label>
@@ -148,6 +181,33 @@ export function ContactRow({ contact }: { contact: Contact }) {
             </label>
           ) : null}
           {contact.category === "social" ? <div className="small muted">Never emailed</div> : null}
+        </td>
+        <td data-label="Incorporation" className="inc-cell small">
+          {contact.category === "social" ? (
+            <span className="muted">Not applicable</span>
+          ) : (
+            <>
+              <IncorporationBadge status={contact.incorporation_status} />
+              {contact.incorporation_status === "unknown" ? <div className="muted">Treated as unincorporated</div> : null}
+              {contact.incorporation_signals ? <div className="clamp muted" title={contact.incorporation_signals}>{contact.incorporation_signals}</div> : null}
+              <label className="sr-only" htmlFor={`inc-${contact.id}`}>
+                Incorporation for {contact.name}
+              </label>
+              <select
+                id={`inc-${contact.id}`}
+                value={contact.incorporation_status}
+                disabled={pending}
+                onChange={(e) => run(() => setIncorporationAction(contact.id, e.target.value))}
+                className="inc-select"
+              >
+                {INCORPORATION_STATUSES.map((i) => (
+                  <option key={i} value={i}>
+                    {INCORPORATION_SHORT[i]}
+                  </option>
+                ))}
+              </select>
+            </>
+          )}
         </td>
         <td data-label="Source" className="url small">
           {contact.source_url ? (
