@@ -2,11 +2,9 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { OrganiserProfileView } from "@/components/coupon/OrganiserProfileView";
 import { AppShell } from "@/components/layout/AppShell";
-import {
-  getOrganiserBySlug,
-  organiserPath,
-  organiserProfiles,
-} from "@/lib/organisers";
+import { resolveOrganiser } from "@/lib/coupon-links";
+import { ownHideWarningCount } from "@/lib/hide-warning";
+import { organiserPath, organiserProfiles } from "@/lib/organisers";
 
 export function generateStaticParams() {
   return organiserProfiles.map((o) => ({ slug: o.slug }));
@@ -18,11 +16,11 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const profile = getOrganiserBySlug(slug);
+  const profile = (await resolveOrganiser(slug))?.profile;
   if (!profile) return { title: "Organiser not found" };
   return {
     title: `${profile.name} | My Hood Circle`,
-    description: profile.bio.slice(0, 160),
+    description: (profile.bio || `Coupons from ${profile.name}`).slice(0, 160),
     alternates: { canonical: organiserPath(profile.slug) },
   };
 }
@@ -33,11 +31,16 @@ export default async function OrganiserPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const profile = getOrganiserBySlug(slug);
-  if (!profile) notFound();
+  const found = await resolveOrganiser(slug);
+  if (!found) notFound();
+  const hiddenBy = await ownHideWarningCount(slug);
   return (
     <AppShell>
-      <OrganiserProfileView profile={profile} />
+      <OrganiserProfileView
+        profile={found.profile}
+        coupons={found.coupons}
+        hiddenBy={hiddenBy}
+      />
     </AppShell>
   );
 }

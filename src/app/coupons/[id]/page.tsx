@@ -2,12 +2,24 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { CouponDetail } from "@/components/coupon/CouponDetail";
 import { AppShell } from "@/components/layout/AppShell";
-import { resolveCoupon, resolveRelatedActivity } from "@/lib/coupon-links";
-import { activityPath, couponPath, coupons } from "@/lib/data";
+import {
+  getCouponForTester,
+  resolveCoupon,
+  resolveRelatedActivity,
+} from "@/lib/coupon-links";
+import { currentViewerIsTester } from "@/lib/tester-view";
+import { activityPath, couponPath } from "@/lib/data";
 
-export function generateStaticParams() {
-  return coupons.flatMap((c) => [{ id: c.slug }, { id: c.id }]);
+/** Published coupons for everyone; drafts only for authorised testers. */
+async function loadViewable(id: string) {
+  const found = await resolveCoupon(id);
+  if (found) return found;
+  if (await currentViewerIsTester()) return getCouponForTester(id);
+  return undefined;
 }
+
+/** Drafts are visible to authorised testers, so these pages are rendered per request. */
+export const dynamic = "force-dynamic";
 
 export async function generateMetadata({
   params,
@@ -15,7 +27,7 @@ export async function generateMetadata({
   params: Promise<{ id: string }>;
 }): Promise<Metadata> {
   const { id } = await params;
-  const coupon = await resolveCoupon(id);
+  const coupon = await loadViewable(id);
   if (!coupon) return { title: "Coupon not found" };
   const path = couponPath(coupon);
   return {
@@ -28,6 +40,7 @@ export async function generateMetadata({
       type: "website",
       url: path,
     },
+    robots: coupon.draft ? { index: false, follow: false } : undefined,
   };
 }
 
@@ -37,7 +50,7 @@ export default async function CouponPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const coupon = await resolveCoupon(id);
+  const coupon = await loadViewable(id);
   if (!coupon) notFound();
   const activity = await resolveRelatedActivity(coupon);
   return (

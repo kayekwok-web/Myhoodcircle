@@ -6,7 +6,9 @@ import { CouponCard } from "@/components/coupon/CouponCard";
 import { FilterScreen } from "@/components/filters/FilterScreen";
 import { AppShell } from "@/components/layout/AppShell";
 import { coupons as seedCoupons } from "@/lib/data";
+import { isCouponHidden } from "@/lib/hides";
 import type { Coupon } from "@/lib/types";
+import { useHiddenKeys } from "@/store/hides";
 import {
   filterCoupons,
   useCouponFilters,
@@ -20,6 +22,7 @@ export default function CouponsPage() {
   const setActivityFilters = useDiscoveryFilters((s) => s.setFilters);
   const [filterOpen, setFilterOpen] = useState(false);
   const [userCoupons, setUserCoupons] = useState<Coupon[]>([]);
+  const hidden = useHiddenKeys();
 
   useEffect(() => {
     let cancelled = false;
@@ -36,7 +39,11 @@ export default function CouponsPage() {
     };
   }, []);
 
-  const coupons = useMemo(() => [...seedCoupons, ...userCoupons], [userCoupons]);
+  const coupons = useMemo(
+    () =>
+      [...seedCoupons, ...userCoupons].filter((c) => !isCouponHidden(hidden, c)),
+    [userCoupons, hidden],
+  );
 
   const results = useMemo(
     () => filterCoupons(coupons, couponFilters),

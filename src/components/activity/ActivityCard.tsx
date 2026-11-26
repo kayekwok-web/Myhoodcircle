@@ -9,6 +9,7 @@ import {
   locationLabel,
 } from "@/lib/filters";
 import { activityPath } from "@/lib/data";
+import { SAFE_LINK_REL, safeHref } from "@/lib/links";
 import { openMapsForPlace, primaryPlace } from "@/lib/geo";
 import type { Activity, SearchLocation } from "@/lib/types";
 
@@ -26,7 +27,9 @@ export function ActivityCard({
   const when = formatOccurrenceLabel(activity);
   const age = formatAgeLabel(activity);
   const repeat = formatRepeatLabel(activity);
-  const source = activity.links.find((l) => l.type === "event_website");
+  const sourceHref = safeHref(
+    activity.links.find((l) => l.type === "event_website")?.url,
+  );
   const mapPlace = primaryPlace(
     activity.places.filter(
       (p) => Number.isFinite(p.lat) && Number.isFinite(p.lng),
@@ -115,11 +118,11 @@ export function ActivityCard({
           {locationLabel(activity, where, distanceMiles ?? activity.distanceMiles)}
         </span>
         <div className="flex shrink-0 items-center gap-3">
-          {source && (
+          {sourceHref && (
             <a
-              href={source.url}
+              href={sourceHref}
               target="_blank"
-              rel="noopener noreferrer"
+              rel={SAFE_LINK_REL}
               className="inline-flex min-h-10 items-center gap-1 font-medium text-[#167C80] hover:underline"
             >
               Link

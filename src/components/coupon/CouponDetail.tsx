@@ -4,10 +4,13 @@ import { CalendarDays, MapPin, Ticket } from "lucide-react";
 import { ActivityBackLink } from "@/components/activity/ActivityBackLink";
 import Link from "next/link";
 import { CouponShareButton } from "@/components/coupon/CouponShareButton";
+import { HideButton } from "@/components/hide/HideButton";
+import { ReportButton } from "@/components/hide/ReportButton";
 import { HeartButton } from "@/components/ui/HeartButton";
 import { RelatedItemLink } from "@/components/ui/RelatedItemLink";
 import { organiserPath } from "@/lib/organisers";
 import { couponPath } from "@/lib/data";
+import { couponOrganiserId } from "@/lib/hides";
 import type { Coupon } from "@/lib/types";
 
 export interface RelatedActivity {
@@ -37,6 +40,13 @@ export function CouponDetail({
             path={couponPath(coupon)}
             variant="detail"
           />
+          <HideButton
+            kind="coupon"
+            itemId={coupon.id}
+            organiserId={couponOrganiserId(coupon)}
+            organiserName={coupon.merchantName}
+          />
+          <ReportButton kind="coupon" itemId={coupon.id} />
         </div>
       </div>
 

@@ -1,6 +1,8 @@
 import { ArrowRight, CalendarPlus, Ticket } from "lucide-react";
 import Link from "next/link";
 import { AppShell } from "@/components/layout/AppShell";
+import { OrganiserHideWarning } from "@/components/organiser/OrganiserHideWarning";
+import { ownHideWarningCount } from "@/lib/hide-warning";
 
 const choices = [
   {
@@ -19,7 +21,8 @@ const choices = [
   },
 ] as const;
 
-export default function PostPage() {
+export default async function PostPage() {
+  const hiddenBy = await ownHideWarningCount();
   return (
     <AppShell>
       <div className="mx-auto max-w-3xl space-y-6">
@@ -29,6 +32,8 @@ export default function PostPage() {
           </h1>
           <p className="text-xs text-[#5A6A6B]">What would you like to post?</p>
         </header>
+
+        {hiddenBy !== null && <OrganiserHideWarning count={hiddenBy} />}
 
         <ul className="grid gap-4 sm:grid-cols-2">
           {choices.map(({ href, title, body, cta, icon: Icon }) => (

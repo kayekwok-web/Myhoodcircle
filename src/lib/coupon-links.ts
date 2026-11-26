@@ -2,7 +2,16 @@ import "server-only";
 import { activities as seedActivities, coupons as seedCoupons, getCouponByIdOrSlug } from "@/lib/data";
 import { sql } from "@/lib/db";
 import { resolveActivity } from "@/lib/resolve-activity";
-import { listPublishedUserActivities, slugify } from "@/lib/user-activities";
+import {
+  getOrganiserBySlug,
+  couponsByOrganiser,
+  type OrganiserProfile,
+} from "@/lib/organisers";
+import {
+  listPublishedUserActivities,
+  publicOrganisationId,
+  slugify,
+} from "@/lib/user-activities";
 import type { Activity, Coupon } from "@/lib/types";
 
 export const MAX_COUPONS_PER_USER = 20;
@@ -16,20 +25,25 @@ type DbCouponRow = {
   offer: string;
   valid_until: string | null;
   activity_id: string | null;
+  published: boolean;
 };
 
 const COUPON_COLUMNS = `id, slug, owner_user_id, title, merchant_name, offer,
-  valid_until::text as valid_until, activity_id`;
+  valid_until::text as valid_until, activity_id, published`;
 
 function toCoupon(row: DbCouponRow): Coupon {
+  const organiserId = publicOrganisationId(row.owner_user_id);
   return {
     id: row.id,
     slug: row.slug,
+    organiserSlug: organiserId,
+    organiserId,
     title: row.title,
     merchantName: row.merchant_name,
     offer: row.offer,
     validUntil: row.valid_until ?? undefined,
     activityId: row.activity_id ?? undefined,
+    draft: row.published ? undefined : true,
   };
 }
 
@@ -136,6 +150,7 @@ export async function createUserCoupon(input: {
   offer: string;
   validUntil: string | null;
   activityId: string | null;
+  published?: boolean;
 }): Promise<Coupon> {
   if ((await countUserCoupons(input.ownerUserId)) >= MAX_COUPONS_PER_USER) {
     throw new LinkError(`You can post up to ${MAX_COUPONS_PER_USER} coupons.`);
@@ -156,8 +171,8 @@ export async function createUserCoupon(input: {
   try {
     const rows = await sql<DbCouponRow>(
       `insert into user_coupons
-         (slug, owner_user_id, title, merchant_name, offer, valid_until, activity_id)
-       values ($1, $2, $3, $4, $5, $6, $7)
+         (slug, owner_user_id, title, merchant_name, offer, valid_until, activity_id, published)
+       values ($1, $2, $3, $4, $5, $6, $7, $8)
        returning ${COUPON_COLUMNS}`,
       [
         slugify(input.title),
@@ -167,6 +182,7 @@ export async function createUserCoupon(input: {
         input.offer,
         input.validUntil,
         activityId,
+        input.published ?? true,
       ],
     );
     return toCoupon(rows[0]);
@@ -210,4 +226,109 @@ export async function ownCouponIsFree(
     [couponId, ownerUserId],
   );
   return rows.length === 1;
+}
+
+/** Seed profile, or a minimal profile for someone who has posted coupons. */
+export async function resolveOrganiser(
+  slug: string,
+): Promise<{ profile: OrganiserProfile; coupons: Coupon[] } | undefined> {
+  const seed = getOrganiserBySlug(slug);
+  if (seed) return { profile: seed, coupons: couponsByOrganiser(slug) };
+  if (!/^org-[0-9a-f]{16}$/.test(slug)) return undefined;
+  const rows = await sql<DbCouponRow>(
+    `select ${COUPON_COLUMNS} from user_coupons where published = true order by created_at desc`,
+  );
+  const mine = rows.filter((r) => publicOrganisationId(r.owner_user_id) === slug);
+  if (mine.length === 0) return undefined;
+  return {
+    profile: { slug, name: mine[0].merchant_name, bio: "", links: [] },
+    coupons: mine.map(toCoupon),
+  };
+}
+
+export async function listOwnCoupons(ownerUserId: string): Promise<Coupon[]> {
+  const rows = await sql<DbCouponRow>(
+    `select ${COUPON_COLUMNS} from user_coupons where owner_user_id = $1 order by created_at desc`,
+    [ownerUserId],
+  );
+  return rows.map(toCoupon);
+}
+
+/** Owner-scoped read, drafts included. */
+export async function getOwnCoupon(
+  idOrSlug: string,
+  ownerUserId: string,
+): Promise<Coupon | undefined> {
+  const rows = await sql<DbCouponRow>(
+    `select ${COUPON_COLUMNS} from user_coupons
+     where (id::text = $1 or slug = $1) and owner_user_id = $2 limit 1`,
+    [idOrSlug, ownerUserId],
+  );
+  return rows[0] ? toCoupon(rows[0]) : undefined;
+}
+
+/** A coupon for an authorised tester: published or not. */
+export async function getCouponForTester(
+  idOrSlug: string,
+): Promise<Coupon | undefined> {
+  const rows = await sql<DbCouponRow>(
+    `select ${COUPON_COLUMNS} from user_coupons where id::text = $1 or slug = $1 limit 1`,
+    [idOrSlug],
+  );
+  return rows[0] ? toCoupon(rows[0]) : undefined;
+}
+
+export async function updateUserCoupon(
+  id: string,
+  ownerUserId: string,
+  input: {
+    title: string;
+    merchantName: string;
+    offer: string;
+    validUntil: string | null;
+    activityId: string | null;
+    published: boolean;
+  },
+): Promise<Coupon | undefined> {
+  const existing = await getOwnCoupon(id, ownerUserId);
+  if (!existing) return undefined;
+
+  let activityId: string | null = null;
+  if (input.activityId) {
+    if (input.activityId !== existing.activityId) {
+      const activity = await resolveActivity(input.activityId);
+      if (!activity || !activity.published) {
+        throw new LinkError("That activity was not found.");
+      }
+      if ((await linkedActivityIds()).has(activity.id)) {
+        throw new LinkError("That activity already has a coupon.");
+      }
+    }
+    activityId = input.activityId;
+  }
+
+  try {
+    const rows = await sql<DbCouponRow>(
+      `update user_coupons set title = $3, merchant_name = $4, offer = $5,
+         valid_until = $6, activity_id = $7, published = $8
+       where id::text = $1 and owner_user_id = $2
+       returning ${COUPON_COLUMNS}`,
+      [
+        existing.id,
+        ownerUserId,
+        input.title,
+        input.merchantName,
+        input.offer,
+        input.validUntil,
+        activityId,
+        input.published,
+      ],
+    );
+    return rows[0] ? toCoupon(rows[0]) : undefined;
+  } catch (error) {
+    if ((error as { code?: string }).code === "23505") {
+      throw new LinkError("That activity already has a coupon.");
+    }
+    throw error;
+  }
 }

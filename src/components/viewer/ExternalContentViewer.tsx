@@ -10,6 +10,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import { createPortal } from "react-dom";
+import { safeHttpUrl } from "@/lib/links";
 import { cn } from "@/lib/utils";
 
 export type ExternalContentType = "youtube" | "webpage";
@@ -54,11 +55,12 @@ export function ExternalContentViewer({
   open,
   onClose,
   contentType,
-  url,
+  url: rawUrl,
   title,
   description,
   backLabel = "Back",
 }: ExternalContentViewerProps) {
+  const url = safeHttpUrl(rawUrl) ?? "";
   const titleId = useId();
   const mounted = useSyncExternalStore(
     emptySubscribe,
@@ -84,7 +86,7 @@ export function ExternalContentViewer({
     window.open(url, "_blank", "noopener,noreferrer");
   }, [url]);
 
-  if (!mounted || !open) return null;
+  if (!mounted || !open || !url) return null;
 
   return createPortal(
     <ViewerBody

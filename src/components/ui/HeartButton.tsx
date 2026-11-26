@@ -30,7 +30,7 @@ export function HeartButton({
       aria-label={active ? `Remove ${label} from favourites` : `Add ${label} to favourites`}
       onClick={() => toggle(favouriteKey)}
       className={cn(
-        "border-[#D7E4E5]",
+        "size-10 border-[#D7E4E5]",
         active && "border-[#F28C5B] text-[#F28C5B]",
       )}
     >

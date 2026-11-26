@@ -1,10 +1,12 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { AppShell } from "@/components/layout/AppShell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useHides } from "@/store/hides";
 
 type AccountUser = {
   id: string;
@@ -54,6 +56,7 @@ export default function AccountPage() {
       const loginData = (await loginRes.json()) as AuthResponse;
       if (loginRes.ok && loginData.user) {
         setUser(loginData.user);
+        void useHides.getState().load();
         setMessage("Signed in.");
         setPassword("");
         return;
@@ -71,6 +74,7 @@ export default function AccountPage() {
       const registerData = (await registerRes.json()) as AuthResponse;
       if (registerRes.ok && registerData.user) {
         setUser(registerData.user);
+        void useHides.getState().load();
         setMessage(registerData.message ?? "Account created.");
         setPassword("");
         return;
@@ -91,6 +95,7 @@ export default function AccountPage() {
   async function onLogout() {
     await fetch("/api/auth/logout", { method: "POST" });
     setUser(null);
+    void useHides.getState().load();
     setMessage("Signed out.");
   }
 
@@ -123,9 +128,23 @@ export default function AccountPage() {
                 {message}
               </p>
             )}
-            <Button type="button" variant="outline" onClick={() => void onLogout()}>
-              Sign out
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <Link
+                href="/account/schedule"
+                className="inline-flex h-8 items-center rounded-lg bg-[#167C80] px-3 text-sm font-semibold text-white hover:bg-[#126568]"
+              >
+                My schedule
+              </Link>
+              <Link
+                href="/hidden"
+                className="inline-flex h-8 items-center rounded-lg border px-3 text-sm font-medium text-[#167C80] hover:bg-[#E8F4F4]"
+              >
+                Hidden
+              </Link>
+              <Button type="button" variant="outline" onClick={() => void onLogout()}>
+                Sign out
+              </Button>
+            </div>
           </section>
         ) : (
           <form

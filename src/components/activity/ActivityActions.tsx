@@ -2,7 +2,10 @@
 
 import { Share2 } from "lucide-react";
 import { useState } from "react";
+import { HideButton } from "@/components/hide/HideButton";
+import { ReportButton } from "@/components/hide/ReportButton";
 import { Button } from "@/components/ui/button";
+import { HeartButton } from "@/components/ui/HeartButton";
 import type { Activity } from "@/lib/types";
 
 export function ActivityActions({
@@ -42,16 +45,27 @@ export function ActivityActions({
   return (
     <div className="flex flex-col items-end gap-1">
       <div className="flex gap-2">
+        <HeartButton
+          favouriteKey={`activity:${activity.id}`}
+          label={activity.name}
+        />
         <Button
           type="button"
           variant="outline"
           size="icon"
           aria-label="Share activity link"
           onClick={() => void onShare()}
-          className="border-[#D7E4E5]"
+          className="size-10 border-[#D7E4E5]"
         >
           <Share2 />
         </Button>
+        <HideButton
+          kind="activity"
+          itemId={activity.id}
+          organiserId={activity.organisationId}
+          organiserName={activity.organisationName}
+        />
+        <ReportButton kind="activity" itemId={activity.id} />
       </div>
       {shareNote && (
         <p className="text-xs font-medium text-[#167C80]" role="status">

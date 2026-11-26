@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Caveat, Inter } from "next/font/google";
+import { HideToaster } from "@/components/hide/HideToaster";
 import { PwaRegister } from "@/components/pwa/PwaRegister";
 import "./globals.css";
 
@@ -54,6 +55,7 @@ export default function RootLayout({
     >
       <body className="flex min-h-full flex-col font-sans text-[#14383A]">
         {children}
+        <HideToaster />
         <PwaRegister />
       </body>
     </html>

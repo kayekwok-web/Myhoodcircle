@@ -1,5 +1,5 @@
 import { ExternalLink, Globe, Map, Ticket, Info, Link2 } from "lucide-react";
-import { linkLabel } from "@/lib/links";
+import { SAFE_LINK_REL, linkLabel, safeHref } from "@/lib/links";
 import type { LinkType, UsefulLink } from "@/lib/types";
 
 function iconFor(type: LinkType) {
@@ -18,18 +18,21 @@ function iconFor(type: LinkType) {
 }
 
 export function UsefulLinks({ links }: { links: UsefulLink[] }) {
-  if (links.length === 0) return null;
+  const safeLinks = links
+    .map((link) => ({ link, href: safeHref(link.url) }))
+    .filter((entry): entry is { link: UsefulLink; href: string } => Boolean(entry.href));
+  if (safeLinks.length === 0) return null;
 
   return (
     <ul className="space-y-2">
-      {links.map((link) => {
+      {safeLinks.map(({ link, href }) => {
         const Icon = iconFor(link.type);
         return (
           <li key={link.id}>
             <a
-              href={link.url}
+              href={href}
               target="_blank"
-              rel="noopener noreferrer"
+              rel={SAFE_LINK_REL}
               className="flex items-center gap-3 rounded-xl border border-[#E3EEEE] bg-white px-3 py-3 text-[#14383A] transition hover:border-[#167C80]/50 hover:bg-[#F7FBFA]"
             >
               <span className="inline-flex size-9 items-center justify-center rounded-full bg-[#E8F4F4] text-[#167C80]">

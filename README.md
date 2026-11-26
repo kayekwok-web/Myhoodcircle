@@ -32,6 +32,20 @@ cp .env.example .env.local
 # MHC_SESSION_SECRET=   # sign account cookies (use a long random string in prod)
 # DATABASE_URL=         # omit locally to use in-memory PGlite
 # NEXT_PUBLIC_MAPBOX_TOKEN=  # optional; mock Norfolk locations otherwise
+# MHC_HIDE_WARNING_THRESHOLD=10  # hides before an organiser sees the warning
+# MHC_TESTER_SECRET=     # 24+ chars; unlocks the simulated viewer and drafts in production builds
+# MHC_TESTER_EMAILS=     # comma-separated emails allowed to view unpublished items
+```
+
+## Drafts, My schedule and safety
+
+- Activities and coupons can be saved as drafts. Drafts never appear in public lists, and a draft's page returns 404 except for an authorised tester.
+- `/account/schedule` (My schedule) shows Drafts, Upcoming and Past (grouped by year). Past own activities have a Reuse button that opens a prefilled create form with dates moved forward and no coupon link.
+- User-supplied links must be `http://` or `https://`. They are checked on write and again when rendered.
+- Tester access: with `MHC_TESTER_SECRET` unset, production builds deny the simulated viewer and all draft access. A tester sends the secret in the `x-mhc-tester` header and their email must be in `MHC_TESTER_EMAILS`. Never enabled on a hosted app.
+
+```bash
+npm test   # node --test, no extra dependencies
 ```
 
 ## Sample data

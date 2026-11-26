@@ -1,10 +1,12 @@
 import { createHash } from "node:crypto";
 import { sql } from "@/lib/db";
-import { expandOccurrences } from "@/lib/recurrence";
+import { safeHttpUrl } from "@/lib/links";
+import type { ActivityFormData } from "@/lib/activity-form";
+import { expandOccurrences, patternToRepeat } from "@/lib/recurrence";
 import type { Activity, Place, RecurrencePattern, UsefulLink } from "@/lib/types";
 
 /** Public org id — stable, not the raw user UUID. */
-function publicOrganisationId(ownerUserId: string): string {
+export function publicOrganisationId(ownerUserId: string): string {
   return `org-${createHash("sha256").update(ownerUserId).digest("hex").slice(0, 16)}`;
 }
 
@@ -60,24 +62,27 @@ export async function listPublishedUserActivities(): Promise<Activity[]> {
 
 export async function getUserActivityBySlugOrId(
   idOrSlug: string,
+  options: { includeUnpublished?: boolean } = {},
 ): Promise<Activity | undefined> {
   const rows = await sql<DbActivityRow>(
-    `select * from user_activities where id::text = $1 or slug = $1 limit 1`,
-    [idOrSlug],
+    `select * from user_activities
+     where (id::text = $1 or slug = $1) and ($2::boolean or published = true)
+     limit 1`,
+    [idOrSlug, Boolean(options.includeUnpublished)],
   );
   if (!rows[0]) return undefined;
   return hydrateActivity(rows[0]);
 }
 
 function sourceLinksFromUrl(url: string | null | undefined): UsefulLink[] {
-  const trimmed = url?.trim() ?? "";
-  if (!trimmed) return [];
+  const safe = safeHttpUrl(url);
+  if (!safe) return [];
   return [
     {
       id: "source",
       type: "event_website",
       label: "Source",
-      url: trimmed,
+      url: safe,
     },
   ];
 }
@@ -144,7 +149,7 @@ async function hydrateActivity(row: DbActivityRow): Promise<Activity> {
           },
         ],
     published: row.published,
-    status: "published",
+    status: row.published ? "published" : "draft",
   };
 }
 
@@ -163,9 +168,11 @@ export async function createUserActivity(input: {
   endsAt?: string | null;
   recurrence?: RecurrencePattern | null;
   recurrenceEndsOn?: string | null;
+  published?: boolean;
   pins: Array<{ label: string; description?: string; lat: number; lng: number }>;
 }): Promise<Activity> {
-  if (!input.pins.length) {
+  const published = input.published ?? true;
+  if (published && !input.pins.length) {
     throw new Error("Add at least one map pin.");
   }
   const slug = slugify(input.name);
@@ -174,7 +181,7 @@ export async function createUserActivity(input: {
       (slug, name, organisation_name, owner_user_id, keywords, suitable_for_text,
        description, price_text, source_url, age_min, age_max, starts_at, ends_at,
        recurrence, recurrence_ends_on, published)
-     values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,true)
+     values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)
      returning *`,
     [
       slug,
@@ -185,13 +192,14 @@ export async function createUserActivity(input: {
       input.suitableForText?.trim() || null,
       input.description?.trim() || "",
       input.priceText?.trim() || "",
-      input.sourceUrl?.trim() || "",
+      safeHttpUrl(input.sourceUrl) ?? "",
       input.ageMin ?? null,
       input.ageMax ?? null,
       input.startsAt || null,
       input.endsAt || null,
       input.recurrence ? JSON.stringify(input.recurrence) : null,
       input.recurrence ? input.recurrenceEndsOn || null : null,
+      published,
     ],
   );
   const activity = rows[0];
@@ -211,4 +219,162 @@ export async function createUserActivity(input: {
     );
   }
   return hydrateActivity(activity);
+}
+
+async function insertPins(
+  activityId: string,
+  pins: Array<{ label: string; description?: string; lat: number; lng: number }>,
+) {
+  let order = 0;
+  for (const pin of pins) {
+    await sql(
+      `insert into activity_pins (activity_id, label, description, lat, lng, sort_order)
+       values ($1,$2,$3,$4,$5,$6)`,
+      [
+        activityId,
+        pin.label.trim() || "Pin",
+        pin.description?.trim() || "",
+        pin.lat,
+        pin.lng,
+        order++,
+      ],
+    );
+  }
+}
+
+export type OwnActivityRecord = {
+  row: DbActivityRow;
+  pins: DbPinRow[];
+};
+
+/** Owner-scoped read (drafts included). Undefined unless the user owns it. */
+export async function getOwnActivityRecord(
+  idOrSlug: string,
+  ownerUserId: string,
+): Promise<OwnActivityRecord | undefined> {
+  const rows = await sql<DbActivityRow>(
+    `select * from user_activities
+     where (id::text = $1 or slug = $1) and owner_user_id = $2 limit 1`,
+    [idOrSlug, ownerUserId],
+  );
+  if (!rows[0]) return undefined;
+  const pins = await sql<DbPinRow>(
+    `select * from activity_pins where activity_id = $1 order by sort_order asc, created_at asc`,
+    [rows[0].id],
+  );
+  return { row: rows[0], pins };
+}
+
+export async function listOwnActivities(
+  ownerUserId: string,
+): Promise<Activity[]> {
+  const rows = await sql<DbActivityRow>(
+    `select * from user_activities where owner_user_id = $1 order by created_at desc`,
+    [ownerUserId],
+  );
+  const out: Activity[] = [];
+  for (const row of rows) {
+    const activity = await hydrateActivity(row);
+    // A draft with no start time has no real date; don't show the placeholder one.
+    out.push(row.starts_at ? activity : { ...activity, occurrences: [] });
+  }
+  return out;
+}
+
+export async function countOwnActivities(ownerUserId: string): Promise<number> {
+  const rows = await sql<{ n: string }>(
+    `select count(*)::text as n from user_activities where owner_user_id = $1`,
+    [ownerUserId],
+  );
+  return Number(rows[0]?.n ?? 0);
+}
+
+/** Updates the owner's activity and replaces its pins. Undefined if not theirs. */
+export async function updateUserActivity(
+  id: string,
+  ownerUserId: string,
+  input: {
+    name: string;
+    organisationName: string;
+    keywords: string[];
+    suitableForText: string;
+    description: string;
+    priceText: string;
+    sourceUrl: string;
+    ageMin: number | null;
+    ageMax: number | null;
+    startsAt: string | null;
+    endsAt: string | null;
+    recurrence: RecurrencePattern | null;
+    recurrenceEndsOn: string | null;
+    published: boolean;
+    pins: Array<{ label: string; description?: string; lat: number; lng: number }>;
+  },
+): Promise<Activity | undefined> {
+  const rows = await sql<DbActivityRow>(
+    `update user_activities set
+       name = $3, organisation_name = $4, keywords = $5, suitable_for_text = $6,
+       description = $7, price_text = $8, source_url = $9, age_min = $10, age_max = $11,
+       starts_at = $12, ends_at = $13, recurrence = $14, recurrence_ends_on = $15,
+       published = $16
+     where id::text = $1 and owner_user_id = $2
+     returning *`,
+    [
+      id,
+      ownerUserId,
+      input.name,
+      input.organisationName,
+      input.keywords,
+      input.suitableForText || null,
+      input.description,
+      input.priceText,
+      safeHttpUrl(input.sourceUrl) ?? "",
+      input.ageMin,
+      input.ageMax,
+      input.startsAt,
+      input.endsAt,
+      input.recurrence ? JSON.stringify(input.recurrence) : null,
+      input.recurrence ? input.recurrenceEndsOn : null,
+      input.published,
+    ],
+  );
+  const row = rows[0];
+  if (!row) return undefined;
+  await sql(`delete from activity_pins where activity_id = $1`, [row.id]);
+  await insertPins(row.id, input.pins);
+  return hydrateActivity(row);
+}
+
+/** Form prefill for the owner (also the template for "Reuse"). */
+export function activityFormFromRecord(
+  record: OwnActivityRecord,
+  user: { displayName: string; email: string },
+): ActivityFormData {
+  const { row, pins } = record;
+  const personal = user.displayName.trim() || user.email.split("@")[0] || "Neighbour";
+  const isPersonal = !row.organisation_name || row.organisation_name === personal;
+  const recurrence = (row.recurrence ?? null) as RecurrencePattern | null;
+  return {
+    name: row.name,
+    posterIdentity: isPersonal ? "personal" : "home_business",
+    businessName: isPersonal ? "" : row.organisation_name,
+    keywords: (row.keywords ?? []).join(", "),
+    suitableForText: row.suitable_for_text ?? "",
+    description: row.description ?? "",
+    priceText: row.price_text ?? "",
+    sourceUrl: safeHttpUrl(row.source_url) ?? "",
+    ageMin: row.age_min === null ? "" : String(row.age_min),
+    ageMax: row.age_max === null ? "" : String(row.age_max),
+    startsAt: row.starts_at ? new Date(row.starts_at).toISOString() : "",
+    endsAt: row.ends_at ? new Date(row.ends_at).toISOString() : "",
+    repeat: patternToRepeat(recurrence),
+    repeatUntil: row.recurrence_ends_on ?? "",
+    couponId: "",
+    pins: pins.map((p) => ({
+      label: p.label,
+      description: p.description,
+      lat: Number(p.lat),
+      lng: Number(p.lng),
+    })),
+  };
 }

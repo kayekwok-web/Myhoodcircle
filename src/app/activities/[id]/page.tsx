@@ -3,15 +3,24 @@ import { notFound } from "next/navigation";
 import { ActivityDetail } from "@/components/activity/ActivityDetail";
 import { AppShell } from "@/components/layout/AppShell";
 import { resolveRelatedCoupon } from "@/lib/coupon-links";
-import { activities, activityPath, categoryName, couponPath } from "@/lib/data";
+import { activityPath, categoryName, couponPath } from "@/lib/data";
 import { formatOccurrenceLabel } from "@/lib/filters";
 import { resolveActivity } from "@/lib/resolve-activity";
+import { currentViewerIsTester } from "@/lib/tester-view";
+import { getUserActivityBySlugOrId } from "@/lib/user-activities";
 
-export function generateStaticParams() {
-  return activities
-    .filter((a) => a.published)
-    .flatMap((a) => [{ id: a.slug }, { id: a.id }]);
+/** Published activities for everyone; drafts only for authorised testers. */
+async function loadViewable(id: string) {
+  const found = await resolveActivity(id);
+  if (found?.published) return found;
+  if (await currentViewerIsTester()) {
+    return getUserActivityBySlugOrId(id, { includeUnpublished: true });
+  }
+  return undefined;
 }
+
+/** Drafts are visible to authorised testers, so these pages are rendered per request. */
+export const dynamic = "force-dynamic";
 
 export async function generateMetadata({
   params,
@@ -19,8 +28,8 @@ export async function generateMetadata({
   params: Promise<{ id: string }>;
 }): Promise<Metadata> {
   const { id } = await params;
-  const activity = await resolveActivity(id);
-  if (!activity || !activity.published) {
+  const activity = await loadViewable(id);
+  if (!activity) {
     return { title: "Activity not found" };
   }
   const when = formatOccurrenceLabel(activity);
@@ -49,7 +58,9 @@ export async function generateMetadata({
       type: "website",
       url: path,
     },
-    robots: { index: true, follow: true },
+    robots: activity.published
+      ? { index: true, follow: true }
+      : { index: false, follow: false },
   };
 }
 
@@ -59,8 +70,8 @@ export default async function ActivityByIdOrSlugPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const activity = await resolveActivity(id);
-  if (!activity || !activity.published) notFound();
+  const activity = await loadViewable(id);
+  if (!activity) notFound();
 
   const coupon = await resolveRelatedCoupon(activity);
   return (

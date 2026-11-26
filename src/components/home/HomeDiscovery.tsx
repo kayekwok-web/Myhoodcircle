@@ -14,7 +14,9 @@ import { activities as seedActivities, coupons } from "@/lib/data";
 import { createDefaultFilters, filterActivities } from "@/lib/filters";
 import { selectHomeActivities } from "@/lib/home-selection";
 import { localBuzzPosts, sortLocalBuzzNearest } from "@/lib/local-buzz";
+import { isActivityHidden, isCouponHidden } from "@/lib/hides";
 import type { Activity, Coupon } from "@/lib/types";
+import { useHiddenKeys } from "@/store/hides";
 import { filterCoupons, useCouponFilters } from "@/store/coupon-filters";
 import { useDiscoveryFilters } from "@/store/discovery-filters";
 import { useUiState } from "@/store/ui-state";
@@ -45,6 +47,7 @@ export function HomeDiscovery({
   );
   const [userActivities, setUserActivities] = useState<Activity[]>([]);
   const [userCoupons, setUserCoupons] = useState<Coupon[]>([]);
+  const hidden = useHiddenKeys();
 
   const ready = useSyncExternalStore(
     emptySubscribe,
@@ -90,8 +93,10 @@ export function HomeDiscovery({
 
   const allActivities = useMemo(() => {
     const ids = new Set(seedActivities.map((a) => a.id));
-    return [...seedActivities, ...userActivities.filter((a) => !ids.has(a.id))];
-  }, [userActivities]);
+    return [...seedActivities, ...userActivities.filter((a) => !ids.has(a.id))].filter(
+      (a) => !isActivityHidden(hidden, a),
+    );
+  }, [userActivities, hidden]);
 
   const results = useMemo(() => {
     if (!ready) {
@@ -111,8 +116,12 @@ export function HomeDiscovery({
     mode === "home" && results.length > homeActivities.length;
 
   const couponResults = useMemo(
-    () => filterCoupons([...coupons, ...userCoupons], couponFilters),
-    [couponFilters, userCoupons],
+    () =>
+      filterCoupons(
+        [...coupons, ...userCoupons].filter((c) => !isCouponHidden(hidden, c)),
+        couponFilters,
+      ),
+    [couponFilters, userCoupons, hidden],
   );
   const homeCoupons = couponResults.slice(0, HOME_COUPON_PREVIEW);
   const hasMoreCoupons =

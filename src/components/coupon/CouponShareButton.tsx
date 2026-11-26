@@ -42,7 +42,7 @@ export function CouponShareButton({
         size="icon"
         aria-label="Share coupon link"
         onClick={() => void onShare()}
-        className="border-[#D7E4E5]"
+        className="size-10 border-[#D7E4E5]"
       >
         <Share2 />
       </Button>

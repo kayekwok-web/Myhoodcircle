@@ -5,18 +5,22 @@ import {
   ExternalContentViewer,
   useExternalViewer,
 } from "@/components/viewer/ExternalContentViewer";
-import { linkLabel } from "@/lib/links";
+import { linkLabel, safeHttpUrl } from "@/lib/links";
 import type { UsefulLink } from "@/lib/types";
 
 export function ActivitySourcePanel({
   activityName,
   organisationName,
-  links,
+  links: allLinks,
 }: {
   activityName: string;
   organisationName: string;
   links: UsefulLink[];
 }) {
+  const links = allLinks.flatMap((link) => {
+    const url = safeHttpUrl(link.url);
+    return url ? [{ ...link, url }] : [];
+  });
   const viewer = useExternalViewer();
   const primary =
     links.find((l) => l.type === "event_website") ??

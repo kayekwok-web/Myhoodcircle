@@ -140,6 +140,8 @@ export interface Coupon {
   slug: string;
   /** Set for coupons whose merchant has a profile page. */
   organiserSlug?: string;
+  /** Stable organiser id (same as the organiser's activities for posted content). */
+  organiserId?: string;
   title: string;
   merchantName: string;
   offer: string;
@@ -147,6 +149,8 @@ export interface Coupon {
   distanceMiles?: number;
   /** The one activity this coupon belongs to (activity id). */
   activityId?: string;
+  /** True for an unpublished draft (owner and testers only). */
+  draft?: boolean;
 }
 
 /** Feel-good Local Buzz story with a place for nearest→farthest sort. */

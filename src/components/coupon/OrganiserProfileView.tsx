@@ -4,16 +4,25 @@ import { ExternalLink } from "lucide-react";
 import { ActivityBackLink } from "@/components/activity/ActivityBackLink";
 import { CouponCard } from "@/components/coupon/CouponCard";
 import { HeartButton } from "@/components/ui/HeartButton";
-import { safeHttpUrl } from "@/lib/links";
-import {
-  MAX_ORGANISER_LINKS,
-  couponsByOrganiser,
-  type OrganiserProfile,
-} from "@/lib/organisers";
+import { SAFE_LINK_REL, safeHttpUrl } from "@/lib/links";
+import { OrganiserHideWarning } from "@/components/organiser/OrganiserHideWarning";
+import { isCouponHidden } from "@/lib/hides";
+import { MAX_ORGANISER_LINKS, type OrganiserProfile } from "@/lib/organisers";
+import type { Coupon } from "@/lib/types";
+import { useHiddenKeys } from "@/store/hides";
 
-export function OrganiserProfileView({ profile }: { profile: OrganiserProfile }) {
+export function OrganiserProfileView({
+  profile,
+  coupons,
+  hiddenBy,
+}: {
+  profile: OrganiserProfile;
+  coupons: Coupon[];
+  hiddenBy?: number | null;
+}) {
+  const hidden = useHiddenKeys();
   const today = new Date().toLocaleDateString("en-CA");
-  const all = couponsByOrganiser(profile.slug);
+  const all = coupons.filter((c) => !isCouponHidden(hidden, c));
   const isActive = (c: { validUntil?: string }) =>
     !c.validUntil || c.validUntil >= today;
   const profileCoupons = [...all.filter(isActive), ...all.filter((c) => !isActive(c))];
@@ -29,11 +38,15 @@ export function OrganiserProfileView({ profile }: { profile: OrganiserProfile })
         <HeartButton favouriteKey={`organiser:${profile.slug}`} label={profile.name} />
       </div>
 
+      {hiddenBy != null && <OrganiserHideWarning count={hiddenBy} />}
+
       <header className="space-y-2">
         <h1 className="font-[family-name:var(--font-display)] text-3xl font-bold leading-tight text-[#14383A]">
           {profile.name}
         </h1>
-        <p className="text-base text-[#4A5C5D]">{profile.bio}</p>
+        {profile.bio && (
+          <p className="text-base text-[#4A5C5D]">{profile.bio}</p>
+        )}
       </header>
 
       {links.length > 0 && (
@@ -47,7 +60,7 @@ export function OrganiserProfileView({ profile }: { profile: OrganiserProfile })
                 <a
                   href={l.href}
                   target="_blank"
-                  rel="noopener noreferrer"
+                  rel={SAFE_LINK_REL}
                   className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-[#167C80] px-4 text-sm font-semibold text-[#167C80] hover:bg-[#E8F4F4]"
                 >
                   {l.label}
