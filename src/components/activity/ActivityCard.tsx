@@ -53,7 +53,7 @@ export function ActivityCard({
   }
 
   return (
-    <article className="relative rounded-2xl border border-[#D7E4E5] bg-white/90 p-4 pb-12 shadow-[0_8px_24px_rgba(22,124,128,0.06)] transition hover:border-[#167C80]/40">
+    <article className="rounded-2xl border border-[#D7E4E5] bg-white/90 p-4 shadow-[0_8px_24px_rgba(22,124,128,0.06)] transition hover:border-[#167C80]/40">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
           <Link
@@ -96,39 +96,40 @@ export function ActivityCard({
         </p>
       )}
 
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 pr-12 text-sm">
-        <span className="text-[#4A5C5D]">
+      <div className="mt-3 flex items-center justify-between gap-3 text-sm">
+        <span className="min-w-0 text-[#4A5C5D]">
           {locationLabel(activity, where, distanceMiles ?? activity.distanceMiles)}
         </span>
-        {source && (
-          <a
-            href={source.url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1 font-medium text-[#167C80] hover:underline"
-          >
-            Source
-            <ExternalLink className="size-3.5" />
-          </a>
-        )}
+        <div className="flex shrink-0 items-center gap-3">
+          {source && (
+            <a
+              href={source.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 font-medium text-[#167C80] hover:underline"
+            >
+              Link
+              <ExternalLink className="size-3.5" />
+            </a>
+          )}
+          {mapPlace && (
+            <button
+              type="button"
+              data-testid={`maps-${activity.id}`}
+              aria-label={`Directions to ${activity.name}`}
+              title="Directions"
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                openMapsForPlace(mapPlace);
+              }}
+              className="inline-flex size-10 items-center justify-center rounded-full bg-[#167C80] text-white shadow-sm transition hover:bg-[#126568]"
+            >
+              <MapPinned className="size-5" />
+            </button>
+          )}
+        </div>
       </div>
-
-      {mapPlace && (
-        <button
-          type="button"
-          data-testid={`maps-${activity.id}`}
-          aria-label={`Directions to ${activity.name}`}
-          title="Directions"
-          onClick={(e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            openMapsForPlace(mapPlace);
-          }}
-          className="absolute bottom-3 right-3 inline-flex size-10 items-center justify-center rounded-full bg-[#167C80] text-white shadow-sm transition hover:bg-[#126568]"
-        >
-          <MapPinned className="size-5" />
-        </button>
-      )}
     </article>
   );
 }
