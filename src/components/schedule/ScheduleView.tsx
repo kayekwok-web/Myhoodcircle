@@ -400,23 +400,12 @@ export function ScheduleView() {
     <AppShell>
       <div className="mx-auto max-w-3xl space-y-6">
         <header className="space-y-2">
-          <Link href="/account" className="text-sm font-medium text-[#167C80] hover:underline">
-            ← Account
-          </Link>
           <h1 className="font-[family-name:var(--font-display)] text-3xl font-bold text-[#14383A]">
             My schedule
           </h1>
           <p className="text-sm text-[#5A6A6B]">
             Your drafts, what is coming up, and what you saved on this device.
           </p>
-          <div className="flex flex-wrap gap-2 pt-1">
-            <Link href="/activities/new" className={actionClass}>
-              New activity
-            </Link>
-            <Link href="/coupons/new" className={actionClass}>
-              New coupon
-            </Link>
-          </div>
         </header>
 
         <div className="space-y-3">

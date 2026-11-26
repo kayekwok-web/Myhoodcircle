@@ -3,6 +3,7 @@
 import { ExternalLink } from "lucide-react";
 import { ActivityBackLink } from "@/components/activity/ActivityBackLink";
 import { CouponCard } from "@/components/coupon/CouponCard";
+import { Avatar } from "@/components/ui/Avatar";
 import { HeartButton } from "@/components/ui/HeartButton";
 import { SAFE_LINK_REL, safeHttpUrl } from "@/lib/links";
 import { OrganiserHideWarning } from "@/components/organiser/OrganiserHideWarning";
@@ -40,13 +41,20 @@ export function OrganiserProfileView({
 
       {hiddenBy != null && <OrganiserHideWarning count={hiddenBy} />}
 
-      <header className="space-y-2">
-        <h1 className="font-[family-name:var(--font-display)] text-3xl font-bold leading-tight text-[#14383A]">
-          {profile.name}
-        </h1>
-        {profile.bio && (
-          <p className="text-base text-[#4A5C5D]">{profile.bio}</p>
+      <header className="flex items-start gap-4">
+        {profile.avatarUrl !== undefined && (
+          <Avatar name={profile.name} src={profile.avatarUrl} size={72} />
         )}
+        <div className="min-w-0 space-y-2">
+          <h1 className="break-words font-[family-name:var(--font-display)] text-3xl font-bold leading-tight text-[#14383A]">
+            {profile.name}
+          </h1>
+          {profile.bio && (
+            <p className="whitespace-pre-line break-words text-base text-[#4A5C5D]">
+              {profile.bio}
+            </p>
+          )}
+        </div>
       </header>
 
       {links.length > 0 && (

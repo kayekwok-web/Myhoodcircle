@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import bcrypt from "bcryptjs";
 import { SignJWT, jwtVerify } from "jose";
 import { sql } from "@/lib/db";
+import { MAX_DISPLAY_NAME, cleanName } from "@/lib/profile-input";
 
 const SESSION_COOKIE = "mhc_session";
 const SESSION_DAYS = 30;
@@ -145,7 +146,8 @@ export async function createUser(input: {
     [
       email,
       passwordHash,
-      input.displayName?.trim() || email.split("@")[0],
+      cleanName(input.displayName ?? "").slice(0, MAX_DISPLAY_NAME) ||
+      email.split("@")[0],
       input.postcode?.trim() || null,
       "user",
       null,
@@ -167,6 +169,31 @@ export async function authenticateUser(
   const row = rows[0];
   if (!row || !(await verifyPassword(password, row.password_hash))) return null;
   return rowToUser(row);
+}
+
+export const MIN_PASSWORD_LENGTH = 8;
+/** bcrypt ignores everything past 72 bytes, so longer passwords would be silently truncated. */
+export const MAX_PASSWORD_BYTES = 72;
+
+/** Sets a new password if the current one is correct. False when it isn't. */
+export async function changePassword(
+  userId: string,
+  currentPassword: string,
+  newPassword: string,
+): Promise<boolean> {
+  const rows = await sql<{ password_hash: string }>(
+    `select password_hash from users where id = $1 limit 1`,
+    [userId],
+  );
+  const row = rows[0];
+  if (!row || !(await verifyPassword(currentPassword, row.password_hash))) {
+    return false;
+  }
+  await sql(`update users set password_hash = $1 where id = $2`, [
+    await hashPassword(newPassword),
+    userId,
+  ]);
+  return true;
 }
 
 export async function setSessionCookie(user: SessionUser): Promise<void> {

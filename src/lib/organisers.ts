@@ -13,6 +13,7 @@ export interface OrganiserProfile {
   name: string;
   bio: string;
   links: OrganiserLink[];
+  avatarUrl?: string | null;
 }
 
 /**

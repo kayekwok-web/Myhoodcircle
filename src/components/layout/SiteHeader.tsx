@@ -1,6 +1,6 @@
 "use client";
 
-import { Menu, PenSquare, User, X } from "lucide-react";
+import { CalendarDays, Menu, PenSquare, User, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
@@ -15,12 +15,16 @@ const primaryNav = [
 ] as const;
 
 const utilityNav = [
+  { href: "/account/schedule", label: "My schedule", icon: CalendarDays },
   { href: "/account", label: "Account", icon: User },
   { href: "/post", label: "Post", icon: PenSquare },
 ] as const;
 
 function navActive(pathname: string, href: string) {
   if (href === "/") return pathname === "/";
+  if (href === "/account") {
+    return pathname === href || (pathname.startsWith(`${href}/`) && !pathname.startsWith("/account/schedule"));
+  }
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 

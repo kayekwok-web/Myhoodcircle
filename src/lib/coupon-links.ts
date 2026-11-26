@@ -12,6 +12,7 @@ import {
   publicOrganisationId,
   slugify,
 } from "@/lib/user-activities";
+import { getOrganiserProfileExtras } from "@/lib/profile";
 import type { Activity, Coupon } from "@/lib/types";
 
 export const MAX_COUPONS_PER_USER = 20;
@@ -240,8 +241,15 @@ export async function resolveOrganiser(
   );
   const mine = rows.filter((r) => publicOrganisationId(r.owner_user_id) === slug);
   if (mine.length === 0) return undefined;
+  const extras = await getOrganiserProfileExtras(mine[0].owner_user_id);
   return {
-    profile: { slug, name: mine[0].merchant_name, bio: "", links: [] },
+    profile: {
+      slug,
+      name: mine[0].merchant_name,
+      bio: extras.bio,
+      links: [],
+      avatarUrl: extras.avatarUrl,
+    },
     coupons: mine.map(toCoupon),
   };
 }

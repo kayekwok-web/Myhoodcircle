@@ -1,8 +1,10 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useState } from "react";
 import { AppShell } from "@/components/layout/AppShell";
+import { DeleteAccountSection } from "@/components/account/DeleteAccountSection";
+import { ProfileSection } from "@/components/account/ProfileSection";
+import { HiddenList } from "@/components/hide/HiddenList";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -31,6 +33,11 @@ export default function AccountPage() {
   const [user, setUser] = useState<AccountUser | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [passwordBusy, setPasswordBusy] = useState(false);
+  const [passwordError, setPasswordError] = useState<string | null>(null);
+  const [passwordMessage, setPasswordMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
 
@@ -92,6 +99,37 @@ export default function AccountPage() {
     }
   }
 
+  async function onChangePassword(e: React.FormEvent) {
+    e.preventDefault();
+    setPasswordBusy(true);
+    setPasswordError(null);
+    setPasswordMessage(null);
+    try {
+      const res = await fetch("/api/auth/password", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ currentPassword, newPassword }),
+      });
+      const data = (await res.json()) as { message?: string; error?: string };
+      if (!res.ok) {
+        setPasswordError(data.error ?? "Could not change the password.");
+        return;
+      }
+      setPasswordMessage(data.message ?? "Password changed.");
+      setCurrentPassword("");
+      setNewPassword("");
+    } catch {
+      setPasswordError("Could not reach the server.");
+    } finally {
+      setPasswordBusy(false);
+    }
+  }
+
+  function onDeleted() {
+    setUser(null);
+    setMessage("Your account has been deleted.");
+  }
+
   async function onLogout() {
     await fetch("/api/auth/logout", { method: "POST" });
     setUser(null);
@@ -114,38 +152,95 @@ export default function AccountPage() {
         {loading ? (
           <p className="text-sm text-[#5A6A6B]">Loading account…</p>
         ) : user ? (
-          <section className="space-y-4 rounded-2xl border border-[#E3EEEE] bg-white p-4">
-            <p className="text-sm text-[#5A6A6B]">Signed in as</p>
-            <p className="font-semibold text-[#14383A]">{user.email}</p>
-            {user.displayName && (
-              <p className="text-sm text-[#4A5C5D]">{user.displayName}</p>
-            )}
-            {user.postcode && (
-              <p className="text-sm text-[#4A5C5D]">Postcode: {user.postcode}</p>
-            )}
+          <div className="space-y-4">
+            <ProfileSection />
+
+            <section
+              aria-label="Email"
+              className="space-y-1 rounded-2xl border border-[#E3EEEE] bg-white p-4"
+            >
+              <p className="text-sm text-[#5A6A6B]">Signed in as</p>
+              <p className="font-semibold break-all text-[#14383A]">{user.email}</p>
+              <p className="pt-1 text-xs text-[#5A6A6B]">
+                The email comes from your Cursor sign-in and can&rsquo;t be changed here.
+              </p>
+            </section>
+
+            <section
+              aria-label="Change password"
+              className="rounded-2xl border border-[#E3EEEE] bg-white p-4"
+            >
+              <h2 className="font-semibold text-[#14383A]">Change password</h2>
+              <form onSubmit={(e) => void onChangePassword(e)} className="mt-3 space-y-3">
+                <div className="space-y-2">
+                  <Label htmlFor="current-password">Current password</Label>
+                  <Input
+                    id="current-password"
+                    type="password"
+                    autoComplete="current-password"
+                    required
+                    value={currentPassword}
+                    onChange={(e) => setCurrentPassword(e.target.value)}
+                    className="h-11 rounded-xl"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="new-password">New password</Label>
+                  <Input
+                    id="new-password"
+                    type="password"
+                    autoComplete="new-password"
+                    required
+                    minLength={8}
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    className="h-11 rounded-xl"
+                  />
+                  <p className="text-xs text-[#5A6A6B]">At least 8 characters.</p>
+                </div>
+                {passwordError && (
+                  <p className="text-sm text-red-600" role="alert">
+                    {passwordError}
+                  </p>
+                )}
+                {passwordMessage && (
+                  <p className="text-sm text-[#167C80]" role="status">
+                    {passwordMessage}
+                  </p>
+                )}
+                <Button
+                  type="submit"
+                  disabled={passwordBusy}
+                  className="h-11 bg-[#167C80] hover:bg-[#126568]"
+                >
+                  {passwordBusy ? "Saving…" : "Change password"}
+                </Button>
+              </form>
+            </section>
+
+            <section
+              aria-label="Hidden"
+              className="space-y-3 rounded-2xl border border-[#E3EEEE] bg-white p-4"
+            >
+              <div>
+                <h2 className="font-semibold text-[#14383A]">Hidden</h2>
+                <p className="text-xs text-[#5A6A6B]">
+                  Things you&rsquo;ve hidden. Only you can see this list.
+                </p>
+              </div>
+              <HiddenList />
+            </section>
+
             {message && (
               <p className="text-sm text-[#167C80]" role="status">
                 {message}
               </p>
             )}
-            <div className="flex flex-wrap gap-2">
-              <Link
-                href="/account/schedule"
-                className="inline-flex h-8 items-center rounded-lg bg-[#167C80] px-3 text-sm font-semibold text-white hover:bg-[#126568]"
-              >
-                My schedule
-              </Link>
-              <Link
-                href="/hidden"
-                className="inline-flex h-8 items-center rounded-lg border px-3 text-sm font-medium text-[#167C80] hover:bg-[#E8F4F4]"
-              >
-                Hidden
-              </Link>
-              <Button type="button" variant="outline" onClick={() => void onLogout()}>
-                Sign out
-              </Button>
-            </div>
-          </section>
+            <Button type="button" variant="outline" onClick={() => void onLogout()}>
+              Sign out
+            </Button>
+            <DeleteAccountSection onDeleted={onDeleted} />
+          </div>
         ) : (
           <form
             onSubmit={(e) => void onSubmit(e)}

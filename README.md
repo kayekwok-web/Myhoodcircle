@@ -48,6 +48,14 @@ cp .env.example .env.local
 npm test   # node --test, no extra dependencies
 ```
 
+## Account page
+
+Profile (display name up to 60 characters, bio up to 300, plain text only), photo, language, email (read-only, from the Cursor sign-in), change password, the Hidden list, sign out and delete account all live on `/account`. My schedule is its own header item.
+
+- Photos: PNG, JPEG or WebP, up to 2 MB, checked by content type and magic bytes (SVG is refused), resized to 256px WebP when `sharp` is available, stored in `user_avatars` and served from `/api/avatar/<random key>` with `nosniff` and a script-less CSP. Uploads are rate limited; initials show when there is no photo.
+- Language: English is the only language offered, because it is the only one the app has copy for.
+- Delete account: typed `DELETE` confirmation, then the profile, photo, hides, drafts, published activities and coupons are deleted (not anonymised). Other people's coupons linked to the deleted activities stay and become unlinked.
+
 ## Sample data
 
 Seeded activities and coupons (Cromer Carnival, Greening Wymondham Tree Trail, Saturday Art Club, Junior Football Coaching, Makers Market; two coupons) are demo content with placeholder source links. Replace or remove them in `src/lib/data.ts` before launch.
