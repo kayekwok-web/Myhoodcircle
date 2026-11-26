@@ -537,6 +537,8 @@ export const activities: Activity[] = [
 export const coupons: Coupon[] = [
   {
     id: "cpn-1",
+    slug: "hot-chocolate-for-1",
+    organiserSlug: "market-cross-cafe",
     title: "Hot chocolate for £1",
     merchantName: "Market Cross Café",
     offer: "Any size hot chocolate for £1 with MHC coupon",
@@ -545,6 +547,8 @@ export const coupons: Coupon[] = [
   },
   {
     id: "cpn-3",
+    slug: "10-off-trail-maps",
+    organiserSlug: "wymondham-heritage",
     title: "10% off trail maps",
     merchantName: "Wymondham Heritage",
     offer: "Show MHC for 10% off printed Tree Trail maps",
@@ -568,4 +572,12 @@ export function categoryName(id: string): string {
 function getNextSaturdayOffset(): number {
   const day = new Date().getDay();
   return day === 6 ? 0 : (6 - day + 7) % 7 || 7;
+}
+
+export function getCouponByIdOrSlug(idOrSlug: string): Coupon | undefined {
+  return coupons.find((c) => c.id === idOrSlug || c.slug === idOrSlug);
+}
+
+export function couponPath(coupon: Coupon): string {
+  return `/coupons/${coupon.slug}`;
 }

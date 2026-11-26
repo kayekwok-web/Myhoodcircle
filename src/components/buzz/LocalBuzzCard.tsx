@@ -1,17 +1,6 @@
 import { ExternalLink, Sparkles } from "lucide-react";
+import { safeHttpUrl } from "@/lib/links";
 import type { LocalBuzzPostWithDistance } from "@/lib/local-buzz";
-
-function safeHttpUrl(url: string): string | null {
-  try {
-    const parsed = new URL(url);
-    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
-      return null;
-    }
-    return parsed.toString();
-  } catch {
-    return null;
-  }
-}
 
 export function LocalBuzzCard({ post }: { post: LocalBuzzPostWithDistance }) {
   const href = safeHttpUrl(post.sourceUrl);

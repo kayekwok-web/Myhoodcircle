@@ -135,6 +135,8 @@ export interface Organisation {
 
 export interface Coupon {
   id: string;
+  slug: string;
+  organiserSlug: string;
   title: string;
   merchantName: string;
   offer: string;

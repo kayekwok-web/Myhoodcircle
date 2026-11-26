@@ -11,3 +11,15 @@ const defaults: Record<LinkType, string> = {
 export function linkLabel(link: UsefulLink): string {
   return link.label?.trim() || defaults[link.type];
 }
+
+export function safeHttpUrl(url: string): string | null {
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+      return null;
+    }
+    return parsed.toString();
+  } catch {
+    return null;
+  }
+}
