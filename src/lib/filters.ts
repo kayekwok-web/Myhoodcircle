@@ -169,6 +169,9 @@ export function filterActivities(
   );
 
   const filtered = published.filter((activity) => {
+    if (filters.organiser && activity.organisationId !== filters.organiser.id) {
+      return false;
+    }
     if (!matchesDateRange(activity, filters)) return false;
     if (!matchesTimeOfDay(activity, filters)) return false;
     if (
@@ -310,6 +313,7 @@ export function createDefaultFilters(now = new Date()): FilterState {
     more: [],
     keyword: "",
     where: defaultWhere,
+    organiser: null,
   };
 }
 

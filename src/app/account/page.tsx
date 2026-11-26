@@ -1,13 +1,10 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useState } from "react";
 import { AppShell } from "@/components/layout/AppShell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { activityPath } from "@/lib/data";
-import type { Activity } from "@/lib/types";
 
 type AccountUser = {
   id: string;
@@ -30,7 +27,6 @@ export default function AccountPage() {
   const [displayName, setDisplayName] = useState("");
   const [postcode, setPostcode] = useState("");
   const [user, setUser] = useState<AccountUser | null>(null);
-  const [mine, setMine] = useState<Activity[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -39,17 +35,7 @@ export default function AccountPage() {
   useEffect(() => {
     void fetch("/api/auth/me")
       .then((r) => r.json())
-      .then(async (data: { user: AccountUser | null }) => {
-        setUser(data.user);
-        if (data.user) {
-          const owned = await fetch("/api/activities/mine").then((r) =>
-            r.json(),
-          );
-          setMine((owned.activities as Activity[]) ?? []);
-        } else {
-          setMine([]);
-        }
-      })
+      .then((data: { user: AccountUser | null }) => setUser(data.user))
       .catch(() => setUser(null))
       .finally(() => setLoading(false));
   }, []);
@@ -117,8 +103,6 @@ export default function AccountPage() {
           </h1>
           <p className="mt-2 text-sm text-[#5A6A6B]">
             Your MHC account uses the verified email on your Cursor sign-in.
-            Anyone with an account can create activities — choose personal or
-            business identity when you post.
           </p>
         </header>
 
@@ -133,42 +117,6 @@ export default function AccountPage() {
             )}
             {user.postcode && (
               <p className="text-sm text-[#4A5C5D]">Postcode: {user.postcode}</p>
-            )}
-            <div className="flex flex-wrap gap-2">
-              <Link
-                href="/activities/new"
-                className="inline-flex h-10 items-center justify-center rounded-lg bg-[#167C80] px-4 text-sm font-medium text-white hover:bg-[#126568]"
-              >
-                Create an activity
-              </Link>
-            </div>
-            {mine.length > 0 && (
-              <div className="space-y-2 border-t border-[#E3EEEE] pt-4">
-                <p className="text-sm font-semibold text-[#14383A]">
-                  Your activities
-                </p>
-                <ul className="space-y-2">
-                  {mine.map((activity) => (
-                    <li
-                      key={activity.id}
-                      className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#F0F7F7] px-3 py-2 text-sm"
-                    >
-                      <Link
-                        href={activityPath(activity)}
-                        className="font-medium text-[#14383A] hover:text-[#167C80]"
-                      >
-                        {activity.name}
-                      </Link>
-                      <Link
-                        href={`/activities/${activity.id}/edit`}
-                        className="font-semibold text-[#167C80] hover:underline"
-                      >
-                        Edit
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </div>
             )}
             {message && (
               <p className="text-sm text-[#167C80]" role="status">

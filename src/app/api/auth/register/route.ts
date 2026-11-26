@@ -64,7 +64,7 @@ export async function POST(request: Request) {
       await setSessionCookie(user);
       return NextResponse.json({
         user,
-        message: "Account created — you can post activities any time.",
+        message: "Account created.",
       });
     } catch (error) {
       const message =

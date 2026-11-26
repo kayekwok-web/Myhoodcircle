@@ -16,10 +16,12 @@ export function ActivityCard({
   activity,
   where,
   distanceMiles,
+  onOrganiserClick,
 }: {
   activity: Activity & { distanceMiles?: number };
   where: SearchLocation | null;
   distanceMiles?: number;
+  onOrganiserClick?: (activity: Activity) => void;
 }) {
   const when = formatOccurrenceLabel(activity);
   const age = formatAgeLabel(activity);
@@ -62,11 +64,23 @@ export function ActivityCard({
           >
             {activity.name}
           </Link>
-          <p className="mt-0.5 text-sm text-[#5A6A6B]">
-            {activity.organisationName}
-          </p>
+          {onOrganiserClick ? (
+            <button
+              type="button"
+              data-testid={`organiser-${activity.id}`}
+              aria-label={`Show all activities by ${activity.organisationName}`}
+              onClick={() => onOrganiserClick(activity)}
+              className="flex min-h-8 w-fit items-center text-left text-xs text-[#5A6A6B] underline decoration-dotted underline-offset-2 hover:text-[#167C80]"
+            >
+              {activity.organisationName}
+            </button>
+          ) : (
+            <p className="mt-0.5 text-xs text-[#5A6A6B]">
+              {activity.organisationName}
+            </p>
+          )}
           {when && (
-            <p className="mt-1 text-sm font-medium text-[#167C80]">{when}</p>
+            <p className="mt-1 text-xs font-medium text-[#167C80]">{when}</p>
           )}
         </div>
         <div className="flex shrink-0 gap-1">
@@ -85,18 +99,18 @@ export function ActivityCard({
         </div>
       </div>
 
-      <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-sm text-[#4A5C5D]">
+      <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-[#4A5C5D]">
         {age && <span>{age}</span>}
         {repeat && <span>{repeat}</span>}
       </div>
 
       {activity.keywords.length > 0 && (
-        <p className="mt-2 text-sm text-[#5A6A6B]">
+        <p className="mt-2 text-xs text-[#5A6A6B]">
           {activity.keywords.join(" · ")}
         </p>
       )}
 
-      <div className="mt-3 flex items-center justify-between gap-3 text-sm">
+      <div className="mt-3 flex items-center justify-between gap-3 text-xs">
         <span className="min-w-0 text-[#4A5C5D]">
           {locationLabel(activity, where, distanceMiles ?? activity.distanceMiles)}
         </span>
@@ -106,7 +120,7 @@ export function ActivityCard({
               href={source.url}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 font-medium text-[#167C80] hover:underline"
+              className="inline-flex min-h-10 items-center gap-1 font-medium text-[#167C80] hover:underline"
             >
               Link
               <ExternalLink className="size-3.5" />

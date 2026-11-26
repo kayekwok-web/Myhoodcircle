@@ -182,4 +182,6 @@ export interface FilterState {
   more: AccessibilityTag[];
   keyword: string;
   where: SearchLocation | null;
+  /** Set by tapping an organiser name on a card. */
+  organiser?: { id: string; name: string } | null;
 }

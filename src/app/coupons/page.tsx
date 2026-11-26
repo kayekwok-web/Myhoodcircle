@@ -31,7 +31,7 @@ export default function CouponsPage() {
             <h1 className="font-[family-name:var(--font-display)] text-3xl font-bold text-[#14383A]">
               Coupons
             </h1>
-            <p className="mt-2 text-sm text-[#5A6A6B]">
+            <p className="mt-2 text-xs text-[#5A6A6B]">
               Nearby offers from local merchants
               {couponFilters.where
                 ? ` near ${couponFilters.where.label.split(",")[0]}`

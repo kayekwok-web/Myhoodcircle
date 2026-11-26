@@ -142,56 +142,6 @@ export async function searchOpenStreetMap(
     .filter((h): h is PlaceHit => h !== null);
 }
 
-export async function upsertSavedPlace(input: {
-  label: string;
-  lat: number;
-  lng: number;
-  kind?: string;
-  osmId?: string | null;
-  source?: "seed" | "osm" | "user";
-}): Promise<PlaceHit> {
-  const label = input.label.trim().slice(0, 200);
-  if (!label) throw new Error("Place name is required.");
-  if (!isValidCoords(input.lat, input.lng)) {
-    throw new Error("Invalid coordinates for place.");
-  }
-  const labelNorm = normaliseLabel(label);
-  const rows = await sql<SavedPlaceRow>(
-    `insert into saved_places (label, label_norm, lat, lng, kind, osm_id, source, last_used_at)
-     values ($1, $2, $3, $4, $5, $6, $7, now())
-     on conflict (label_norm) do update set
-       lat = excluded.lat,
-       lng = excluded.lng,
-       kind = excluded.kind,
-       osm_id = coalesce(excluded.osm_id, saved_places.osm_id),
-       last_used_at = now()
-     returning id, label, lat, lng, kind, osm_id, source`,
-    [
-      label,
-      labelNorm,
-      input.lat,
-      input.lng,
-      input.kind?.trim() || "place",
-      input.osmId ?? null,
-      input.source ?? "osm",
-    ],
-  );
-  return rowToHit(rows[0]);
-}
-
-export async function getSavedPlaceById(
-  id: string,
-): Promise<PlaceHit | undefined> {
-  const rows = await sql<SavedPlaceRow>(
-    `select id, label, lat, lng, kind, osm_id, source
-     from saved_places where id = $1 limit 1`,
-    [id],
-  );
-  if (!rows[0]) return undefined;
-  await sql(`update saved_places set last_used_at = now() where id = $1`, [id]);
-  return rowToHit(rows[0]);
-}
-
 /**
  * Search: DB first. If no local hits, query OSM.
  * Does not auto-save OSM hits — caller saves on pick.

@@ -79,34 +79,11 @@ export function PlaceSearchInput({
     };
   }, [value]);
 
-  async function pick(hit: PlaceSuggestion) {
+  function pick(hit: PlaceSuggestion) {
     setOpen(false);
     setHits([]);
     onChange(hit.label);
 
-    if (hit.source === "osm" || !hit.id) {
-      try {
-        const res = await fetch("/api/places", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({
-            label: hit.label,
-            lat: hit.lat,
-            lng: hit.lng,
-            kind: hit.kind,
-            osmId: hit.osmId,
-            source: hit.source === "user" ? "user" : "osm",
-          }),
-        });
-        const data = (await res.json()) as { place?: PlaceSuggestion };
-        if (res.ok && data.place) {
-          onSelect(data.place);
-          return;
-        }
-      } catch {
-        /* fall through with OSM coords */
-      }
-    }
     onSelect(hit);
   }
 
@@ -146,7 +123,7 @@ export function PlaceSearchInput({
                 role="option"
                 className="flex w-full flex-col rounded-lg px-3 py-2 text-left hover:bg-[#F0F7F7]"
                 onMouseDown={(e) => e.preventDefault()}
-                onClick={() => void pick(hit)}
+                onClick={() => pick(hit)}
               >
                 <span className="text-sm font-medium text-[#14383A]">
                   {hit.label}

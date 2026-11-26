@@ -1,5 +1,6 @@
 "use client";
 
+import { X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
@@ -42,7 +43,6 @@ export function HomeDiscovery({
   const [filterMode, setFilterMode] = useState<"activity" | "coupon">(
     "activity",
   );
-  const [activityPostOpen, setActivityPostOpen] = useState(false);
   const [userActivities, setUserActivities] = useState<Activity[]>([]);
 
   const ready = useSyncExternalStore(
@@ -85,8 +85,11 @@ export function HomeDiscovery({
   }, [filters, ready, allActivities]);
 
   const homeActivities = useMemo(
-    () => selectHomeActivities(results, HOME_ACTIVITY_PREVIEW),
-    [results],
+    () =>
+      filters.organiser
+        ? results.slice(0, HOME_ACTIVITY_PREVIEW)
+        : selectHomeActivities(results, HOME_ACTIVITY_PREVIEW),
+    [results, filters.organiser],
   );
   const hasMoreActivities =
     mode === "home" && results.length > homeActivities.length;
@@ -109,6 +112,31 @@ export function HomeDiscovery({
     setHomeScrollY(window.scrollY);
     setFilterMode("coupon");
     setFilterOpen(true);
+  }
+
+  function showOrganiser(activity: Activity) {
+    setFilters({
+      ...createDefaultFilters(),
+      dateStart: null,
+      dateEnd: null,
+      timeStartMinutes: null,
+      timeEndMinutes: null,
+      timePreset: null,
+      where: filters.where,
+      organiser: {
+        id: activity.organisationId,
+        name: activity.organisationName,
+      },
+    });
+    if (mode === "home") {
+      router.push("/activities");
+    } else {
+      window.scrollTo({ top: 0 });
+    }
+  }
+
+  function clearOrganiser() {
+    setFilters({ ...createDefaultFilters(), where: filters.where });
   }
 
   function rememberScroll() {
@@ -139,10 +167,22 @@ export function HomeDiscovery({
                 <h2 className="font-[family-name:var(--font-display)] text-xl font-bold text-[#14383A]">
                   Activities Near You
                 </h2>
-                <p className="text-sm text-[#6B7C7D]">
+                <p className="text-xs text-[#6B7C7D]">
                   {results.length} near{" "}
                   {filters.where?.label.split(",")[0] ?? "you"}
                 </p>
+                {filters.organiser && (
+                  <button
+                    type="button"
+                    data-testid="clear-organiser"
+                    aria-label={`Clear filter: ${filters.organiser.name}`}
+                    onClick={clearOrganiser}
+                    className="mt-2 inline-flex min-h-9 items-center gap-1.5 rounded-full bg-[#E8F4F4] px-3 text-sm font-semibold text-[#167C80] hover:bg-[#D7ECEC]"
+                  >
+                    By {filters.organiser.name}
+                    <X className="size-4" />
+                  </button>
+                )}
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <button
@@ -153,35 +193,6 @@ export function HomeDiscovery({
                 >
                   Filter
                 </button>
-                <div className="relative">
-                  <button
-                    type="button"
-                    data-testid="activity-post"
-                    className="min-h-11 rounded-full border border-[#167C80] bg-white px-4 text-sm font-semibold text-[#167C80] hover:bg-[#E8F4F4]"
-                    aria-expanded={activityPostOpen}
-                    aria-haspopup="menu"
-                    onClick={() => {
-                      setActivityPostOpen((open) => !open);
-                    }}
-                  >
-                    Post
-                  </button>
-                  {activityPostOpen && (
-                    <div
-                      role="menu"
-                      className="absolute right-0 z-10 mt-2 min-w-[13rem] rounded-xl border border-[#E3EEEE] bg-white p-1 shadow-sm"
-                    >
-                      <Link
-                        role="menuitem"
-                        href="/activities/new"
-                        className="block rounded-lg px-3 py-2.5 text-sm font-semibold text-[#14383A] hover:bg-[#F0F7F7]"
-                        onClick={() => setActivityPostOpen(false)}
-                      >
-                        Create an activity
-                      </Link>
-                    </div>
-                  )}
-                </div>
               </div>
             </div>
 
@@ -224,6 +235,7 @@ export function HomeDiscovery({
                         onKeyDownCapture={rememberScroll}
                       >
                         <ActivityCard
+                          onOrganiserClick={showOrganiser}
                           activity={activity}
                           where={filters.where}
                           distanceMiles={activity.distanceMiles}
@@ -240,6 +252,7 @@ export function HomeDiscovery({
                       onClickCapture={rememberScroll}
                     >
                       <ActivityCard
+                        onOrganiserClick={showOrganiser}
                         activity={activity}
                         where={filters.where}
                         distanceMiles={activity.distanceMiles}
@@ -252,6 +265,7 @@ export function HomeDiscovery({
               <div className="grid gap-3 lg:grid-cols-2">
                 {results.map((activity) => (
                   <ActivityCard
+                    onOrganiserClick={showOrganiser}
                     key={activity.id}
                     activity={activity}
                     where={filters.where}
@@ -270,7 +284,7 @@ export function HomeDiscovery({
                   <h2 className="font-[family-name:var(--font-display)] text-xl font-bold text-[#14383A]">
                     Coupons Near You
                   </h2>
-                  <p className="text-sm text-[#6B7C7D]">
+                  <p className="text-xs text-[#6B7C7D]">
                     {couponResults.length} near{" "}
                     {couponFilters.where?.label.split(",")[0] ?? "you"}
                   </p>
@@ -329,8 +343,8 @@ export function HomeDiscovery({
               <h2 className="font-[family-name:var(--font-display)] text-xl font-bold text-[#14383A]">
                 Local Buzz
               </h2>
-              <p className="text-sm text-[#6B7C7D]">
-                Feel-good stories · monthly UK vote · Christmas award
+              <p className="text-xs text-[#6B7C7D]">
+                Good news stories near you
               </p>
             </div>
             <div className="space-y-3">

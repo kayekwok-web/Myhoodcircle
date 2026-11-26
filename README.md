@@ -1,18 +1,19 @@
 # My Hood Circle (MHC)
 
-Search and post local activities that people already know about, plus an ongoing coupon list.
+Browse local activities that people already know about, an ongoing coupon list and Local Buzz good-news stories. Read-only for launch.
 
 MHC is not a social network, booking platform, or navigation app. Organiser source sites remain authoritative for full details.
 
 ## Dec 1 launch scope
 
-- **Activity feed** — search and filter activities; organisers sign in and post their own activity (name, times, age, price, description, source link, map pins) and can edit it later
+- **Activity feed** — search and filter activities (including by organiser); repeating activities show a repeat label. Nobody can post or edit activities in the app for launch
 - **Ongoing coupons** — a simple list of local merchant offers with keyword search; expired coupons drop off automatically
-- **Account** — Cursor-verified email + MHC password (postcode optional); needed only to post
+- **Local Buzz** — read-only list of posted good-news stories, nearest first
+- **Account** — Cursor-verified email + MHC password (postcode optional)
 - **PWA** — installable; an optional dismissible guide shows the right Add-to-Home-Screen steps for iPhone/iPad Safari, Android and desktop browsers
 - Share and Directions on activity cards; maps via Leaflet + OpenStreetMap
 
-Local Buzz, awards, likes/Saved, notifications, reports, promo banners and surprise coupons are removed from the app for launch. Their database tables from earlier migrations are left in place and unused.
+Awards and voting (including the Christmas award), likes/Saved, notifications, reports, promo banners and surprise coupons are removed from the app for launch. Their database tables from earlier migrations are left in place and unused.
 
 ## Run locally
 
@@ -32,11 +33,9 @@ cp .env.example .env.local
 # NEXT_PUBLIC_MAPBOX_TOKEN=  # optional; mock Norfolk locations otherwise
 ```
 
-Post flow: Account → Post → choose personal or business identity → details → drop pins → publish.
-
 ## Sample data
 
-Seeded activities and coupons (Cromer Carnival, Greening Wymondham Tree Trail, Saturday Art Club, Junior Football Coaching, Makers Market; two coupons) are demo content with placeholder source links. Replace or remove them in `src/lib/data.ts` before real organisers go live.
+Seeded activities and coupons (Cromer Carnival, Greening Wymondham Tree Trail, Saturday Art Club, Junior Football Coaching, Makers Market; two coupons) are demo content with placeholder source links. Replace or remove them in `src/lib/data.ts` before launch.
 
 ## Stack
 
