@@ -97,6 +97,7 @@ export function SearchPanel({ configured }: { configured: boolean }) {
                   <strong>{it.name}</strong>
                   <span className={`badge badge-${it.category}`}>{CATEGORY_LABELS[it.category as Category]}</span>
                   {it.outcome === "duplicate" ? <span className="badge">Already stored</span> : null}
+                  {it.outcome === "updated" ? <span className="badge">Already stored, event added</span> : null}
                 </div>
                 <div className="small email-cell">{it.contact || "No email found"}</div>
                 {it.event ? <div className="small">Event: {it.event}</div> : null}

@@ -9,7 +9,7 @@ import {
   type Incorporation,
   type Status,
 } from "./constants.ts";
-import { parseSocialUrl } from "./extract.ts";
+import { parseSocialUrl, registrableDomain } from "./extract.ts";
 import { isSocialHost, validatePublicUrl } from "./net-guard.ts";
 
 export type Contact = {
@@ -39,10 +39,39 @@ export type ContactInput = {
 
 export type IncorporationFields = { status: Incorporation; signals: string };
 
-export function dedupeKey(input: { category: Category; name: string; contact: string }): string {
+/** The account for social media links, otherwise the registrable domain. Empty when there is no usable link. */
+export function sourceKey(sourceUrl: string): string {
+  let url: URL;
+  try {
+    url = new URL(sourceUrl);
+  } catch {
+    return "";
+  }
+  const host = url.hostname.toLowerCase();
+  if (!host) return "";
+  if (isSocialHost(host)) return (parseSocialUrl(sourceUrl)?.label ?? host).toLowerCase();
+  return registrableDomain(host);
+}
+
+export function dedupeKey(input: { category: Category; name: string; contact: string; source_url?: string }): string {
   const contact = input.contact.trim().toLowerCase();
   if (contact) return `c:${contact}`;
-  return `n:${input.category}|${input.name.trim().toLowerCase()}`;
+  const name = input.name.trim().toLowerCase();
+  const source = sourceKey(input.source_url ?? "");
+  return source ? `n:${input.category}|${name}|${source}` : `n:${input.category}|${name}`;
+}
+
+const EVENT_MAX = 400;
+
+/** Adds a new event to the existing text. Skips repeats and never cuts an event in half. */
+export function appendEvent(existing: string, incoming: string): string {
+  const add = incoming.trim();
+  if (!add) return existing;
+  const current = existing.trim();
+  if (!current) return add.slice(0, EVENT_MAX);
+  if (current.toLowerCase().includes(add.toLowerCase())) return existing;
+  const joined = `${current}; ${add}`;
+  return joined.length <= EVENT_MAX ? joined : existing;
 }
 
 export class ValidationError extends Error {
@@ -112,6 +141,47 @@ export async function insertContact(
   return rows[0] ? { id: Number(rows[0].id) } : null;
 }
 
+export type SaveResult = { id: number; created: boolean; eventAdded: boolean };
+
+type ExistingRow = { id: string; event_description: string };
+
+async function findExisting(input: ContactInput): Promise<ExistingRow | null> {
+  const byKey = await sql<ExistingRow>("select id, event_description from contacts where dedupe_key = $1", [dedupeKey(input)]);
+  if (byKey[0]) return byKey[0];
+  if (input.contact.trim() !== "") return null;
+  const source = sourceKey(input.source_url);
+  if (!source) return null;
+  const sameName = await sql<ExistingRow & { source_url: string }>(
+    "select id, event_description, source_url from contacts where lower(btrim(name)) = $1 order by id",
+    [input.name.trim().toLowerCase()],
+  );
+  return sameName.find((row) => sourceKey(row.source_url) === source) ?? null;
+}
+
+async function mergeEvent(row: ExistingRow, input: ContactInput): Promise<SaveResult> {
+  const merged = appendEvent(row.event_description, input.event_description);
+  const changed = merged !== row.event_description;
+  if (changed) await sql("update contacts set event_description = $2, updated_at = now() where id = $1", [row.id, merged]);
+  return { id: Number(row.id), created: false, eventAdded: changed };
+}
+
+/**
+ * Saves a search result. A contact with the same email, or with no email but the same
+ * name from the same source, is not inserted again: its new event text is appended instead.
+ */
+export async function saveFoundContact(
+  input: ContactInput,
+  incorporation: IncorporationFields = { status: "unknown", signals: "" },
+): Promise<SaveResult> {
+  const existing = await findExisting(input);
+  if (existing) return mergeEvent(existing, input);
+  const inserted = await insertContact(input, incorporation);
+  if (inserted) return { id: inserted.id, created: true, eventAdded: false };
+  const raced = await findExisting(input);
+  if (raced) return mergeEvent(raced, input);
+  return { id: 0, created: false, eventAdded: false };
+}
+
 export async function updateContact(
   id: number,
   input: ContactInput,
@@ -168,7 +238,7 @@ export async function setCategory(id: number, category: Category): Promise<void>
   try {
     await sql(
       "update contacts set category=$2, contact=$3, dedupe_key=$4, corporate_confirmed=false, updated_at=now() where id=$1",
-      [id, category, contact, dedupeKey({ category, name: c.name, contact })],
+      [id, category, contact, dedupeKey({ category, name: c.name, contact, source_url: c.source_url })],
     );
   } catch (error) {
     if ((error as { code?: string }).code === "23505") {

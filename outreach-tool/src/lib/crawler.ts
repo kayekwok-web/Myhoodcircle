@@ -1,5 +1,5 @@
 import { sql } from "./db.ts";
-import { insertContact, type ContactInput, type IncorporationFields } from "./contacts.ts";
+import { saveFoundContact, type ContactInput, type IncorporationFields } from "./contacts.ts";
 import { detectIncorporation } from "./incorporation.ts";
 import { LIMITS } from "./constants.ts";
 import {
@@ -25,7 +25,7 @@ export type FoundItem = {
   note: string;
   incorporation: string;
   incorporationNote: string;
-  outcome: "added" | "duplicate";
+  outcome: "added" | "updated" | "duplicate";
 };
 
 export type SearchOutcome =
@@ -220,8 +220,8 @@ export async function runSearch(input: {
   for (const group of results) {
     for (const found of group ?? []) {
       const c = found.input;
-      const saved = await insertContact(c, found.incorporation);
-      if (saved) added++;
+      const saved = await saveFoundContact(c, found.incorporation);
+      if (saved.created) added++;
       items.push({
         name: c.name,
         category: c.category,
@@ -231,7 +231,7 @@ export async function runSearch(input: {
         note: c.notes,
         incorporation: found.incorporation.status,
         incorporationNote: found.incorporation.signals,
-        outcome: saved ? "added" : "duplicate",
+        outcome: saved.created ? "added" : saved.eventAdded ? "updated" : "duplicate",
       });
     }
   }
