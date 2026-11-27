@@ -1,11 +1,12 @@
 import Link from "next/link";
+import { SendQueue } from "@/components/SendQueue";
 import { CampaignEditor, type CampaignContact } from "@/components/CampaignEditor";
 import { currentViewer } from "@/lib/auth";
 import { evaluateEligibility, isValidEmail, normaliseEmail } from "@/lib/campaign-rules";
 import { CAMPAIGN_CATEGORY, CAMPAIGN_KEYS, CAMPAIGN_LABELS, sendPacing, type CampaignKey } from "@/lib/constants";
 import { listContacts } from "@/lib/contacts";
 import { getMailConfig } from "@/lib/mail-provider";
-import { capStatus } from "@/lib/sending";
+import { capStatus, queueStatus } from "@/lib/sending";
 import { suppressedSet } from "@/lib/suppression";
 import { getTemplate } from "@/lib/templates";
 
@@ -21,7 +22,7 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pa
   const viewer = await currentViewer();
   const config = getMailConfig();
   const pacing = sendPacing(config.mode);
-  const [template, caps] = await Promise.all([getTemplate(campaign), capStatus(config.mode)]);
+  const [template, caps, queue] = await Promise.all([getTemplate(campaign), capStatus(config.mode), queueStatus({ config })]);
 
   const { rows } = await listContacts({ category: CAMPAIGN_CATEGORY[campaign], page: 1, limit: 500 });
   const all = rows;
@@ -65,6 +66,8 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pa
           <strong>Live mode.</strong> Emails are really sent from {config.from}.
         </div>
       )}
+
+      <SendQueue initial={queue} gapMs={pacing.delayMs} batchSize={pacing.batchSize} />
 
       <div className="tabs" role="tablist" aria-label="Campaign">
         {CAMPAIGN_KEYS.map((k) => (

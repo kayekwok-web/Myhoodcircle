@@ -4,10 +4,10 @@ import { sql } from "../src/lib/db.ts";
 import { evaluateEligibility } from "../src/lib/campaign-rules.ts";
 import { LIMITS } from "../src/lib/constants.ts";
 import { getContactsByIds } from "../src/lib/contacts.ts";
-import { capStatus, previewRecipients, startRun, stepRun } from "../src/lib/sending.ts";
+import { capStatus, previewRecipients, startRun, stepQueue } from "../src/lib/sending.ts";
 import { isSuppressed, recordOptOut } from "../src/lib/suppression.ts";
 import { getTokenSecret, signToken, verifyToken } from "../src/lib/tokens.ts";
-import { makeContact } from "./helpers.ts";
+import { makeContact, openGate, resetQueue } from "./helpers.ts";
 
 const origin = "http://127.0.0.1:43200";
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -33,10 +33,11 @@ test("suppressed addresses are not eligible and are excluded from a run", async 
 test("an address suppressed after the run was queued is skipped at send time", async () => {
   const late = await makeContact("government", "info@late.gov.uk");
   const other = await makeContact("government", "info@other-late.gov.uk");
+  await resetQueue();
   const run = await startRun({ campaign: "A", ids: [late, other], subject: "Hello {{name}}", body: "Body", requestOrigin: origin });
   assert.equal(run.mode, "dry-run");
   await sql("insert into suppressions (email) values ('info@late.gov.uk') on conflict do nothing");
-  const progress = await stepRun(run.runId);
+  const progress = (await stepQueue()).runs.find((r) => r.runId === run.runId)!;
   assert.equal(progress.dryRun, 1);
   assert.equal(progress.skipped, 1);
   const log = await sql<{ recipient: string }>("select recipient from send_log where run_id = $1", [run.runId]);
@@ -58,18 +59,20 @@ test("category must match the campaign", async () => {
 });
 
 test("dry-run never changes contact status, and steps respect the batch delay and size", async () => {
+  await resetQueue();
   const ids: number[] = [];
   for (let i = 0; i < LIMITS.batchSize + 2; i++) ids.push(await makeContact("government", `info@batch${i}.gov.uk`));
   const run = await startRun({ campaign: "A", ids, subject: "Hi", body: "Body", requestOrigin: origin });
-  const first = await stepRun(run.runId);
-  assert.equal(first.done, LIMITS.batchSize);
-  assert.equal(first.status, "running");
-  const tooSoon = await stepRun(run.runId);
+  const first = await stepQueue();
+  assert.equal(first.runs.find((r) => r.runId === run.runId)!.done, LIMITS.batchSize);
+  assert.equal(first.active, true);
+  const tooSoon = await stepQueue();
   assert.ok(tooSoon.waitMs > 0);
-  assert.equal(tooSoon.done, LIMITS.batchSize);
-  await sql("update send_runs set last_step_at = now() - interval '1 minute' where id = $1", [run.runId]);
-  const second = await stepRun(run.runId);
-  assert.equal(second.status, "done");
+  assert.equal(tooSoon.runs.find((r) => r.runId === run.runId)!.done, LIMITS.batchSize);
+  await openGate();
+  const second = await stepQueue();
+  assert.equal(second.active, false);
+  assert.equal(second.runs.find((r) => r.runId === run.runId)!.status, "done");
   const contacts = await getContactsByIds(ids);
   assert.ok(contacts.every((c) => c.status === "new"));
   await wait(1);

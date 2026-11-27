@@ -108,14 +108,37 @@ export type RecipientPreview = {
 export async function previewRecipients(campaign: CampaignKey, ids: number[]): Promise<RecipientPreview> {
   const contacts = await getContactsByIds(ids);
   const suppressed = await suppressedSet(contacts.map((c) => c.contact).filter(isValidEmail));
+  const queued = await queuedContactIds();
   const eligible: RecipientPreview["eligible"] = [];
   const excluded: RecipientPreview["excluded"] = [];
   for (const c of contacts) {
+    if (queued.has(Number(c.id))) {
+      excluded.push({ id: c.id, name: c.name, reason: "Already waiting in the send queue." });
+      continue;
+    }
     const verdict = evaluateEligibility(c, campaign, suppressed.has(normaliseEmail(c.contact)));
     if (verdict.ok) eligible.push({ id: c.id, name: c.name, email: c.contact });
     else excluded.push({ id: c.id, name: c.name, reason: verdict.reason });
   }
   return { eligible, excluded };
+}
+
+/** Contacts that already have an email waiting in a run that is still sending. */
+async function queuedContactIds(): Promise<Set<number>> {
+  const rows = await sql<{ contact_id: string }>(
+    `select distinct q.contact_id from send_queue q join send_runs r on r.id = q.run_id
+     where q.state in ('queued', 'sending') and r.status = 'running'`,
+  );
+  return new Set(rows.map((r) => Number(r.contact_id)));
+}
+
+async function pendingCount(mode?: MailMode): Promise<number> {
+  const rows = await sql<{ n: string }>(
+    `select count(*) as n from send_queue q join send_runs r on r.id = q.run_id
+     where q.state in ('queued', 'sending') and r.status = 'running' and ($1::text is null or r.mode = $1)`,
+    [mode ?? null],
+  );
+  return Number(rows[0].n);
 }
 
 export async function startRun(input: {
@@ -124,9 +147,10 @@ export async function startRun(input: {
   subject: string;
   body: string;
   requestOrigin: string;
+  config?: MailConfig;
 }): Promise<{ runId: number; total: number; mode: MailMode }> {
   assertCampaignContent(input.campaign, input.subject, input.body);
-  const config = getMailConfig();
+  const config = input.config ?? getMailConfig();
   const ids = [...new Set(input.ids)];
   if (ids.length === 0) throw new RuleError("Select at least one contact.");
   if (ids.length > LIMITS.maxPerRun) {
@@ -135,9 +159,11 @@ export async function startRun(input: {
   const preview = await previewRecipients(input.campaign, ids);
   if (preview.eligible.length === 0) throw new RuleError("None of the selected contacts can be emailed.");
   const caps = await capStatus(config.mode);
-  if (preview.eligible.length > caps.remainingToday) {
+  const waiting = await pendingCount(config.mode);
+  const available = Math.max(0, caps.remainingToday - waiting);
+  if (preview.eligible.length > available) {
     throw new RuleError(
-      `The daily limit is ${caps.perDay} emails and ${caps.sentToday} have already been used today. ${caps.remainingToday} remain.`,
+      `The daily limit is ${caps.perDay} emails: ${caps.sentToday} already used today and ${waiting} still waiting in the send queue. ${available} remain.`,
     );
   }
   const run = await sql<{ id: string }>(
@@ -154,6 +180,7 @@ export async function startRun(input: {
 
 export type RunProgress = {
   runId: number;
+  campaign: CampaignKey;
   status: "running" | "done" | "cancelled";
   total: number;
   done: number;
@@ -162,13 +189,11 @@ export type RunProgress = {
   failed: number;
   skipped: number;
   mode: MailMode;
-  waitMs: number;
-  message: string;
 };
 
-export async function runProgress(runId: number, extra: Partial<RunProgress> = {}): Promise<RunProgress> {
-  const runs = await sql<{ status: RunProgress["status"]; total: number; mode: MailMode }>(
-    "select status, total, mode from send_runs where id = $1",
+export async function runProgress(runId: number): Promise<RunProgress> {
+  const runs = await sql<{ campaign: CampaignKey; status: RunProgress["status"]; total: number; mode: MailMode }>(
+    "select campaign, status, total, mode from send_runs where id = $1",
     [runId],
   );
   if (!runs[0]) throw new RuleError("Run not found.");
@@ -177,72 +202,161 @@ export async function runProgress(runId: number, extra: Partial<RunProgress> = {
     [runId],
   );
   const n = (s: string) => Number(counts.find((c) => c.state === s)?.n ?? 0);
-  const done = n("sent") + n("dry-run") + n("failed") + n("skipped");
   return {
     runId,
+    campaign: runs[0].campaign,
     status: runs[0].status,
     total: runs[0].total,
     mode: runs[0].mode,
-    done,
+    done: n("sent") + n("dry-run") + n("failed") + n("skipped"),
     sent: n("sent"),
     dryRun: n("dry-run"),
     failed: n("failed"),
     skipped: n("skipped"),
-    waitMs: 0,
-    message: "",
-    ...extra,
   };
 }
 
-/** Sends the next small batch of a run. The server enforces the delay between batches. */
-export async function stepRun(runId: number): Promise<RunProgress> {
-  const runs = await sql<{ campaign: CampaignKey; subject: string; body: string; mode: MailMode; base_url: string; status: string }>(
-    "select campaign, subject, body, mode, base_url, status from send_runs where id = $1",
-    [runId],
-  );
-  const run = runs[0];
-  if (!run) throw new RuleError("Run not found.");
-  if (run.status !== "running") return runProgress(runId);
+export type QueueProgress = {
+  mode: MailMode;
+  /** True while any running run still has an email waiting. */
+  active: boolean;
+  /** Emails still waiting across every running run. */
+  queued: number;
+  /** How long the page should wait before asking for the next step. */
+  waitMs: number;
+  message: string;
+  /** Runs that are still going, plus runs from the last 24 hours, newest first. */
+  runs: RunProgress[];
+};
 
-  const pacing = sendPacing(run.mode);
-  const gate = await sql<{ id: string }>(
-    `update send_runs set last_step_at = now()
-     where id = $1 and (last_step_at is null or last_step_at < now() - ($2::int * interval '1 millisecond'))
-     returning id`,
-    [runId, pacing.delayMs],
+export async function queueStatus(
+  options: { config?: MailConfig; waitMs?: number; message?: string } = {},
+): Promise<QueueProgress> {
+  const config = options.config ?? getMailConfig();
+  await finishEmptyRuns();
+  const ids = await sql<{ id: string }>(
+    `select id from send_runs where status = 'running' or created_at > now() - interval '1 day' order by id desc limit 20`,
   );
-  if (gate.length === 0) {
-    const gap = await sql<{ left: string }>(
-      `select greatest(0, $2::int - extract(epoch from (now() - last_step_at)) * 1000) as left from send_runs where id = $1`,
-      [runId, pacing.delayMs],
-    );
-    const left = Math.max(1, Math.ceil(Number(gap[0]?.left ?? pacing.delayMs)));
-    return runProgress(runId, { waitMs: left, message: "Waiting before the next send." });
+  const runs = await Promise.all(ids.map((r) => runProgress(Number(r.id))));
+  const queued = await pendingCount();
+  return {
+    mode: config.mode,
+    active: queued > 0,
+    queued,
+    waitMs: options.waitMs ?? 0,
+    message: options.message ?? "",
+    runs,
+  };
+}
+
+async function finishEmptyRuns(): Promise<void> {
+  await sql(
+    `update send_runs set status = 'done'
+     where status = 'running'
+       and not exists (select 1 from send_queue q where q.run_id = send_runs.id and q.state in ('queued', 'sending'))`,
+  );
+}
+
+async function cancelRunsFromOtherMode(mode: MailMode): Promise<boolean> {
+  const stale = await sql<{ id: string }>("select id from send_runs where status = 'running' and mode <> $1", [mode]);
+  if (stale.length === 0) return false;
+  await sql(
+    `update send_queue set state = 'skipped', detail = 'Run cancelled: sending mode changed', updated_at = now()
+     where state = 'queued' and run_id in (select id from send_runs where status = 'running' and mode <> $1)`,
+    [mode],
+  );
+  await sql("update send_runs set status = 'cancelled' where status = 'running' and mode <> $1", [mode]);
+  return true;
+}
+
+/**
+ * Takes the single send slot for this mode. One slot is shared by every run, so
+ * the gap holds however many campaigns are queued. The upsert is one atomic
+ * statement: only one caller can move the stored time forward per gap.
+ */
+async function takeSendSlot(mode: MailMode, gapMs: number): Promise<{ ok: true } | { ok: false; waitMs: number }> {
+  const key = `send_gate:${mode}`;
+  const taken = await sql(
+    `insert into app_settings (key, value) values ($1, now()::text)
+     on conflict (key) do update set value = now()::text
+     where app_settings.value::timestamptz <= now() - ($2::int * interval '1 millisecond')
+     returning key`,
+    [key, gapMs],
+  );
+  if (taken.length > 0) return { ok: true };
+  const left = await sql<{ left: string }>(
+    `select greatest(0, $2::int - extract(epoch from (now() - value::timestamptz)) * 1000) as left from app_settings where key = $1`,
+    [key, gapMs],
+  );
+  return { ok: false, waitMs: Math.max(1, Math.ceil(Number(left[0]?.left ?? gapMs))) };
+}
+
+type ClaimedItem = { id: string; run_id: string; contact_id: string; email: string };
+type RunTemplate = { campaign: CampaignKey; subject: string; body: string; base_url: string };
+
+/**
+ * Sends the next email from the one queue shared by every running run, oldest
+ * first, using the subject and body of the run that email belongs to. Live
+ * mode sends one email per step with the configured gap; dry-run keeps small
+ * quick batches. The page calls this in a loop.
+ */
+export async function stepQueue(options: { config?: MailConfig } = {}): Promise<QueueProgress> {
+  const config = options.config ?? getMailConfig();
+  const pacing = sendPacing(config.mode);
+
+  await sql(
+    `update send_queue set state = 'failed', detail = 'Interrupted before the result was recorded. Check the Send log before retrying.', updated_at = now()
+     where state = 'sending' and updated_at < now() - interval '2 minutes'`,
+  );
+
+  if (await cancelRunsFromOtherMode(config.mode)) {
+    return queueStatus({ config, message: "Runs started in a different sending mode were cancelled." });
   }
 
-  const config = getMailConfig();
-  if (config.mode !== run.mode) {
-    await sql("update send_runs set status = 'cancelled' where id = $1", [runId]);
+  if ((await capStatus(config.mode)).remainingToday <= 0) {
     await sql(
-      "update send_queue set state = 'skipped', detail = 'Run cancelled: sending mode changed', updated_at = now() where run_id = $1 and state = 'queued'",
-      [runId],
+      `update send_queue set state = 'skipped', detail = 'Daily send limit reached', updated_at = now()
+       where state = 'queued' and run_id in (select id from send_runs where status = 'running' and mode = $1)`,
+      [config.mode],
     );
-    return runProgress(runId, { message: "Run cancelled because the sending mode changed." });
+    return queueStatus({ config, message: "Daily send limit reached; remaining contacts were skipped." });
   }
 
-  const claimed = await sql<{ id: string; contact_id: string; email: string }>(
-    `update send_queue set state = 'sending', updated_at = now()
-     where id in (select id from send_queue where run_id = $1 and state = 'queued' order by id limit $2 for update skip locked)
-     returning id, contact_id, email`,
-    [runId, pacing.batchSize],
+  const waiting = await sql<{ n: string }>(
+    `select count(*) as n from send_queue q join send_runs r on r.id = q.run_id
+     where q.state = 'queued' and r.status = 'running' and r.mode = $1`,
+    [config.mode],
   );
+  if (Number(waiting[0].n) === 0) return queueStatus({ config });
+
+  const slot = await takeSendSlot(config.mode, pacing.delayMs);
+  if (!slot.ok) return queueStatus({ config, waitMs: slot.waitMs, message: "Waiting before the next send." });
+
+  const claimed = (
+    await sql<ClaimedItem>(
+      `update send_queue set state = 'sending', updated_at = now()
+       where id in (
+         select q.id from send_queue q join send_runs r on r.id = q.run_id
+         where q.state = 'queued' and r.status = 'running' and r.mode = $1
+         order by q.id limit $2 for update of q skip locked)
+       returning id, run_id, contact_id, email`,
+      [config.mode, pacing.batchSize],
+    )
+  ).sort((a, b) => Number(a.id) - Number(b.id));
 
   const secret = await getTokenSecret();
+  const templates = new Map<string, RunTemplate>();
   let capHit = false;
   for (const item of claimed) {
     const settle = (state: string, detail: string) =>
       sql("update send_queue set state = $2, detail = $3, updated_at = now() where id = $1", [item.id, state, detail]);
-    if (capHit || (await capStatus(run.mode)).remainingToday <= 0) {
+    let run = templates.get(item.run_id);
+    if (!run) {
+      const rows = await sql<RunTemplate>("select campaign, subject, body, base_url from send_runs where id = $1", [item.run_id]);
+      run = rows[0];
+      templates.set(item.run_id, run);
+    }
+    if (capHit || (await capStatus(config.mode)).remainingToday <= 0) {
       capHit = true;
       await settle("skipped", "Daily send limit reached");
       continue;
@@ -274,7 +388,7 @@ export async function stepRun(runId: number): Promise<RunProgress> {
       await settle("failed", error instanceof Error ? error.message : "Could not prepare email");
       continue;
     }
-    const outcome = await deliver(prepared, { kind: "campaign", runId, contactId: Number(contact.id), config });
+    const outcome = await deliver(prepared, { kind: "campaign", runId: Number(item.run_id), contactId: Number(contact.id), config });
     if (outcome.result === "sent") {
       await sql("update contacts set status = 'emailed', last_emailed_at = now(), updated_at = now() where id = $1", [contact.id]);
       await settle("sent", outcome.detail);
@@ -287,14 +401,10 @@ export async function stepRun(runId: number): Promise<RunProgress> {
     }
   }
 
-  const remaining = await sql<{ n: string }>(
-    "select count(*) as n from send_queue where run_id = $1 and state in ('queued', 'sending')",
-    [runId],
-  );
-  if (Number(remaining[0].n) === 0) await sql("update send_runs set status = 'done' where id = $1", [runId]);
-  return runProgress(runId, {
+  return queueStatus({
+    config,
     waitMs: pacing.delayMs,
-    message: capHit ? "Daily send limit reached; remaining contacts were skipped." : "",
+    message: capHit ? "Daily send limit reached; remaining contacts will be skipped." : "",
   });
 }
 

@@ -9,12 +9,12 @@ import {
   saveTemplateAction,
   setCorporateAction,
   startRunAction,
-  stepRunAction,
   testSendAction,
   type PreviewData,
 } from "@/app/actions";
 import type { CampaignKey } from "@/lib/constants";
-import type { RecipientPreview, RunProgress, CapStatus } from "@/lib/sending";
+import { QUEUE_KICK_EVENT } from "@/components/SendQueue";
+import type { RecipientPreview, CapStatus } from "@/lib/sending";
 import { CORPORATE_EXPLANATION, IncorporationBadge } from "@/components/ContactRow";
 import { INCORPORATION_EXPLANATION, type Incorporation } from "@/lib/constants";
 
@@ -47,8 +47,6 @@ type Props = {
 
 type Notice = { kind: "ok" | "error" | "info"; text: string } | null;
 
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-
 export function CampaignEditor(p: Props) {
   const router = useRouter();
   const [subject, setSubject] = useState(p.initialSubject);
@@ -58,7 +56,6 @@ export function CampaignEditor(p: Props) {
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [confirm, setConfirm] = useState<RecipientPreview | null>(null);
   const [confirmed, setConfirmed] = useState(false);
-  const [progress, setProgress] = useState<RunProgress | null>(null);
   const [running, setRunning] = useState(false);
   const [pending, start] = useTransition();
 
@@ -146,33 +143,20 @@ export function CampaignEditor(p: Props) {
     setRunning(true);
     setNotice(null);
     const started = await startRunAction(p.campaign, confirm.eligible.map((e) => e.id), subject, body);
-    if (!started.ok) {
-      setRunning(false);
-      return setNotice({ kind: "error", text: started.error });
-    }
-    const runId = (started as unknown as { runId: number }).runId;
-    let last: RunProgress | null = null;
-    for (let i = 0; i < 400; i++) {
-      const step = await stepRunAction(runId);
-      if (!step.ok) {
-        setNotice({ kind: "error", text: step.error });
-        break;
-      }
-      last = (step as unknown as { progress: RunProgress }).progress;
-      setProgress(last);
-      if (last.status !== "running") break;
-      await sleep(Math.max(last.waitMs, 500) + 200);
-    }
     setRunning(false);
+    if (!started.ok) return setNotice({ kind: "error", text: started.error });
+    const { total } = started as unknown as { total: number };
     setConfirm(null);
+    setConfirmed(false);
     setSelected(new Set());
     router.refresh();
-    if (last) {
-      setNotice({
-        kind: last.failed > 0 ? "error" : "ok",
-        text: `${dry ? "Dry-run finished" : "Run finished"}: ${dry ? last.dryRun : last.sent} ${dry ? "would be sent" : "sent"}, ${last.skipped} skipped, ${last.failed} failed. ${last.message}`.trim(),
-      });
-    }
+    window.dispatchEvent(new Event(QUEUE_KICK_EVENT));
+    setNotice({
+      kind: "ok",
+      text: `${total} email${total === 1 ? "" : "s"} added to the send queue for Campaign ${p.campaign}. ${
+        dry ? "Dry-run: nothing will be sent." : ""
+      } Watch progress in the Send queue at the top of the page. You can switch tabs and queue another campaign; everything shares one queue.`.replace(/\s+/g, " "),
+    });
   };
 
   const isGovernment = p.campaign === "A";
@@ -247,7 +231,7 @@ export function CampaignEditor(p: Props) {
             <p className="muted small">
               {eligible.length} of {p.contacts.length} can be emailed now. Limits: {p.caps.perRun} per run, {p.caps.perDay} per day ({p.caps.sentToday}{" "}
               used today), {p.batchSize === 1
-                ? `sent one at a time with a ${Math.round(p.batchDelayMs / 1000)} second gap (about ${Math.round(60000 / p.batchDelayMs)} a minute). Keep this tab open until the run finishes.`
+                ? `added to one send queue shared by every campaign, sent one at a time with a ${Math.round(p.batchDelayMs / 1000)} second gap (about ${Math.round(60000 / p.batchDelayMs)} a minute in total). Keep this page open until the queue finishes.`
                 : `sent in batches of ${p.batchSize} with a ${Math.round(p.batchDelayMs / 1000)} second pause.`}
             </p>
           </div>
@@ -364,17 +348,6 @@ export function CampaignEditor(p: Props) {
               I have checked the wording and the recipients, and I understand each email will include the identity footer and an unsubscribe link.
             </span>
           </label>
-          {progress ? (
-            <div className="stack-sm" role="status">
-              <div className="progress" aria-hidden="true">
-                <span style={{ width: `${progress.total ? Math.round((progress.done / progress.total) * 100) : 0}%` }} />
-              </div>
-              <div className="small">
-                {progress.done} of {progress.total} processed ({dry ? `${progress.dryRun} dry-run` : `${progress.sent} sent`}, {progress.skipped} skipped,{" "}
-                {progress.failed} failed)
-              </div>
-            </div>
-          ) : null}
           <div className="row">
             <button
               className={dry ? "btn btn-primary" : "btn btn-solid-danger"}
@@ -382,7 +355,7 @@ export function CampaignEditor(p: Props) {
               disabled={!confirmed || running || confirm.eligible.length === 0}
               onClick={onSend}
             >
-              {running ? "Working…" : dry ? `Run dry-run for ${confirm.eligible.length}` : `Send ${confirm.eligible.length} email${confirm.eligible.length === 1 ? "" : "s"}`}
+              {running ? "Adding…" : dry ? `Run dry-run for ${confirm.eligible.length}` : `Queue ${confirm.eligible.length} email${confirm.eligible.length === 1 ? "" : "s"} to send`}
             </button>
             <button className="btn" type="button" disabled={running} onClick={() => setConfirm(null)}>
               Cancel

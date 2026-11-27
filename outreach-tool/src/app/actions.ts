@@ -31,9 +31,10 @@ import {
   renderPreview,
   sendTestEmail,
   startRun,
-  stepRun,
+  queueStatus,
+  stepQueue,
   type RecipientPreview,
-  type RunProgress,
+  type QueueProgress,
 } from "@/lib/sending";
 import { resetTemplate, saveTemplate } from "@/lib/templates";
 
@@ -300,13 +301,22 @@ export async function startRunAction(
   }
 }
 
-export async function stepRunAction(runId: number): Promise<ActionResult<{ progress: RunProgress }>> {
+export async function stepQueueAction(): Promise<ActionResult<{ progress: QueueProgress }>> {
   if (!(await owner())) return NOT_AUTHORISED;
   try {
-    const progress = await stepRun(asId(runId));
+    const progress = await stepQueue();
     revalidatePath("/log");
     revalidatePath("/results");
     return { ok: true, progress };
+  } catch (error) {
+    return fail(error);
+  }
+}
+
+export async function queueStatusAction(): Promise<ActionResult<{ progress: QueueProgress }>> {
+  if (!(await owner())) return NOT_AUTHORISED;
+  try {
+    return { ok: true, progress: await queueStatus() };
   } catch (error) {
     return fail(error);
   }
