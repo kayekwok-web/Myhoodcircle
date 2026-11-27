@@ -49,6 +49,19 @@ export default function AccountPage() {
       .finally(() => setLoading(false));
   }, []);
 
+  useEffect(() => {
+    const reason = new URLSearchParams(window.location.search).get("google");
+    if (!reason) return;
+    const messages: Record<string, string> = {
+      denied: "Google sign-in was cancelled.",
+      state: "Google sign-in expired. Please try again.",
+      unverified: "Google did not confirm this email address.",
+      unconfigured: "Google sign-in is not set up yet.",
+      failed: "Could not sign in with Google.",
+    };
+    setError(messages[reason] ?? messages.failed);
+  }, []);
+
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
@@ -145,7 +158,7 @@ export default function AccountPage() {
             Account
           </h1>
           <p className="mt-2 text-sm text-[#5A6A6B]">
-            Your MHC account uses the verified email on your Cursor sign-in.
+            Sign in with Google, or with the verified email on your Cursor sign-in.
           </p>
         </header>
 
@@ -242,13 +255,21 @@ export default function AccountPage() {
             <DeleteAccountSection onDeleted={onDeleted} />
           </div>
         ) : (
+          <div className="space-y-4 rounded-2xl border border-[#E3EEEE] bg-white p-4">
+            <a
+              href="/api/auth/google"
+              className="inline-flex h-11 items-center justify-center rounded-xl border border-[#E3EEEE] bg-white px-4 text-sm font-semibold text-[#14383A]"
+            >
+              Continue with Google
+            </a>
+            <p className="text-center text-xs text-[#5A6A6B]">or</p>
           <form
             onSubmit={(e) => void onSubmit(e)}
-            className="space-y-4 rounded-2xl border border-[#E3EEEE] bg-white p-4"
+            className="space-y-4"
           >
             <p className="rounded-xl bg-[#E8F4F4] px-3 py-2 text-sm text-[#14383A]">
-              Email comes from your Cursor account automatically — you only set
-              a password for MHC.
+              Google sign-in uses the email Google has verified. Password
+              sign-in still uses the email on your Cursor account.
             </p>
             <div className="space-y-2">
               <Label htmlFor="password">Password</Label>
@@ -303,6 +324,7 @@ export default function AccountPage() {
               {busy ? "Please wait…" : "Continue"}
             </Button>
           </form>
+          </div>
         )}
       </div>
     </AppShell>

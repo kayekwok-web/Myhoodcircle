@@ -10,7 +10,7 @@ MHC is not a social network, booking platform, or navigation app. Organiser sour
 - **Ongoing coupons** — a simple list of local merchant offers with keyword search; expired coupons drop off automatically
 - **Post** — two choices: Create an activity (optionally attach one coupon) or Create a coupon (optionally link it to one activity). One activity, one coupon
 - **Local Buzz** — read-only list of posted good-news stories, nearest first
-- **Account** — Cursor-verified email + MHC password (postcode optional)
+- **Account** — Google sign-in, or Cursor-verified email + MHC password (postcode optional)
 - **PWA** — installable; an optional dismissible guide shows the right Add-to-Home-Screen steps for iPhone/iPad Safari, Android and desktop browsers
 - Share and Directions on activity cards; maps via Leaflet + OpenStreetMap
 
@@ -35,6 +35,9 @@ cp .env.example .env.local
 # MHC_HIDE_WARNING_THRESHOLD=10  # hides before an organiser sees the warning
 # MHC_TESTER_SECRET=     # 24+ chars; unlocks the simulated viewer and drafts in production builds
 # MHC_TESTER_EMAILS=     # comma-separated emails allowed to view unpublished items
+# GOOGLE_CLIENT_ID=      # Google OAuth web client ID. Never commit the secret.
+# GOOGLE_CLIENT_SECRET=
+# GOOGLE_REDIRECT_URI=https://myhoodcircle.com/api/auth/callback/google
 ```
 
 ## Drafts, My schedule and safety

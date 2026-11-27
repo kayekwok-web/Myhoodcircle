@@ -171,6 +171,35 @@ export async function authenticateUser(
   return rowToUser(row);
 }
 
+export async function findUserByEmail(email: string): Promise<SessionUser | null> {
+  const rows = await sql<UserRow>(
+    `select id, email, password_hash, display_name, postcode, role, org_domain, org_verified
+     from users where email = $1 limit 1`,
+    [email.trim().toLowerCase()],
+  );
+  return rows[0] ? rowToUser(rows[0]) : null;
+}
+
+/** Sign in a Google-verified mailbox. Creates the account when it is new. */
+export async function signInGoogleAccount(input: {
+  email: string;
+  name: string;
+}): Promise<SessionUser> {
+  const existing = await findUserByEmail(input.email);
+  if (existing) return existing;
+  try {
+    return await createUser({
+      email: input.email,
+      password: randomBytes(32).toString("base64url"),
+      displayName: input.name,
+    });
+  } catch (error) {
+    const again = await findUserByEmail(input.email);
+    if (again) return again;
+    throw error;
+  }
+}
+
 export const MIN_PASSWORD_LENGTH = 8;
 /** bcrypt ignores everything past 72 bytes, so longer passwords would be silently truncated. */
 export const MAX_PASSWORD_BYTES = 72;
