@@ -6,6 +6,7 @@ import {
   extractRoleEmails,
   findEventHint,
   guessCategory,
+  linkMentionsGovUk,
   pageTitle,
   parseSocialUrl,
   visibleText,
@@ -105,6 +106,21 @@ async function processHit(hit: SearchHit, wantEvents: boolean, deadline: number)
     const account = parseSocialUrl(hit.url);
     if (!account) return [];
     const display = title.split(/\s[|\-–—·]\s/)[0]?.trim() || account.handle;
+    if (linkMentionsGovUk(hit.url)) {
+      return [
+        {
+          input: {
+            category: "government",
+            name: display.slice(0, 160),
+            contact: "",
+            source_url: hit.url,
+            event_description: eventFromSnippet,
+            notes: `Classified as government because the link contains gov.uk. Account ${account.label} taken from the URL and search snippet only. The social media page was not opened, so no email was found. Add one manually if you find it.`,
+          },
+          incorporation: { status: "unknown", signals: "Link contains gov.uk. The social media page was not opened. Incorporation not assessed." },
+        },
+      ];
+    }
     return [
       {
         input: {

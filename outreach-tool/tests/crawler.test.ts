@@ -47,6 +47,30 @@ test("social results keep only the account name; internal URLs are never fetched
   assert.equal(stored.total, 1);
 });
 
+test("a social media result whose link contains gov.uk is saved as government with no contact email", async () => {
+  const govFacebook: SearchProvider = {
+    name: "brave",
+    async search() {
+      return [
+        { title: "Norfolk Council | Facebook", url: "https://www.facebook.com/NorfolkCouncil.gov.uk", snippet: "Winter fair on 14 December at the hall." },
+        { title: "Local Choir | Facebook", url: "https://www.facebook.com/LocalChoir", snippet: "" },
+      ];
+    },
+  };
+  const out = await runSearch({ scope: "Norfolk events", collect: "events", startIndex: 1, provider: govFacebook });
+  assert.ok(out.ok);
+  if (!out.ok) return;
+  const gov = out.items.find((i) => i.name === "Norfolk Council");
+  assert.equal(gov?.category, "government");
+  assert.equal(gov?.contact, "");
+  assert.match(gov?.note ?? "", /contains gov\.uk/);
+  assert.match(gov?.note ?? "", /not opened/);
+  assert.match(gov?.event ?? "", /Winter fair/);
+  const choir = out.items.find((i) => i.name === "Local Choir");
+  assert.equal(choir?.category, "social");
+  assert.equal(choir?.contact, "Facebook: @LocalChoir");
+});
+
 test("query builder keeps the scope and adds events only when asked", () => {
   assert.equal(buildQuery("London", ""), "London contact email");
   assert.equal(buildQuery("London", "note upcoming events"), "London contact email events");

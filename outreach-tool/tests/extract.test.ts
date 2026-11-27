@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { extractRoleEmails, findEventHint, guessCategory, isRoleLocalPart, parseSocialUrl, registrableDomain } from "../src/lib/extract.ts";
+import { extractRoleEmails, findEventHint, guessCategory, isRoleLocalPart, linkMentionsGovUk, parseSocialUrl, registrableDomain } from "../src/lib/extract.ts";
 
 const page = "https://www.example-council.gov.uk/contact";
 
@@ -46,6 +46,17 @@ test("social media URLs give an account name from the URL alone", () => {
   assert.equal(guessCategory("https://www.facebook.com/x", "x"), "social");
   assert.equal(guessCategory("https://www.norfolk.gov.uk/", "Norfolk"), "government");
   assert.equal(guessCategory("https://www.somecharity.org.uk/", "Some Charity"), "organisation");
+});
+
+test("a link containing gov.uk is government, even on a social media domain", () => {
+  assert.equal(linkMentionsGovUk("https://www.facebook.com/NorfolkCouncil.gov.uk"), true);
+  assert.equal(linkMentionsGovUk("https://www.facebook.com/l.php?u=https%3A%2F%2Fwww.norfolk.gov.uk%2Fevents"), true);
+  assert.equal(linkMentionsGovUk("https://www.norfolk.gov.uk/events"), true);
+  assert.equal(linkMentionsGovUk("https://www.facebook.com/dcmsgovuk"), false);
+  assert.equal(linkMentionsGovUk("https://www.facebook.com/notgov.uk.example"), false);
+  assert.equal(linkMentionsGovUk("https://example.org/page"), false);
+  assert.equal(guessCategory("https://www.facebook.com/NorfolkCouncil.gov.uk", "Norfolk"), "government");
+  assert.equal(guessCategory("https://www.facebook.com/dcmsgovuk", "DCMS"), "social");
 });
 
 test("event hints need an event word and a date", () => {

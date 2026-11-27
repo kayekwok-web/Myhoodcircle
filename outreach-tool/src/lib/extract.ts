@@ -232,7 +232,19 @@ export function parseSocialUrl(rawUrl: string): SocialAccount | null {
 
 export const GOV_HOST = /(\.gov\.uk|\.gov|\.gov\.scot|\.gov\.wales|\.police\.uk|\.nhs\.uk|\.mod\.uk|\.parliament\.uk)$/i;
 
+/** True when the link text itself contains gov.uk, for example on a social media web address. */
+export function linkMentionsGovUk(rawUrl: string): boolean {
+  let text = rawUrl;
+  try {
+    text = decodeURIComponent(rawUrl);
+  } catch {
+    text = rawUrl;
+  }
+  return /(^|[^a-z0-9-])gov\.uk(?![a-z0-9-])/i.test(text);
+}
+
 export function guessCategory(url: string, title: string): "government" | "organisation" | "social" {
+  if (linkMentionsGovUk(url)) return "government";
   try {
     const host = new URL(url).hostname;
     if (isSocialHost(host)) return "social";
