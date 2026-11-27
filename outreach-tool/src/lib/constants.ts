@@ -54,6 +54,9 @@ function intFromEnv(name: string, fallback: number, max: number): number {
   return Math.min(raw, max);
 }
 
+export const DEFAULT_SEND_GAP_SECONDS = 6;
+export const MAX_SEND_GAP_SECONDS = 300;
+
 export const LIMITS = {
   get maxPerRun() {
     return intFromEnv("OUTREACH_MAX_PER_RUN", 50, 200);
@@ -63,10 +66,19 @@ export const LIMITS = {
   },
   batchSize: 5,
   batchDelayMs: 3000,
+  get liveGapMs() {
+    return intFromEnv("OUTREACH_SEND_GAP_SECONDS", DEFAULT_SEND_GAP_SECONDS, MAX_SEND_GAP_SECONDS) * 1000;
+  },
   maxTestsPerDay: 10,
   maxSearchesPerDay: 60,
   maxContactsPerPage: 50,
 };
+
+/** Live sends go out one at a time with a fixed gap (default 6 s, about 10 a minute). Dry-runs keep the quick batches. */
+export function sendPacing(mode: "dry-run" | "live"): { batchSize: number; delayMs: number } {
+  if (mode === "live") return { batchSize: 1, delayMs: LIMITS.liveGapMs };
+  return { batchSize: LIMITS.batchSize, delayMs: LIMITS.batchDelayMs };
+}
 
 export const FOOTER_IDENTITY_LINE = "My Hood Circle is operated by Kit Kwok";
 export const FOOTER_COLOUR = "#6b7280";

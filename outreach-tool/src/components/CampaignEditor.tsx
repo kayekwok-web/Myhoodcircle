@@ -246,7 +246,9 @@ export function CampaignEditor(p: Props) {
             <h2>Recipients</h2>
             <p className="muted small">
               {eligible.length} of {p.contacts.length} can be emailed now. Limits: {p.caps.perRun} per run, {p.caps.perDay} per day ({p.caps.sentToday}{" "}
-              used today), sent in batches of {p.batchSize} with a {Math.round(p.batchDelayMs / 1000)} second pause.
+              used today), {p.batchSize === 1
+                ? `sent one at a time with a ${Math.round(p.batchDelayMs / 1000)} second gap (about ${Math.round(60000 / p.batchDelayMs)} a minute). Keep this tab open until the run finishes.`
+                : `sent in batches of ${p.batchSize} with a ${Math.round(p.batchDelayMs / 1000)} second pause.`}
             </p>
           </div>
           <div className="row">

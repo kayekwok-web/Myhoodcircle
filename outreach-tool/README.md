@@ -14,6 +14,8 @@ Private back-office app for the owner (kayekwok@gmail.com). Separate from the pu
 
 Optional: `OUTREACH_TOKEN_SECRET` (otherwise a random signing secret is stored in the database), `OUTREACH_MAX_PER_RUN`, `OUTREACH_MAX_PER_DAY`.
 
+`OUTREACH_SEND_GAP_SECONDS` sets the pause between live emails (whole seconds, 1 to 300, default 6, about 10 a minute). Live runs send one email at a time with this gap; dry-runs are not slowed. Keep the Campaigns tab open while a run is going.
+
 ## Local development
 
 ```

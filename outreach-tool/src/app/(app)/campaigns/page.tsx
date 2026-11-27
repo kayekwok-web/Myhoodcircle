@@ -2,7 +2,7 @@ import Link from "next/link";
 import { CampaignEditor, type CampaignContact } from "@/components/CampaignEditor";
 import { currentViewer } from "@/lib/auth";
 import { evaluateEligibility, isValidEmail, normaliseEmail } from "@/lib/campaign-rules";
-import { CAMPAIGN_CATEGORY, CAMPAIGN_KEYS, CAMPAIGN_LABELS, LIMITS, type CampaignKey } from "@/lib/constants";
+import { CAMPAIGN_CATEGORY, CAMPAIGN_KEYS, CAMPAIGN_LABELS, sendPacing, type CampaignKey } from "@/lib/constants";
 import { listContacts } from "@/lib/contacts";
 import { getMailConfig } from "@/lib/mail-provider";
 import { capStatus } from "@/lib/sending";
@@ -20,6 +20,7 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pa
   const campaign: CampaignKey = CAMPAIGN_KEYS.includes(raw as CampaignKey) ? (raw as CampaignKey) : "A";
   const viewer = await currentViewer();
   const config = getMailConfig();
+  const pacing = sendPacing(config.mode);
   const [template, caps] = await Promise.all([getTemplate(campaign), capStatus(config.mode)]);
 
   const { rows } = await listContacts({ category: CAMPAIGN_CATEGORY[campaign], page: 1, limit: 500 });
@@ -84,8 +85,8 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pa
         from={config.from}
         caps={caps}
         ownerEmail={viewer.ok ? viewer.viewer.email : ""}
-        batchSize={LIMITS.batchSize}
-        batchDelayMs={LIMITS.batchDelayMs}
+        batchSize={pacing.batchSize}
+        batchDelayMs={pacing.delayMs}
       />
     </div>
   );

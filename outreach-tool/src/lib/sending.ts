@@ -6,7 +6,7 @@ import {
   normaliseEmail,
   RuleError,
 } from "./campaign-rules.ts";
-import { CAMPAIGN_CATEGORY, LIMITS, OWNER_EMAIL, type CampaignKey } from "./constants.ts";
+import { CAMPAIGN_CATEGORY, LIMITS, OWNER_EMAIL, sendPacing, type CampaignKey } from "./constants.ts";
 import { getContactsByIds, type Contact } from "./contacts.ts";
 import { composeEmail, hasRequiredFooter, type PreparedEmail } from "./email-format.ts";
 import { getMailConfig, type MailConfig, type MailMode } from "./mail-provider.ts";
@@ -204,13 +204,21 @@ export async function stepRun(runId: number): Promise<RunProgress> {
   if (!run) throw new RuleError("Run not found.");
   if (run.status !== "running") return runProgress(runId);
 
+  const pacing = sendPacing(run.mode);
   const gate = await sql<{ id: string }>(
     `update send_runs set last_step_at = now()
      where id = $1 and (last_step_at is null or last_step_at < now() - ($2::int * interval '1 millisecond'))
      returning id`,
-    [runId, LIMITS.batchDelayMs],
+    [runId, pacing.delayMs],
   );
-  if (gate.length === 0) return runProgress(runId, { waitMs: LIMITS.batchDelayMs, message: "Waiting between batches." });
+  if (gate.length === 0) {
+    const gap = await sql<{ left: string }>(
+      `select greatest(0, $2::int - extract(epoch from (now() - last_step_at)) * 1000) as left from send_runs where id = $1`,
+      [runId, pacing.delayMs],
+    );
+    const left = Math.max(1, Math.ceil(Number(gap[0]?.left ?? pacing.delayMs)));
+    return runProgress(runId, { waitMs: left, message: "Waiting before the next send." });
+  }
 
   const config = getMailConfig();
   if (config.mode !== run.mode) {
@@ -226,7 +234,7 @@ export async function stepRun(runId: number): Promise<RunProgress> {
     `update send_queue set state = 'sending', updated_at = now()
      where id in (select id from send_queue where run_id = $1 and state = 'queued' order by id limit $2 for update skip locked)
      returning id, contact_id, email`,
-    [runId, LIMITS.batchSize],
+    [runId, pacing.batchSize],
   );
 
   const secret = await getTokenSecret();
@@ -285,7 +293,7 @@ export async function stepRun(runId: number): Promise<RunProgress> {
   );
   if (Number(remaining[0].n) === 0) await sql("update send_runs set status = 'done' where id = $1", [runId]);
   return runProgress(runId, {
-    waitMs: LIMITS.batchDelayMs,
+    waitMs: pacing.delayMs,
     message: capHit ? "Daily send limit reached; remaining contacts were skipped." : "",
   });
 }
