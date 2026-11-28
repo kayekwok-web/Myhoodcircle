@@ -12,7 +12,7 @@ export const HOW_IT_WORKS_REGISTER =
 
 /** Point 2. Hideable: leave it out of the saved body and it is not added back. */
 export const HOW_IT_WORKS_ADD_ORGANISATION =
-  "Then add your organisation using your work email address, at your {{gov_domain}}. Your domain is shown as your organization.";
+  "Then add your organisation using your work email address. Your domain (@{{gov_domain}}) is shown as your organisation.";
 
 /** Point 3. Always shown on a government email, even when point 2 is left out. */
 export const HOW_IT_WORKS_GOVERNMENT =
@@ -39,11 +39,15 @@ export function withHoodCircleName(text: string): string {
 export function withAgreedWording(body: string): string {
   let out = withHoodCircleName(body)
     .replace(/^([ \t]*(?:\d+[.)]|[-*•])?[ \t]*)Register with a person(?:al)? email address\b.*$/gim, `$1${HOW_IT_WORKS_REGISTER}`);
+  out = out.replace(
+    /^([ \t]*(?:\d+[.)]|[-*•])?[ \t]*)Then add your organi[sz]ation using your work email address\b[^\n]*\{\{\s*gov_domain\s*\}\}[^\n]*$/gim,
+    `$1${HOW_IT_WORKS_ADD_ORGANISATION}`,
+  );
   const individual = /[ \t]*Individual people can also post events\.?/gi;
   out = out.includes(HOW_IT_WORKS_REGISTER)
     ? out.replace(individual, "")
     : out.replace(individual, " Anyone is welcome to post events as well.");
-  return out.replace(/,?[ \t]*and the personal part of your email can be hidden\.?/gi, ".").replace(/\.\.+/g, ".");
+  return out.replace(/,?[ \t]*and the personal part of your email can be hidden\.?/gi, ".");
 }
 
 export function withAlwaysShownGovernmentLine(category: Category, body: string): string {

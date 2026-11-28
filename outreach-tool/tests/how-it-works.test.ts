@@ -30,7 +30,7 @@ test("how it works keeps the add-organisation point hideable and the government 
 test("the hideable-email wording is gone from the list and from older saved bodies", () => {
   assert.equal(
     HOW_IT_WORKS_ADD_ORGANISATION,
-    "Then add your organisation using your work email address, at your {{gov_domain}}. Your domain is shown as your organization.",
+    "Then add your organisation using your work email address. Your domain (@{{gov_domain}}) is shown as your organisation.",
   );
   const email = composeEmail({
     campaign: "A",
@@ -41,7 +41,7 @@ test("the hideable-email wording is gone from the list and from older saved bodi
     name: "Leeds",
     ...urls,
   });
-  assert.ok(email.text.includes("at your leeds.gov.uk. Your domain is shown as your organization.\n"));
+  assert.ok(email.text.includes("2. Then add your organisation using your work email address. Your domain (@leeds.gov.uk) is shown as your organisation.\n"));
   assert.equal(/can be hidden/i.test(email.text + email.html), false);
 });
 

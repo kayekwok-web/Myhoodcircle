@@ -163,7 +163,7 @@ export function composeEmail(input: {
     values.gov_domain = emailDomain(source) ?? "";
   }
   const subject = oneLine(withHoodCircleName(fillPlaceholders(input.subject, values)));
-  const typedBody = withAgreedWording(fillPlaceholders(input.body, values).replace(/\r\n/g, "\n"))
+  const typedBody = fillPlaceholders(withAgreedWording(input.body), values).replace(/\r\n/g, "\n")
     .split(CLOSING_LINE)
     .join("")
     .trim();
