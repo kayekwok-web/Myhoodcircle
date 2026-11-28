@@ -74,5 +74,8 @@ export function sendPacing(mode: "dry-run" | "live"): { batchSize: number; delay
 }
 
 export const FOOTER_IDENTITY_LINE = "My Hood Circle is operated by Kit Kwok";
+/** Stands in for the recipient's government address in previews and test sends. */
+export const EXAMPLE_GOV_EMAIL = "events@example.gov.uk";
+
 export const FOOTER_COLOUR = "#6b7280";
 export const FOOTER_FONT_SIZE_PX = 12;

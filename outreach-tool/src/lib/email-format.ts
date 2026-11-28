@@ -5,7 +5,8 @@ import {
   type CampaignKey,
   type Category,
 } from "./constants.ts";
-import { assertCampaignContent, RuleError } from "./campaign-rules.ts";
+import { assertCampaignContent, RuleError, usesPlaceholder } from "./campaign-rules.ts";
+import { emailDomain, govDomainBlocker } from "./email-domain.ts";
 
 export type PreparedEmail = {
   readonly __prepared: true;
@@ -32,8 +33,13 @@ export function oneLine(s: string): string {
   return s.replace(/[\r\n\u2028\u2029]+/g, " ").trim();
 }
 
-export function fillPlaceholders(text: string, name: string): string {
-  return text.replace(/\{\{\s*name\s*\}\}/gi, () => name);
+export type PlaceholderValues = { name: string; gov_domain?: string };
+
+export function fillPlaceholders(text: string, values: PlaceholderValues): string {
+  return text.replace(/\{\{\s*([a-z_]+)\s*\}\}/gi, (whole, key: string) => {
+    const value = (values as Record<string, string | undefined>)[key.toLowerCase()];
+    return value === undefined ? whole : value;
+  });
 }
 
 function linkify(escaped: string): string {
@@ -84,6 +90,8 @@ export function composeEmail(input: {
   body: string;
   to: string;
   name: string;
+  /** Address whose domain fills {{gov_domain}} when the email is only a preview or test. Defaults to `to`. */
+  domainEmail?: string;
   unsubscribeUrl: string;
   oneClickUrl: string;
 }): PreparedEmail {
@@ -95,9 +103,16 @@ export function composeEmail(input: {
     throw new RuleError("A real unsubscribe link is required on every email.");
   }
   const name = oneLine(input.name) || "your organisation";
-  const subject = oneLine(fillPlaceholders(input.subject, name));
-  const bodyText = fillPlaceholders(input.body, name).replace(/\r\n/g, "\n").trim();
-  const bodyHtml = bodyToHtml(fillPlaceholders(input.body, name));
+  const values: PlaceholderValues = { name };
+  if (usesPlaceholder(`${input.subject}\n${input.body}`, "gov_domain")) {
+    const source = input.domainEmail ?? input.to;
+    const blocked = govDomainBlocker(source);
+    if (blocked) throw new RuleError(blocked);
+    values.gov_domain = emailDomain(source) ?? "";
+  }
+  const subject = oneLine(fillPlaceholders(input.subject, values));
+  const bodyText = fillPlaceholders(input.body, values).replace(/\r\n/g, "\n").trim();
+  const bodyHtml = bodyToHtml(fillPlaceholders(input.body, values));
   const html = [
     `<!doctype html><html lang="en-GB"><body style="margin:0;padding:24px;background:#ffffff;font-family:Arial,Helvetica,sans-serif;font-size:15px;color:#111827">`,
     `<div style="max-width:560px">`,

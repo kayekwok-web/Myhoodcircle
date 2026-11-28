@@ -15,7 +15,14 @@ export function containsCouponOffer(text: string): boolean {
 }
 
 const PLACEHOLDER = /\{\{\s*([a-z_]+)\s*\}\}/gi;
-export const KNOWN_PLACEHOLDERS = new Set(["name"]);
+export const KNOWN_PLACEHOLDERS = new Set(["name", "gov_domain"]);
+
+export function usesPlaceholder(text: string, key: string): boolean {
+  for (const m of text.matchAll(PLACEHOLDER)) {
+    if (m[1].toLowerCase() === key) return true;
+  }
+  return false;
+}
 
 export function unknownPlaceholders(text: string): string[] {
   const bad = new Set<string>();
@@ -33,7 +40,7 @@ export function assertCampaignContent(target: Category, subject: string, body: s
   if (body.length > 8000) throw new RuleError("The body is too long (8,000 characters at most).");
   if (/[\r\n]/.test(subject)) throw new RuleError("The subject must be a single line.");
   const bad = unknownPlaceholders(`${subject}\n${body}`);
-  if (bad.length) throw new RuleError(`Unknown placeholder ${bad.join(", ")}. Only {{name}} is supported.`);
+  if (bad.length) throw new RuleError(`Unknown placeholder ${bad.join(", ")}. Supported placeholders: {{name}} and {{gov_domain}}.`);
   if (target === "government" && containsCouponOffer(`${subject}\n${body}`)) {
     throw new RuleError(
       "The coupon offer is for private organisations and charities only. Remove any coupon, voucher or two-months-free wording from the government campaign.",

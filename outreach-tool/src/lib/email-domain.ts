@@ -20,3 +20,17 @@ export function emailDomainType(email: string): EmailDomainType {
   if (GOV_HOST.test(domain)) return "government";
   return "other";
 }
+
+/**
+ * Why an address cannot receive an email that names a government domain ({{gov_domain}}),
+ * or null when it can. Used at review, at send time and when composing.
+ */
+export function govDomainBlocker(email: string): string | null {
+  const domain = emailDomain(email);
+  if (!domain) return "No valid email address.";
+  const type = emailDomainType(email);
+  if (type === "government") return null;
+  return type === "free-mail"
+    ? `Free-mail address (${domain}); this email refers to a government email domain.`
+    : `Not a government email domain (${domain}); this email refers to a government email domain.`;
+}

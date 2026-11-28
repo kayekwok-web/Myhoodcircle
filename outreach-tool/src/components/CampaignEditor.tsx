@@ -134,7 +134,7 @@ export function CampaignEditor(p: Props) {
 
   const onReview = () =>
     guarded(
-      () => previewRecipientsAction(p.campaign, [...selected]),
+      () => previewRecipientsAction(p.campaign, [...selected], subject, body),
       (r) => {
         if (!r.ok) return setNotice({ kind: "error", text: (r as { error: string }).error });
         const { eligible: e, excluded: x } = r as unknown as RecipientPreview & { ok: true };
@@ -172,7 +172,14 @@ export function CampaignEditor(p: Props) {
         <div>
           <h2>Wording</h2>
           <p className="muted small">
-            Use <code>{"{{name}}"}</code> to insert the organisation name.{" "}
+            Use <code>{"{{name}}"}</code> to insert the organisation name
+            {isGovernment ? (
+              <>
+                , and <code>{"{{gov_domain}}"}</code> for the domain of the government address each email goes to (the preview shows
+                example.gov.uk). Recipients without a government address are left out at review.
+              </>
+            ) : null}
+            .{" "}
             {isGovernment
               ? "Government departments post events free, permanently. The coupon offer is not allowed here and will be refused."
               : "Private organisations and charities get one free year if they register by 31 December 2026, then normal pricing. The coupon offer (two months free) belongs in this campaign only."}

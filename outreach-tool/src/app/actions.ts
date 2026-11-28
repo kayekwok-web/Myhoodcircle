@@ -343,10 +343,15 @@ export async function testSendAction(
   }
 }
 
-export async function previewRecipientsAction(campaign: string, ids: unknown): Promise<ActionResult<RecipientPreview>> {
+export async function previewRecipientsAction(
+  campaign: string,
+  ids: unknown,
+  subject: string,
+  body: string,
+): Promise<ActionResult<RecipientPreview>> {
   if (!(await owner())) return NOT_AUTHORISED;
   try {
-    const p = await previewRecipients(await asCampaign(campaign), asIds(ids));
+    const p = await previewRecipients(await asCampaign(campaign), asIds(ids), { subject: String(subject), body: String(body) });
     return { ok: true, ...p };
   } catch (error) {
     return fail(error);

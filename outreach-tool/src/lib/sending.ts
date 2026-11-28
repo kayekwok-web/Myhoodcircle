@@ -5,10 +5,12 @@ import {
   isValidEmail,
   normaliseEmail,
   RuleError,
+  usesPlaceholder,
 } from "./campaign-rules.ts";
-import { LIMITS, OWNER_EMAIL, sendPacing, type Category, type CampaignKey } from "./constants.ts";
+import { EXAMPLE_GOV_EMAIL, LIMITS, OWNER_EMAIL, sendPacing, type Category, type CampaignKey } from "./constants.ts";
 import { getCampaign } from "./campaigns.ts";
 import { getContactsByIds, type Contact } from "./contacts.ts";
+import { govDomainBlocker } from "./email-domain.ts";
 import { composeEmail, hasRequiredFooter, type PreparedEmail } from "./email-format.ts";
 import { getMailConfig, type MailConfig, type MailMode } from "./mail-provider.ts";
 import { isSuppressed, suppressedSet } from "./suppression.ts";
@@ -106,8 +108,13 @@ export type RecipientPreview = {
   excluded: { id: number; name: string; reason: string }[];
 };
 
-export async function previewRecipients(campaign: CampaignKey, ids: number[]): Promise<RecipientPreview> {
+export async function previewRecipients(
+  campaign: CampaignKey,
+  ids: number[],
+  template?: { subject: string; body: string },
+): Promise<RecipientPreview> {
   const { category: target } = await getCampaign(campaign);
+  const needsGovDomain = template ? usesPlaceholder(`${template.subject}\n${template.body}`, "gov_domain") : false;
   const contacts = await getContactsByIds(ids);
   const suppressed = await suppressedSet(contacts.map((c) => c.contact).filter(isValidEmail));
   const queued = await queuedContactIds();
@@ -119,8 +126,13 @@ export async function previewRecipients(campaign: CampaignKey, ids: number[]): P
       continue;
     }
     const verdict = evaluateEligibility(c, target, suppressed.has(normaliseEmail(c.contact)));
-    if (verdict.ok) eligible.push({ id: c.id, name: c.name, email: c.contact });
-    else excluded.push({ id: c.id, name: c.name, reason: verdict.reason });
+    if (!verdict.ok) {
+      excluded.push({ id: c.id, name: c.name, reason: verdict.reason });
+      continue;
+    }
+    const blocker = needsGovDomain ? govDomainBlocker(c.contact) : null;
+    if (blocker) excluded.push({ id: c.id, name: c.name, reason: blocker });
+    else eligible.push({ id: c.id, name: c.name, email: c.contact });
   }
   return { eligible, excluded };
 }
@@ -159,7 +171,7 @@ export async function startRun(input: {
   if (ids.length > LIMITS.maxPerRun) {
     throw new RuleError(`A single campaign run is limited to ${LIMITS.maxPerRun} contacts. Select fewer.`);
   }
-  const preview = await previewRecipients(campaign.key, ids);
+  const preview = await previewRecipients(campaign.key, ids, { subject: input.subject, body: input.body });
   if (preview.eligible.length === 0) throw new RuleError("None of the selected contacts can be emailed.");
   const caps = await capStatus(config.mode);
   const waiting = await pendingCount(config.mode);
@@ -382,6 +394,11 @@ export async function stepQueue(options: { config?: MailConfig } = {}): Promise<
       await settle("skipped", verdict.reason);
       continue;
     }
+    const blocker = usesPlaceholder(`${run.subject}\n${run.body}`, "gov_domain") ? govDomainBlocker(contact.contact) : null;
+    if (blocker) {
+      await settle("skipped", blocker);
+      continue;
+    }
     let prepared: PreparedEmail;
     try {
       const token = signToken({ e: normaliseEmail(contact.contact), c: Number(contact.id) }, secret);
@@ -445,6 +462,7 @@ export async function sendTestEmail(input: {
     body: input.body,
     to,
     name: "Example Organisation",
+    domainEmail: EXAMPLE_GOV_EMAIL,
     ...unsubscribeUrls(baseUrlFor(config, input.requestOrigin), token),
   });
   const outcome = await deliver(prepared, { kind: "test", runId: null, contactId: null, config });
@@ -466,6 +484,7 @@ export async function renderPreview(input: {
     body: input.body,
     to: input.to ?? "recipient@example.org",
     name: input.name?.trim() || "Example Organisation",
+    domainEmail: input.to ? undefined : EXAMPLE_GOV_EMAIL,
     unsubscribeUrl: "https://example.org/unsubscribe/preview-token",
     oneClickUrl: "https://example.org/api/unsubscribe/preview-token",
   });
