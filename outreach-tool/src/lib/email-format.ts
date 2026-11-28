@@ -113,15 +113,17 @@ export function signatureText(): string {
   ].join("\n");
 }
 
-const footerStyle = `margin:0;font-size:${FOOTER_FONT_SIZE_PX}px;line-height:1.5;color:${FOOTER_COLOUR}`;
+const footerCellStyle = `padding:0;font-size:${FOOTER_FONT_SIZE_PX}px;line-height:1.5;color:${FOOTER_COLOUR};vertical-align:top`;
 const footerLinkStyle = `color:${FOOTER_COLOUR};font-size:${FOOTER_FONT_SIZE_PX}px;line-height:1.5;text-decoration:underline`;
 
 export function footerHtml(unsubscribeUrl: string): string {
   return [
     `<div class="mhc-footer" style="margin-top:32px;padding-top:12px;border-top:1px solid #e5e7eb;font-size:${FOOTER_FONT_SIZE_PX}px;line-height:1.5;color:${FOOTER_COLOUR}">`,
-    `<p style="${footerStyle}"><a href="${escapeHtml(unsubscribeUrl)}" style="${footerLinkStyle}">Unsubscribe</a></p>`,
-    `<p style="${footerStyle};margin-top:6px"><a href="${escapeHtml(FOOTER_WEBSITE_URL)}" style="${footerLinkStyle}">${escapeHtml(FOOTER_WEBSITE_URL)}</a></p>`,
-    `<p style="${footerStyle};margin-top:6px">${escapeHtml(FOOTER_IDENTITY_LINE)}</p>`,
+    `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;border-collapse:collapse"><tr>`,
+    `<td align="left" style="${footerCellStyle};text-align:left;padding-right:8px;white-space:nowrap"><a href="${escapeHtml(unsubscribeUrl)}" style="${footerLinkStyle}">Unsubscribe</a></td>`,
+    `<td align="center" style="${footerCellStyle};text-align:center;padding:0 8px;white-space:nowrap"><a href="${escapeHtml(FOOTER_WEBSITE_URL)}" style="${footerLinkStyle}">${escapeHtml(FOOTER_WEBSITE_URL)}</a></td>`,
+    `<td align="right" style="${footerCellStyle};text-align:right;padding-left:8px">${escapeHtml(FOOTER_IDENTITY_LINE)}</td>`,
+    `</tr></table>`,
     `</div>`,
   ].join("\n");
 }

@@ -127,12 +127,13 @@ test("a plain closing line sits after the body and before the footer", () => {
   assert.equal(again.text.split(CLOSING_LINE).length - 1, 1);
 });
 
-test("footer name, website and unsubscribe are 11px grey, with no phone number", () => {
+test("footer name, website and unsubscribe are 11px grey on a single row, with no phone number", () => {
   const email = composeEmail({ campaign: "A", category: "government", subject: "Hi", body: "Body", to: "a@b.org", name: "X", ...urls });
   const tail = email.html.slice(email.html.indexOf("mhc-footer"));
-  assert.match(tail, /font-size:11px;line-height:1\.5;color:#6b7280;margin-top:6px">My Hood Circle is operated by Man Kit Kwok/);
-  assert.match(tail, /color:#6b7280;font-size:11px;line-height:1\.5;text-decoration:underline">https:\/\/myhoodcircle\.com/);
-  assert.match(tail, /color:#6b7280;font-size:11px;line-height:1\.5;text-decoration:underline">Unsubscribe/);
+  assert.match(tail, /<table role="presentation" width="100%"[^>]*><tr>/);
+  assert.match(tail, /<td align="left"[^>]*><a href="[^"]*" style="color:#6b7280;font-size:11px;line-height:1\.5;text-decoration:underline">Unsubscribe<\/a><\/td>/);
+  assert.match(tail, /<td align="center"[^>]*><a href="https:\/\/myhoodcircle\.com" style="color:#6b7280;font-size:11px;line-height:1\.5;text-decoration:underline">https:\/\/myhoodcircle\.com<\/a><\/td>/);
+  assert.match(tail, /<td align="right" style="padding:0;font-size:11px;line-height:1\.5;color:#6b7280;vertical-align:top;text-align:right;padding-left:8px">My Hood Circle is operated by Man Kit Kwok<\/td>/);
   assert.ok(email.text.includes(FOOTER_WEBSITE_URL));
   assert.ok(!/phone|tel:|\+44/i.test(tail));
 });
