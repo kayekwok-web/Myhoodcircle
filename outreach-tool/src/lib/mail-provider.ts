@@ -1,28 +1,21 @@
-import { readFile } from "node:fs/promises";
 import { SIGNATURE_LOGO_URL } from "./constants.ts";
 import type { PreparedEmail } from "./email-format.ts";
+import { SIGNATURE_LOGO_BASE64 } from "./signature-logo.ts";
 
 const LOGO_CONTENT_ID = "mhc-logo";
-const LOGO_FILE = new URL("../../assets/signature-logo.png", import.meta.url);
 
-/**
- * Embeds the signature logo in the message itself, so it shows even when the
- * public logo URL is unreachable. Falls back to the plain URL if the file is missing.
- */
-export async function withInlineLogo(html: string): Promise<{
+/** Embeds the signature logo in the message itself, so it shows even when the public logo URL is unreachable. */
+export function withInlineLogo(html: string): {
   html: string;
-  attachments: { filename: string; content: string; content_id: string }[];
-}> {
+  attachments: { filename: string; content: string; content_id: string; content_type: string }[];
+} {
   if (!html.includes(SIGNATURE_LOGO_URL)) return { html, attachments: [] };
-  try {
-    const content = (await readFile(LOGO_FILE)).toString("base64");
-    return {
-      html: html.split(SIGNATURE_LOGO_URL).join(`cid:${LOGO_CONTENT_ID}`),
-      attachments: [{ filename: "logo.png", content, content_id: LOGO_CONTENT_ID }],
-    };
-  } catch {
-    return { html, attachments: [] };
-  }
+  return {
+    html: html.split(SIGNATURE_LOGO_URL).join(`cid:${LOGO_CONTENT_ID}`),
+    attachments: [
+      { filename: "logo.png", content: SIGNATURE_LOGO_BASE64, content_id: LOGO_CONTENT_ID, content_type: "image/png" },
+    ],
+  };
 }
 
 export interface MailProvider {
@@ -44,7 +37,7 @@ export function resendProvider(apiKey: string): MailProvider {
   return {
     name: "resend",
     async send(email, from) {
-      const inline = await withInlineLogo(email.html);
+      const inline = withInlineLogo(email.html);
       const res = await fetch("https://api.resend.com/emails", {
         method: "POST",
         headers: { authorization: `Bearer ${apiKey}`, "content-type": "application/json" },
