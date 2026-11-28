@@ -33,7 +33,11 @@ export function resendProvider(apiKey: string): MailProvider {
         signal: AbortSignal.timeout(15_000),
         cache: "no-store",
       });
-      if (!res.ok) throw new Error(`Email provider returned HTTP ${res.status}`);
+      if (!res.ok) {
+        const err = (await res.json().catch(() => ({}))) as { message?: unknown; name?: unknown };
+        const reason = typeof err.message === "string" ? `: ${err.message}` : "";
+        throw new Error(`Email provider returned HTTP ${res.status}${reason}`);
+      }
       const data = (await res.json().catch(() => ({}))) as { id?: unknown };
       return { id: typeof data.id === "string" ? data.id : "" };
     },
