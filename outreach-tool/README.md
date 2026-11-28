@@ -29,12 +29,14 @@ Locally the data lives in an embedded Postgres (PGlite) under `data/`. Nothing i
 
 Campaigns live in the database. On the Campaigns page you can rename a campaign, edit its description, change who it is for (government department or private organisation or charity), and add more with "+ New campaign" (up to 26). Each campaign can only email contacts in its own target group, and government campaigns still refuse the coupon offer. A campaign's target group cannot be changed while it has emails waiting in the send queue. Campaigns cannot be deleted yet.
 
-## Next up: contact list upload
+## Contact list upload
 
-Planned, not built yet. It follows the campaign customization work.
+On a campaign tab, in the Recipients card above the list, "Add recipients from a file" takes a CSV or Excel (`.xlsx`) file.
 
-- Upload a contact list as a CSV file. The tool reads a category column from the file.
-- The user can filter the uploaded rows by category, for example only government department rows, or only private organisation rows.
-- Each filtered set is queued to its matching campaign. The match follows whatever campaigns exist, using each campaign's target group, so renamed and newly added campaigns work without changes.
-- Open questions for when it is built: what to do when several campaigns share a target group (ask which one), and how to treat rows with an unrecognised or empty category (skip and report them).
-- Uploaded rows must go through the same rules as everything else: duplicate merging, suppression, the corporate-address confirmation, and the per-run and daily caps. Social media rows are never emailed.
+- Columns (first row): `name`, `email` and `category` are required. `website`, `event` and `notes` are optional. Matching ignores case and spacing, and common alternatives such as `organisation` for name work.
+- Category values that count: government department (also `government`, `gov`, `council`, `local authority`, `public body`), and private organisation or charity (also `organisation`, `charity`, `private`, `company`). Social media values are recognised and never emailed. Anything else is not guessed.
+- The file is read in the browser tab only. Nothing from the file is stored except the rows you tick, which are saved as ordinary contacts. Files over 2 MB or 500 rows are refused. Old `.xls` files are not supported; save as `.xlsx` or CSV.
+- Rows with an empty or unrecognised category, social media rows, rows without an email or name, and repeated emails in the file are skipped, and each reason is shown with a count.
+- "Category to add" filters the rows (ticked by default, untick any you do not want). It starts on the current campaign's group. Choosing the other group offers "Continue in <campaign>", which opens the campaign for that group with the file still in memory. If several campaigns share a group, "Send these with campaign" lets you pick one; the default is the campaign you are on, then the first.
+- "Add N to recipients" saves the ticked rows with the same validation, incorporation detection and duplicate rule as adding a contact by hand (an existing contact is left unchanged and is selected as is), then selects them in the list. Private organisation addresses still need the per-address corporate confirmation before they can be emailed.
+- "Review and send…" then shows a "Review the email as it will reach" picker. It shows the email with each recipient's name filled in, before you confirm and queue.

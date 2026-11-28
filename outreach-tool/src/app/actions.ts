@@ -16,6 +16,7 @@ import {
 import {
   cleanContactInput,
   deleteContact,
+  getContactsByIds,
   insertContact,
   setCategory,
   setCorporateConfirmed,
@@ -23,6 +24,7 @@ import {
   updateContact,
   ValidationError,
 } from "@/lib/contacts";
+import { importContacts, type ImportResult } from "@/lib/contact-import";
 import { createCampaign, findCampaign, updateCampaign } from "@/lib/campaigns";
 import { detectIncorporation } from "@/lib/incorporation";
 import { runSearch, type SearchOutcome } from "@/lib/crawler";
@@ -254,6 +256,54 @@ export async function updateCampaignAction(key: string, name: string, descriptio
     await updateCampaign(await asCampaign(key), { name: String(name), description: String(description), category: String(category) });
     revalidatePath("/campaigns");
     return { ok: true };
+  } catch (error) {
+    return fail(error);
+  }
+}
+
+export async function importContactsAction(rows: unknown): Promise<ActionResult<ImportResult>> {
+  if (!(await owner())) return NOT_AUTHORISED;
+  try {
+    if (!Array.isArray(rows) || rows.length === 0) throw new ValidationError("Choose at least one row to add.");
+    const result = await importContacts(
+      rows.slice(0, 501).map((r) => {
+        const row = (r ?? {}) as Record<string, unknown>;
+        return {
+          name: String(row.name ?? ""),
+          contact: String(row.contact ?? ""),
+          category: String(row.category ?? ""),
+          source_url: String(row.source_url ?? ""),
+          event_description: String(row.event_description ?? ""),
+          notes: String(row.notes ?? ""),
+        };
+      }),
+    );
+    revalidatePath("/campaigns");
+    revalidatePath("/results");
+    return { ok: true, ...result };
+  } catch (error) {
+    return fail(error);
+  }
+}
+
+export async function recipientEmailAction(
+  campaign: string,
+  contactId: number,
+  subject: string,
+  body: string,
+): Promise<ActionResult<PreviewData & { to: string; name: string }>> {
+  if (!(await owner())) return NOT_AUTHORISED;
+  try {
+    const [contact] = await getContactsByIds([asId(contactId)]);
+    if (!contact || contact.category === "social") throw new ValidationError("Unknown recipient.");
+    const p = await renderPreview({
+      campaign: await asCampaign(campaign),
+      subject: String(subject),
+      body: String(body),
+      name: contact.name,
+      to: contact.contact,
+    });
+    return { ok: true, subject: p.subject, html: p.html, text: p.text, headers: p.headers, to: contact.contact, name: contact.name };
   } catch (error) {
     return fail(error);
   }

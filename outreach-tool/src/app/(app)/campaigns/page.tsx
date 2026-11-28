@@ -63,6 +63,7 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pa
           campaign={current.key}
           name={current.name}
           category={current.category}
+          campaigns={campaigns.map((c) => ({ key: c.key, name: c.name, category: c.category }))}
           initialSubject={template.subject}
           initialBody={template.body}
           saved={template.saved}

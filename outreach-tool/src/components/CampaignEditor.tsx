@@ -1,9 +1,10 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import {
   previewAction,
+  recipientEmailAction,
   previewRecipientsAction,
   resetTemplateAction,
   saveTemplateAction,
@@ -13,6 +14,7 @@ import {
   type PreviewData,
 } from "@/app/actions";
 import type { CampaignKey, TargetCategory } from "@/lib/constants";
+import { ContactUpload, type CampaignOption } from "@/components/ContactUpload";
 import { QUEUE_KICK_EVENT } from "@/components/SendQueue";
 import type { RecipientPreview, CapStatus } from "@/lib/sending";
 import { CORPORATE_EXPLANATION, IncorporationBadge } from "@/components/ContactRow";
@@ -35,6 +37,7 @@ type Props = {
   campaign: CampaignKey;
   name: string;
   category: TargetCategory;
+  campaigns: CampaignOption[];
   initialSubject: string;
   initialBody: string;
   saved: boolean;
@@ -257,6 +260,16 @@ export function CampaignEditor(p: Props) {
             <strong>Why confirm each address?</strong> {CORPORATE_EXPLANATION}
           </div>
         ) : null}
+        <ContactUpload
+          campaign={{ key: p.campaign, name: p.name, category: p.category }}
+          campaigns={p.campaigns}
+          disabled={running}
+          onImported={(ids) => {
+            setSelected((prev) => new Set([...prev, ...ids]));
+            setConfirm(null);
+            router.refresh();
+          }}
+        />
         {p.contacts.length === 0 ? (
           <p className="muted">No contacts in this category yet.</p>
         ) : (
@@ -344,6 +357,9 @@ export function CampaignEditor(p: Props) {
               </ul>
             </details>
           ) : null}
+          {confirm.eligible.length > 0 ? (
+            <RecipientEmail campaign={p.campaign} subject={subject} body={body} recipients={confirm.eligible} />
+          ) : null}
           <label className="check">
             <input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} disabled={running} />
             <span>
@@ -365,6 +381,63 @@ export function CampaignEditor(p: Props) {
           </div>
         </section>
       ) : null}
+    </div>
+  );
+}
+
+type Shown = { id: number; result: { ok: true; subject: string; html: string; to: string; name: string } | { ok: false; error: string } };
+
+function RecipientEmail(p: { campaign: string; subject: string; body: string; recipients: { id: number; name: string; email: string }[] }) {
+  const [picked, setPicked] = useState<number | null>(null);
+  const [shown, setShown] = useState<Shown | null>(null);
+  const current = p.recipients.find((r) => r.id === picked) ?? p.recipients[0];
+  const currentId = current.id;
+  const { campaign, subject, body } = p;
+
+  useEffect(() => {
+    let live = true;
+    void recipientEmailAction(campaign, currentId, subject, body).then((r) => {
+      if (!live) return;
+      setShown({ id: currentId, result: r.ok ? (r as unknown as Shown["result"]) : { ok: false, error: (r as { error: string }).error } });
+    });
+    return () => {
+      live = false;
+    };
+  }, [campaign, currentId, subject, body]);
+
+  const ready = shown && shown.id === currentId ? shown.result : null;
+  return (
+    <div className="stack-sm" aria-label="Email for each recipient">
+      <div>
+        <label htmlFor="review-recipient">Review the email as it will reach</label>
+        <select id="review-recipient" value={currentId} onChange={(e) => setPicked(Number(e.target.value))}>
+          {p.recipients.map((r) => (
+            <option key={r.id} value={r.id}>
+              {r.name} ({r.email})
+            </option>
+          ))}
+        </select>
+        <p className="hint">
+          Each recipient gets their own copy with their name filled in and a personal unsubscribe link. Pick a recipient to check their copy.
+        </p>
+      </div>
+      {!ready ? (
+        <p className="muted small">Loading…</p>
+      ) : ready.ok ? (
+        <>
+          <div className="small">
+            <div>
+              <span className="label">To</span> {ready.name} &lt;{ready.to}&gt;
+            </div>
+            <div>
+              <span className="label">Subject</span> {ready.subject}
+            </div>
+          </div>
+          <iframe className="preview-frame" title={`Email for ${ready.name}`} sandbox="" srcDoc={ready.html} />
+        </>
+      ) : (
+        <div className="notice notice-error">{ready.error}</div>
+      )}
     </div>
   );
 }

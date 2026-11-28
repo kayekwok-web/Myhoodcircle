@@ -456,6 +456,7 @@ export async function renderPreview(input: {
   subject: string;
   body: string;
   name?: string;
+  to?: string;
 }): Promise<PreparedEmail> {
   const campaign = await getCampaign(input.campaign);
   return composeEmail({
@@ -463,7 +464,7 @@ export async function renderPreview(input: {
     category: campaign.category,
     subject: input.subject,
     body: input.body,
-    to: "recipient@example.org",
+    to: input.to ?? "recipient@example.org",
     name: input.name?.trim() || "Example Organisation",
     unsubscribeUrl: "https://example.org/unsubscribe/preview-token",
     oneClickUrl: "https://example.org/api/unsubscribe/preview-token",
