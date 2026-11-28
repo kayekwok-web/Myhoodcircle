@@ -37,5 +37,7 @@ test("the signature logo is sent inline so it shows without the public URL", asy
   assert.match(msg.html, /src="cid:mhc-logo"/);
   assert.equal(msg.html.includes(SIGNATURE_LOGO_URL), false);
   assert.equal(msg.attachments?.[0].content_id, "mhc-logo");
-  assert.equal(Buffer.from(msg.attachments![0].content, "base64").subarray(1, 4).toString(), "PNG");
+  const png = Buffer.from(msg.attachments![0].content, "base64");
+  assert.equal(png.subarray(1, 4).toString(), "PNG");
+  assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [192, 92]);
 });
