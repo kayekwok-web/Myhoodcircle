@@ -1,12 +1,8 @@
 "use client";
 
-import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { importContactsAction } from "@/app/actions";
-import { clearUpload, peekUpload, stashUpload } from "@/components/upload-session";
 import {
-  chooseCampaign,
   describeSkipped,
   FileError,
   readContactFile,
@@ -21,36 +17,24 @@ export type CampaignOption = { key: string; name: string; category: TargetCatego
 
 type Props = {
   campaign: CampaignOption;
-  campaigns: CampaignOption[];
   disabled: boolean;
   onImported: (ids: number[]) => void;
 };
 
+type Filter = "all" | UploadCategory;
 type Notice = { kind: "ok" | "error" | "info"; text: string; details?: string[] } | null;
 
 export function ContactUpload(p: Props) {
-  const router = useRouter();
-  const resumed = () => {
-    const stash = peekUpload();
-    return stash && stash.campaignKey === p.campaign.key ? stash : null;
-  };
-  const [file, setFile] = useState<{ name: string; parsed: ParsedFile } | null>(() => {
-    const r = resumed();
-    return r ? { name: r.fileName, parsed: r.parsed } : null;
-  });
-  const [unticked, setUnticked] = useState<Set<number>>(() => new Set(resumed()?.unticked ?? []));
-  const [filter, setFilter] = useState<UploadCategory>(p.campaign.category);
-  const [chosen, setChosen] = useState<string | null>(null);
+  const [file, setFile] = useState<{ name: string; parsed: ParsedFile } | null>(null);
+  const [unticked, setUnticked] = useState<Set<number>>(() => new Set());
+  const [filter, setFilter] = useState<Filter>("all");
   const [notice, setNotice] = useState<Notice>(null);
   const [pending, start] = useTransition();
 
   const parsed = file?.parsed ?? null;
-  const visible = parsed ? parsed.rows.filter((r) => r.category === filter) : [];
+  const visible = parsed ? (filter === "all" ? parsed.rows : parsed.rows.filter((r) => r.category === filter)) : [];
   const ticked = visible.filter((r) => !unticked.has(r.line));
   const countOf = (c: UploadCategory) => (parsed ? parsed.rows.filter((r) => r.category === c).length : 0);
-
-  const { matching, target } = chooseCampaign(p.campaigns, filter, p.campaign.key, chosen);
-  const here = target?.key === p.campaign.key;
 
   const onFile = async (input: HTMLInputElement) => {
     const picked = input.files?.[0];
@@ -61,8 +45,7 @@ export function ContactUpload(p: Props) {
       const result = await readContactFile(picked);
       setFile({ name: picked.name, parsed: result });
       setUnticked(new Set());
-      setFilter(p.campaign.category);
-      setChosen(null);
+      setFilter("all");
     } catch (error) {
       setFile(null);
       setNotice({ kind: "error", text: error instanceof FileError ? error.message : "That file could not be read." });
@@ -78,7 +61,6 @@ export function ContactUpload(p: Props) {
     });
 
   const discard = () => {
-    clearUpload();
     setFile(null);
     setUnticked(new Set());
     setNotice(null);
@@ -88,10 +70,10 @@ export function ContactUpload(p: Props) {
     start(async () => {
       setNotice(null);
       const r = await importContactsAction(
-        ticked.map(({ name, contact, category, source_url, event_description, notes }) => ({
+        ticked.map(({ name, contact, source_url, event_description, notes }) => ({
           name,
           contact,
-          category,
+          category: p.campaign.category,
           source_url,
           event_description,
           notes,
@@ -100,7 +82,6 @@ export function ContactUpload(p: Props) {
       if (!r.ok) return setNotice({ kind: "error", text: r.error });
       const done = r as unknown as { ok: true } & ImportResult;
       p.onImported(done.ids);
-      clearUpload();
       setFile(null);
       setUnticked(new Set());
       const parts = [
@@ -111,17 +92,11 @@ export function ContactUpload(p: Props) {
       setNotice({
         kind: done.ids.length > 0 ? "ok" : "error",
         text: `${parts.join(", ")}. ${done.ids.length} selected in the list below${
-          filter === "organisation" ? ". Confirm each organisational address in the list before it can be emailed" : ""
+          p.campaign.category === "organisation" ? ". Confirm each organisational address in the list before it can be emailed" : ""
         }.`,
         details: done.rejected.map((x) => `${x.name || x.contact}: ${x.reason}`),
       });
     });
-
-  const onSwitch = () => {
-    if (!file || !target) return;
-    stashUpload({ campaignKey: target.key, fileName: file.name, parsed: file.parsed, unticked: [...unticked] });
-    router.push(`/campaigns?c=${target.key}`);
-  };
 
   const skipped = parsed ? describeSkipped(parsed.skipped, parsed.unknownValues) : [];
 
@@ -175,8 +150,9 @@ export function ContactUpload(p: Props) {
             ) : null}
           </div>
           <div>
-            <label htmlFor="upload-filter">Category to add</label>
-            <select id="upload-filter" value={filter} onChange={(e) => { setFilter(e.target.value as UploadCategory); setChosen(null); }}>
+            <label htmlFor="upload-filter">Rows to show</label>
+            <select id="upload-filter" value={filter} onChange={(e) => setFilter(e.target.value as Filter)}>
+              <option value="all">All usable rows ({parsed.rows.length})</option>
               {(["government", "organisation"] as const).map((c) => (
                 <option key={c} value={c}>
                   {CATEGORY_LABELS[c]} ({countOf(c)})
@@ -184,95 +160,59 @@ export function ContactUpload(p: Props) {
               ))}
             </select>
           </div>
-          {matching.length === 0 ? (
-            <div className="notice notice-warn small">
-              No campaign is set up for {CATEGORY_LABELS[filter].toLowerCase()} yet. <Link href="/campaigns?new=1">Create one with + New campaign</Link>, then upload
-              the file again.
-            </div>
+          {visible.length === 0 ? (
+            <p className="muted small">
+              {filter === "all" ? "The file has no usable rows." : `The file has no ${CATEGORY_LABELS[filter].toLowerCase()} rows.`}
+            </p>
           ) : (
             <>
-              {matching.length > 1 || !here ? (
-                <div>
-                  <label htmlFor="upload-campaign">Send these with campaign</label>
-                  <select id="upload-campaign" value={target?.key ?? ""} onChange={(e) => setChosen(e.target.value)}>
-                    {matching.map((c) => (
-                      <option key={c.key} value={c.key}>
-                        {c.name}
-                      </option>
-                    ))}
-                  </select>
-                  <p className="hint">
-                    {matching.length > 1
-                      ? "More than one campaign is for this group. Pick the one to use."
-                      : "This is the campaign for this group."}
-                  </p>
+              <div className="row-between">
+                <strong>
+                  {ticked.length} of {visible.length} ticked
+                </strong>
+                <div className="row">
+                  <button className="btn btn-sm" type="button" onClick={() => setUnticked(new Set())} disabled={pending}>
+                    Tick all
+                  </button>
+                  <button className="btn btn-sm" type="button" onClick={() => setUnticked(new Set(visible.map((r) => r.line)))} disabled={pending}>
+                    Untick all
+                  </button>
                 </div>
-              ) : null}
-              {visible.length === 0 ? (
-                <p className="muted small">The file has no {CATEGORY_LABELS[filter].toLowerCase()} rows.</p>
-              ) : (
-                <>
-                  <div className="row-between">
-                    <strong>
-                      {ticked.length} of {visible.length} ticked
-                    </strong>
-                    <div className="row">
-                      <button className="btn btn-sm" type="button" onClick={() => setUnticked(new Set())} disabled={pending}>
-                        Tick all
-                      </button>
-                      <button className="btn btn-sm" type="button" onClick={() => setUnticked(new Set(visible.map((r) => r.line)))} disabled={pending}>
-                        Untick all
-                      </button>
-                    </div>
-                  </div>
-                  <div className="recipient-list" role="group" aria-label="Rows in the file">
-                    {visible.map((r) => (
-                      <div key={r.line} className="recipient">
-                        <input
-                          id={`u-${r.line}`}
-                          type="checkbox"
-                          checked={!unticked.has(r.line)}
-                          onChange={() => toggle(r.line)}
-                          disabled={pending}
-                          aria-label={`Tick ${r.name}`}
-                        />
-                        <div style={{ minWidth: 0, flex: 1 }}>
-                          <label htmlFor={`u-${r.line}`} style={{ marginBottom: 0 }}>
-                            {r.name}
-                          </label>
-                          <div className="small email-cell">{r.contact}</div>
-                          {r.source_url || r.event_description ? (
-                            <div className="small muted">{[r.source_url, r.event_description].filter(Boolean).join(" · ")}</div>
-                          ) : null}
-                        </div>
-                        <span className="muted small">row {r.line}</span>
-                      </div>
-                    ))}
-                  </div>
-                </>
-              )}
-              <div className="row">
-                {here ? (
-                  <button className="btn btn-primary" type="button" onClick={onAdd} disabled={ticked.length === 0 || pending || p.disabled}>
-                    {pending ? "Adding…" : `Add ${ticked.length} to recipients`}
-                  </button>
-                ) : (
-                  <button className="btn btn-primary" type="button" onClick={onSwitch} disabled={ticked.length === 0 || !target}>
-                    Continue in {target?.name}
-                  </button>
-                )}
-                <button className="btn" type="button" onClick={discard} disabled={pending}>
-                  Clear file
-                </button>
               </div>
-              {!here && target ? (
-                <p className="hint">
-                  These rows belong to {target.name}, not this campaign. Continuing opens that campaign with the file still loaded, and nothing is saved until you add
-                  them there.
-                </p>
-              ) : null}
+              <div className="recipient-list" role="group" aria-label="Rows in the file">
+                {visible.map((r) => (
+                  <div key={r.line} className="recipient">
+                    <input
+                      id={`u-${r.line}`}
+                      type="checkbox"
+                      checked={!unticked.has(r.line)}
+                      onChange={() => toggle(r.line)}
+                      disabled={pending}
+                      aria-label={`Tick ${r.name}`}
+                    />
+                    <div style={{ minWidth: 0, flex: 1 }}>
+                      <label htmlFor={`u-${r.line}`} style={{ marginBottom: 0 }}>
+                        {r.name}
+                      </label>
+                      <div className="small email-cell">{r.contact}</div>
+                      {r.source_url || r.event_description ? (
+                        <div className="small muted">{[r.source_url, r.event_description].filter(Boolean).join(" · ")}</div>
+                      ) : null}
+                    </div>
+                    <span className="muted small">row {r.line}</span>
+                  </div>
+                ))}
+              </div>
             </>
           )}
+          <div className="row">
+            <button className="btn btn-primary" type="button" onClick={onAdd} disabled={ticked.length === 0 || pending || p.disabled}>
+              {pending ? "Adding…" : `Add ${ticked.length} to recipients`}
+            </button>
+            <button className="btn" type="button" onClick={discard} disabled={pending}>
+              Clear file
+            </button>
+          </div>
         </div>
       ) : null}
     </div>

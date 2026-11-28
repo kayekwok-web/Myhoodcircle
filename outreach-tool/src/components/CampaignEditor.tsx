@@ -21,7 +21,7 @@ import {
   type CampaignKey,
   type TargetCategory,
 } from "@/lib/constants";
-import { ContactUpload, type CampaignOption } from "@/components/ContactUpload";
+import { ContactUpload } from "@/components/ContactUpload";
 import { QUEUE_KICK_EVENT } from "@/components/SendQueue";
 import type { RecipientPreview, CapStatus } from "@/lib/sending";
 import { CORPORATE_EXPLANATION, IncorporationBadge } from "@/components/ContactRow";
@@ -44,7 +44,6 @@ type Props = {
   campaign: CampaignKey;
   name: string;
   category: TargetCategory;
-  campaigns: CampaignOption[];
   initialSubject: string;
   initialBody: string;
   saved: boolean;
@@ -277,7 +276,6 @@ export function CampaignEditor(p: Props) {
         ) : null}
         <ContactUpload
           campaign={{ key: p.campaign, name: p.name, category: p.category }}
-          campaigns={p.campaigns}
           disabled={running}
           onImported={(ids) => {
             setSelected((prev) => new Set([...prev, ...ids]));
