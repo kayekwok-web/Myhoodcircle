@@ -2,6 +2,7 @@ import {
   FOOTER_COLOUR,
   FOOTER_FONT_SIZE_PX,
   FOOTER_IDENTITY_LINE,
+  SENDER_NAME,
   type CampaignKey,
   type Category,
 } from "./constants.ts";
@@ -33,7 +34,7 @@ export function oneLine(s: string): string {
   return s.replace(/[\r\n\u2028\u2029]+/g, " ").trim();
 }
 
-export type PlaceholderValues = { name: string; gov_domain?: string };
+export type PlaceholderValues = { name: string; org_name: string; sender_name: string; gov_domain?: string };
 
 export function fillPlaceholders(text: string, values: PlaceholderValues): string {
   return text.replace(/\{\{\s*([a-z_]+)\s*\}\}/gi, (whole, key: string) => {
@@ -103,7 +104,7 @@ export function composeEmail(input: {
     throw new RuleError("A real unsubscribe link is required on every email.");
   }
   const name = oneLine(input.name) || "your organisation";
-  const values: PlaceholderValues = { name };
+  const values: PlaceholderValues = { name, org_name: name, sender_name: SENDER_NAME };
   if (usesPlaceholder(`${input.subject}\n${input.body}`, "gov_domain")) {
     const source = input.domainEmail ?? input.to;
     const blocked = govDomainBlocker(source);

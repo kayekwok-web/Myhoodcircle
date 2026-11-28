@@ -172,7 +172,8 @@ export function CampaignEditor(p: Props) {
         <div>
           <h2>Wording</h2>
           <p className="muted small">
-            Use <code>{"{{name}}"}</code> to insert the organisation name
+            Use <code>{"{{name}}"}</code> (or <code>{"{{org_name}}"}</code>) to insert the organisation name and{" "}
+            <code>{"{{sender_name}}"}</code> for the sender&apos;s name
             {isGovernment ? (
               <>
                 , and <code>{"{{gov_domain}}"}</code> for the domain of the government address each email goes to (the preview shows
