@@ -11,7 +11,7 @@ import {
 } from "./constants.ts";
 import { assertCampaignContent, RuleError, usesPlaceholder } from "./campaign-rules.ts";
 import { withAgreedWording, withAlwaysShownGovernmentLine, withHoodCircleName } from "./templates.ts";
-import { emailDomain, govDomainBlocker } from "./email-domain.ts";
+import { emailDomain } from "./email-domain.ts";
 
 export type PreparedEmail = {
   readonly __prepared: true;
@@ -160,9 +160,9 @@ export function composeEmail(input: {
   const values: PlaceholderValues = { name, org_name: name, sender_name: SENDER_NAME };
   if (usesPlaceholder(`${input.subject}\n${input.body}`, "gov_domain")) {
     const source = input.domainEmail ?? input.to;
-    const blocked = govDomainBlocker(source);
-    if (blocked) throw new RuleError(blocked);
-    values.gov_domain = emailDomain(source) ?? "";
+    const domain = emailDomain(source);
+    if (!domain) throw new RuleError("No valid email address.");
+    values.gov_domain = domain;
   }
   const subject = oneLine(withHoodCircleName(fillPlaceholders(input.subject, values)));
   const typedBody = fillPlaceholders(withAgreedWording(input.body), values).replace(/\r\n/g, "\n")

@@ -183,8 +183,8 @@ export function CampaignEditor(p: Props) {
             <code>{"{{sender_name}}"}</code> for the sender&apos;s name
             {isGovernment ? (
               <>
-                , and <code>{"{{gov_domain}}"}</code> for the domain of the government address each email goes to (the preview shows
-                example.gov.uk). Recipients without a government address are left out at review.
+                , and <code>{"{{gov_domain}}"}</code> for the domain of the email address each message goes to (the preview shows
+                example.gov.uk).
               </>
             ) : null}
             .{" "}

@@ -5,12 +5,10 @@ import {
   isValidEmail,
   normaliseEmail,
   RuleError,
-  usesPlaceholder,
 } from "./campaign-rules.ts";
 import { EXAMPLE_GOV_EMAIL, LIMITS, OWNER_EMAIL, TEST_INBOX, sendPacing, type Category, type CampaignKey } from "./constants.ts";
 import { getCampaign } from "./campaigns.ts";
 import { getContactsByIds, type Contact } from "./contacts.ts";
-import { govDomainBlocker } from "./email-domain.ts";
 import { composeEmail, hasRequiredFooter, type PreparedEmail } from "./email-format.ts";
 import { getMailConfig, type MailConfig, type MailMode } from "./mail-provider.ts";
 import { isSuppressed, suppressedSet } from "./suppression.ts";
@@ -113,8 +111,8 @@ export async function previewRecipients(
   ids: number[],
   template?: { subject: string; body: string },
 ): Promise<RecipientPreview> {
+  void template;
   const { category: target } = await getCampaign(campaign);
-  const needsGovDomain = template ? usesPlaceholder(`${template.subject}\n${template.body}`, "gov_domain") : false;
   const contacts = await getContactsByIds(ids);
   const suppressed = await suppressedSet(contacts.map((c) => c.contact).filter(isValidEmail));
   const queued = await queuedContactIds();
@@ -130,9 +128,7 @@ export async function previewRecipients(
       excluded.push({ id: c.id, name: c.name, reason: verdict.reason });
       continue;
     }
-    const blocker = needsGovDomain ? govDomainBlocker(c.contact) : null;
-    if (blocker) excluded.push({ id: c.id, name: c.name, reason: blocker });
-    else eligible.push({ id: c.id, name: c.name, email: c.contact });
+    eligible.push({ id: c.id, name: c.name, email: c.contact });
   }
   return { eligible, excluded };
 }
@@ -392,11 +388,6 @@ export async function stepQueue(options: { config?: MailConfig } = {}): Promise<
     const verdict = evaluateEligibility(contact, run.category, await isSuppressed(contact.contact));
     if (!verdict.ok) {
       await settle("skipped", verdict.reason);
-      continue;
-    }
-    const blocker = usesPlaceholder(`${run.subject}\n${run.body}`, "gov_domain") ? govDomainBlocker(contact.contact) : null;
-    if (blocker) {
-      await settle("skipped", blocker);
       continue;
     }
     let prepared: PreparedEmail;
