@@ -204,7 +204,7 @@ export function CampaignEditor(p: Props) {
             You do not need to add a sign-off or footer. A default signature (reply line, &ldquo;Best regards, {SENDER_NAME}&rdquo;,
             logo, myhoodcircle.com and {SIGNATURE_CONTACT_EMAIL}) is always added automatically; a &ldquo;Best
             regards&rdquo; sign-off typed at the end of the body is replaced by it. It is followed by &ldquo;If you&apos;re not interested, just ignore this email — we won&apos;t contact you
-            again.&rdquo; &ldquo;{FOOTER_IDENTITY_LINE}&rdquo;, myhoodcircle.com and an unsubscribe link follow in small grey text.
+            again.&rdquo; Below it, in small grey text: an unsubscribe link, myhoodcircle.com and {SIGNATURE_CONTACT_EMAIL}, then &ldquo;{FOOTER_IDENTITY_LINE}&rdquo;.
             There is no phone number and no postal address.
           </p>
         </div>

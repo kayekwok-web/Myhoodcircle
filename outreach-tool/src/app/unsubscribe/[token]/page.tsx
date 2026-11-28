@@ -44,7 +44,7 @@ export default async function UnsubscribePage({ params }: { params: Promise<{ to
         {state === "invalid" ? (
           <>
             <h1>This link is not valid</h1>
-            <p>The unsubscribe link is incomplete or has been altered. Please use the link exactly as it appears at the bottom of the email.</p>
+            <p>The unsubscribe link is incomplete or has been altered. Please use the link exactly as it appears in the email.</p>
           </>
         ) : null}
         <p className="footnote">{FOOTER_IDENTITY_LINE}</p>

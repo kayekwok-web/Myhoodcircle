@@ -29,10 +29,15 @@ for (const campaign of ["A", "B"] as const) {
     assert.ok(email.html.includes(FOOTER_IDENTITY_LINE));
     assert.ok(email.text.includes(FOOTER_IDENTITY_LINE));
     assert.ok(email.html.includes(`href="${urls.unsubscribeUrl}"`));
-    assert.ok(email.text.trimEnd().endsWith(urls.unsubscribeUrl), "unsubscribe link is the very last thing in the text");
+    assert.ok(email.text.trimEnd().endsWith(FOOTER_IDENTITY_LINE), "the operator line is the very last thing in the text");
     const htmlTail = email.html.slice(email.html.indexOf("mhc-footer"));
-    assert.ok(htmlTail.indexOf(FOOTER_IDENTITY_LINE) < htmlTail.indexOf(FOOTER_WEBSITE_URL), "website comes after the name");
-    assert.ok(htmlTail.indexOf(FOOTER_WEBSITE_URL) < htmlTail.indexOf("Unsubscribe</a>"), "unsubscribe link comes last");
+    const footerOrder = ["Unsubscribe</a>", FOOTER_WEBSITE_URL, `mailto:${SIGNATURE_CONTACT_EMAIL}`, FOOTER_IDENTITY_LINE];
+    let at = -1;
+    for (const part of footerOrder) {
+      const idx = htmlTail.indexOf(part, at + 1);
+      assert.ok(idx > at, `expected "${part}" in footer order`);
+      at = idx;
+    }
     assert.ok(!/phone|tel:|\+44|postal|address/i.test(htmlTail));
     assert.ok(email.html.trimEnd().endsWith("</div></body></html>"));
     assert.ok(hasRequiredFooter(email));
@@ -48,8 +53,10 @@ test("default signature renders above the closing line and replaces a hand-typed
     FOOTER_WEBSITE_URL,
     SIGNATURE_CONTACT_EMAIL,
     CLOSING_LINE,
+    `Unsubscribe: ${urls.unsubscribeUrl}`,
+    FOOTER_WEBSITE_URL,
+    SIGNATURE_CONTACT_EMAIL,
     FOOTER_IDENTITY_LINE,
-    urls.unsubscribeUrl,
   ];
   let last = -1;
   for (const part of textOrder) {
@@ -66,6 +73,8 @@ test("default signature renders above the closing line and replaces a hand-typed
     "If you&#39;re not interested, just ignore this email — we won&#39;t contact you again.",
     "mhc-footer",
     urls.unsubscribeUrl,
+    `mailto:${SIGNATURE_CONTACT_EMAIL}`,
+    FOOTER_IDENTITY_LINE,
   ];
   last = -1;
   for (const part of htmlOrder) {
@@ -73,7 +82,7 @@ test("default signature renders above the closing line and replaces a hand-typed
     assert.ok(idx > last, `expected "${part}" in order in HTML`);
     last = idx;
   }
-  assert.ok(email.text.trimEnd().endsWith(urls.unsubscribeUrl));
+  assert.ok(email.text.trimEnd().endsWith(FOOTER_IDENTITY_LINE));
 
   const custom = composeEmail({
     campaign: "B",
@@ -111,7 +120,7 @@ test("a plain closing line sits after the body and before the footer", () => {
   const htmlLine = "If you&#39;re not interested, just ignore this email — we won&#39;t contact you again.";
   assert.ok(email.text.includes(CLOSING_LINE));
   assert.ok(email.html.includes(htmlLine));
-  assert.ok(email.text.indexOf(CLOSING_LINE) < email.text.indexOf(FOOTER_IDENTITY_LINE));
+  assert.ok(email.text.indexOf(CLOSING_LINE) < email.text.indexOf("Unsubscribe:"));
   assert.ok(email.html.indexOf(htmlLine) < email.html.indexOf("mhc-footer"));
   assert.match(email.html, new RegExp(`<p style="margin:0 0 16px;line-height:1\\.55">${htmlLine}</p>`));
   const again = composeEmail({ campaign: "A", category: "government", subject: "Hi", body: `Body\n\n${CLOSING_LINE}`, to: "a@b.org", name: "X", ...urls });
@@ -121,7 +130,7 @@ test("a plain closing line sits after the body and before the footer", () => {
 test("footer name, website and unsubscribe are 11px grey, with no phone number", () => {
   const email = composeEmail({ campaign: "A", category: "government", subject: "Hi", body: "Body", to: "a@b.org", name: "X", ...urls });
   const tail = email.html.slice(email.html.indexOf("mhc-footer"));
-  assert.match(tail, /font-size:11px;line-height:1\.5;color:#6b7280">My Hood Circle is operated by Man Kit Kwok/);
+  assert.match(tail, /font-size:11px;line-height:1\.5;color:#6b7280;margin-top:6px">My Hood Circle is operated by Man Kit Kwok/);
   assert.match(tail, /color:#6b7280;font-size:11px;line-height:1\.5;text-decoration:underline">https:\/\/myhoodcircle\.com/);
   assert.match(tail, /color:#6b7280;font-size:11px;line-height:1\.5;text-decoration:underline">Unsubscribe/);
   assert.ok(email.text.includes(FOOTER_WEBSITE_URL));
