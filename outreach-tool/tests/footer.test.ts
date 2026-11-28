@@ -39,7 +39,7 @@ for (const campaign of ["A", "B"] as const) {
   });
 }
 
-test("default signature renders above the closing line and skips if body already has Best regards", () => {
+test("default signature renders above the closing line and replaces a hand-typed sign-off", () => {
   const email = composeEmail({ campaign: "B", category: "organisation", subject: "Hi", body: "Body", to: "a@b.org", name: "X", ...urls });
   const textOrder = [
     SIGNATURE_REPLY_LINE,
@@ -85,8 +85,25 @@ test("default signature renders above the closing line and skips if body already
     ...urls,
   });
   assert.equal(custom.text.match(/best regards/gi)?.length, 1);
-  assert.equal(custom.html.includes("mhc-signature"), false);
-  assert.ok(custom.text.includes(CLOSING_LINE));
+  assert.equal(custom.text.includes("Custom Sender"), false);
+  assert.ok(custom.text.includes(SENDER_NAME));
+  assert.ok(custom.html.includes("mhc-signature"));
+  assert.ok(custom.html.includes(`src="${SIGNATURE_LOGO_URL}"`));
+  assert.ok(custom.text.indexOf("Body") < custom.text.indexOf(SIGNATURE_REPLY_LINE));
+  assert.ok(custom.text.indexOf(SENDER_NAME) < custom.text.indexOf(CLOSING_LINE));
+
+  const retyped = composeEmail({
+    campaign: "B",
+    category: "organisation",
+    subject: "Hi",
+    body: `Body\n\n${SIGNATURE_REPLY_LINE}\n\nBest regards,\nAlex Smith\n\n${CLOSING_LINE}`,
+    to: "a@b.org",
+    name: "X",
+    ...urls,
+  });
+  assert.equal(retyped.text.split(SIGNATURE_REPLY_LINE).length - 1, 1);
+  assert.equal(retyped.text.split(CLOSING_LINE).length - 1, 1);
+  assert.equal(retyped.html.split("mhc-signature").length - 1, 1);
 });
 
 test("a plain closing line sits after the body and before the footer", () => {

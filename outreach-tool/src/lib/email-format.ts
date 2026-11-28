@@ -84,6 +84,24 @@ export function signatureHtml(): string {
   ].join("\n");
 }
 
+/**
+ * Removes a hand-typed sign-off from the end of a body (from "Best regards" or
+ * the reply line, to the end), so the standard signature is always the one sent.
+ */
+export function stripTypedSignOff(body: string): string {
+  const lines = body.split("\n");
+  const tail = Math.max(0, lines.length - 10);
+  let cut = -1;
+  for (let i = tail; i < lines.length; i++) {
+    const line = lines[i].trim();
+    if (/^best regards,?$/i.test(line) || line === SIGNATURE_REPLY_LINE) {
+      cut = i;
+      break;
+    }
+  }
+  return cut < 0 ? body : lines.slice(0, cut).join("\n").trim();
+}
+
 export function signatureText(): string {
   return [
     SIGNATURE_REPLY_LINE,
@@ -145,19 +163,13 @@ export function composeEmail(input: {
     values.gov_domain = emailDomain(source) ?? "";
   }
   const subject = oneLine(withHoodCircleName(fillPlaceholders(input.subject, values)));
-  const filled = withAlwaysShownGovernmentLine(
-    input.category,
-    withAgreedWording(fillPlaceholders(input.body, values).replace(/\r\n/g, "\n")).trim(),
-  );
-  const includeSignature = !/\bbest regards\b/i.test(filled);
-  const includeClosing = !filled.includes(CLOSING_LINE);
-  const textParts = [filled];
-  if (includeSignature) textParts.push(signatureText());
-  if (includeClosing) textParts.push(CLOSING_LINE);
-  const bodyText = textParts.filter(Boolean).join("\n\n");
-  const htmlParts = [bodyToHtml(filled)];
-  if (includeSignature) htmlParts.push(signatureHtml());
-  if (includeClosing) htmlParts.push(bodyToHtml(CLOSING_LINE));
+  const typedBody = withAgreedWording(fillPlaceholders(input.body, values).replace(/\r\n/g, "\n"))
+    .split(CLOSING_LINE)
+    .join("")
+    .trim();
+  const filled = withAlwaysShownGovernmentLine(input.category, stripTypedSignOff(typedBody));
+  const bodyText = [filled, signatureText(), CLOSING_LINE].filter(Boolean).join("\n\n");
+  const htmlParts = [bodyToHtml(filled), signatureHtml(), bodyToHtml(CLOSING_LINE)];
   const html = [
     `<!doctype html><html lang="en-GB"><body style="margin:0;padding:24px;background:#ffffff;font-family:Arial,Helvetica,sans-serif;font-size:15px;color:#111827">`,
     `<div style="max-width:560px">`,

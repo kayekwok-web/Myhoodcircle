@@ -202,8 +202,8 @@ export function CampaignEditor(p: Props) {
           <textarea id="body" value={body} onChange={(e) => setBody(e.target.value)} style={{ minHeight: 260 }} maxLength={8000} />
           <p className="hint">
             You do not need to add a sign-off or footer. A default signature (reply line, &ldquo;Best regards, {SENDER_NAME}&rdquo;,
-            logo, myhoodcircle.com and {SIGNATURE_CONTACT_EMAIL}) is added automatically unless the body already contains &ldquo;Best
-            regards&rdquo;, followed by &ldquo;If you&apos;re not interested, just ignore this email — we won&apos;t contact you
+            logo, myhoodcircle.com and {SIGNATURE_CONTACT_EMAIL}) is always added automatically; a &ldquo;Best
+            regards&rdquo; sign-off typed at the end of the body is replaced by it. It is followed by &ldquo;If you&apos;re not interested, just ignore this email — we won&apos;t contact you
             again.&rdquo; &ldquo;{FOOTER_IDENTITY_LINE}&rdquo;, myhoodcircle.com and an unsubscribe link follow in small grey text.
             There is no phone number and no postal address.
           </p>
