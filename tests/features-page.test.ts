@@ -29,7 +29,8 @@ test("the features page lists event co-management in order", () => {
     "撳咗就會發一封電郵畀嗰個人。",
     "電郵可以揀接受或者唔理。接受咗就可以一齊管理呢個活動。",
   ];
-  at = page.indexOf('lang="zh-HK"');
+  assert.match(page, /lang="zh-HK"/);
+  at = page.indexOf("coManageCantonese");
   assert.ok(at > 0, "Cantonese section missing");
   for (const point of cantonese) {
     const idx = page.indexOf(point, at + 1);
