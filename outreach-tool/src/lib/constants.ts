@@ -74,11 +74,15 @@ export function sendPacing(mode: "dry-run" | "live"): { batchSize: number; delay
 }
 
 export const FOOTER_IDENTITY_LINE = "My Hood Circle is operated by Man Kit Kwok";
+/** Contact in the footer is this website only. No phone number and no postal address. */
+export const FOOTER_WEBSITE_URL = "https://myhoodcircle.com";
 /** Stands in for the recipient's government address in previews and test sends. */
 export const EXAMPLE_GOV_EMAIL = "events@example.gov.uk";
 
 /** Display name of the person the emails come from; fills {{sender_name}}. Not the legal name, which is in the footer. */
 export const SENDER_NAME = "Alex Smith";
 
+/** Grey, not black. Kept dark enough to read on white. */
 export const FOOTER_COLOUR = "#6b7280";
-export const FOOTER_FONT_SIZE_PX = 12;
+/** Smaller than the 15px body. */
+export const FOOTER_FONT_SIZE_PX = 11;

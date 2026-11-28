@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { composeEmail, hasRequiredFooter } from "../src/lib/email-format.ts";
+import { CLOSING_LINE, composeEmail, hasRequiredFooter } from "../src/lib/email-format.ts";
 import { DEFAULT_TEMPLATES } from "../src/lib/campaign-defaults.ts";
-import { FOOTER_IDENTITY_LINE } from "../src/lib/constants.ts";
+import { FOOTER_IDENTITY_LINE, FOOTER_WEBSITE_URL } from "../src/lib/constants.ts";
 
 const urls = {
   unsubscribeUrl: "https://tool.example/unsubscribe/abc.def",
@@ -25,15 +25,34 @@ for (const campaign of ["A", "B"] as const) {
     assert.ok(email.html.includes(`href="${urls.unsubscribeUrl}"`));
     assert.ok(email.text.trimEnd().endsWith(urls.unsubscribeUrl), "unsubscribe link is the very last thing in the text");
     const htmlTail = email.html.slice(email.html.indexOf("mhc-footer"));
-    assert.ok(htmlTail.indexOf(FOOTER_IDENTITY_LINE) < htmlTail.indexOf("Unsubscribe</a>"), "unsubscribe link comes after the identity line");
+    assert.ok(htmlTail.indexOf(FOOTER_IDENTITY_LINE) < htmlTail.indexOf(FOOTER_WEBSITE_URL), "website comes after the name");
+    assert.ok(htmlTail.indexOf(FOOTER_WEBSITE_URL) < htmlTail.indexOf("Unsubscribe</a>"), "unsubscribe link comes last");
+    assert.ok(!/phone|tel:|\+44|postal|address/i.test(htmlTail));
     assert.ok(email.html.trimEnd().endsWith("</div></body></html>"));
     assert.ok(hasRequiredFooter(email));
   });
 }
 
-test("footer is small readable mid-grey text of 12px", () => {
+test("a plain closing line sits after the body and before the footer", () => {
   const email = composeEmail({ campaign: "A", category: "government", subject: "Hi", body: "Body", to: "a@b.org", name: "X", ...urls });
-  assert.match(email.html, /font-size:12px;line-height:1\.5;color:#6b7280">My Hood Circle is operated by Man Kit Kwok/);
+  const htmlLine = "If you&#39;re not interested, just ignore this email — we won&#39;t contact you again.";
+  assert.ok(email.text.includes(CLOSING_LINE));
+  assert.ok(email.html.includes(htmlLine));
+  assert.ok(email.text.indexOf(CLOSING_LINE) < email.text.indexOf(FOOTER_IDENTITY_LINE));
+  assert.ok(email.html.indexOf(htmlLine) < email.html.indexOf("mhc-footer"));
+  assert.match(email.html, new RegExp(`<p style="margin:0 0 16px;line-height:1\\.55">${htmlLine}</p>`));
+  const again = composeEmail({ campaign: "A", category: "government", subject: "Hi", body: `Body\n\n${CLOSING_LINE}`, to: "a@b.org", name: "X", ...urls });
+  assert.equal(again.text.split(CLOSING_LINE).length - 1, 1);
+});
+
+test("footer name, website and unsubscribe are 11px grey, with no phone number", () => {
+  const email = composeEmail({ campaign: "A", category: "government", subject: "Hi", body: "Body", to: "a@b.org", name: "X", ...urls });
+  const tail = email.html.slice(email.html.indexOf("mhc-footer"));
+  assert.match(tail, /font-size:11px;line-height:1\.5;color:#6b7280">My Hood Circle is operated by Man Kit Kwok/);
+  assert.match(tail, /color:#6b7280;font-size:11px;line-height:1\.5;text-decoration:underline">https:\/\/myhoodcircle\.com/);
+  assert.match(tail, /color:#6b7280;font-size:11px;line-height:1\.5;text-decoration:underline">Unsubscribe/);
+  assert.ok(email.text.includes(FOOTER_WEBSITE_URL));
+  assert.ok(!/phone|tel:|\+44/i.test(tail));
 });
 
 test("headers carry List-Unsubscribe and one-click POST", () => {

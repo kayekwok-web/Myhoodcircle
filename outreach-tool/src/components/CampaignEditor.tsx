@@ -194,8 +194,9 @@ export function CampaignEditor(p: Props) {
           <label htmlFor="body">Body</label>
           <textarea id="body" value={body} onChange={(e) => setBody(e.target.value)} style={{ minHeight: 260 }} maxLength={8000} />
           <p className="hint">
-            You do not need to add a footer. &ldquo;{FOOTER_IDENTITY_LINE}&rdquo; and an unsubscribe link are added automatically to
-            every email, in HTML and plain text.
+            You do not need to add a footer. The line &ldquo;If you&apos;re not interested, just ignore this email — we won&apos;t
+            contact you again.&rdquo; is added at the end of the body. &ldquo;{FOOTER_IDENTITY_LINE}&rdquo;, myhoodcircle.com and an
+            unsubscribe link follow it, in small grey text. There is no phone number and no postal address.
           </p>
         </div>
         <div className="row">

@@ -2,6 +2,7 @@ import {
   FOOTER_COLOUR,
   FOOTER_FONT_SIZE_PX,
   FOOTER_IDENTITY_LINE,
+  FOOTER_WEBSITE_URL,
   SENDER_NAME,
   type CampaignKey,
   type Category,
@@ -64,19 +65,24 @@ export function bodyToHtml(body: string): string {
     .join("\n");
 }
 
+/** Added after the saved body and before the footer, in the same style as the body. */
+export const CLOSING_LINE = "If you're not interested, just ignore this email — we won't contact you again.";
+
 const footerStyle = `margin:0;font-size:${FOOTER_FONT_SIZE_PX}px;line-height:1.5;color:${FOOTER_COLOUR}`;
+const footerLinkStyle = `color:${FOOTER_COLOUR};font-size:${FOOTER_FONT_SIZE_PX}px;line-height:1.5;text-decoration:underline`;
 
 export function footerHtml(unsubscribeUrl: string): string {
   return [
-    `<div class="mhc-footer" style="margin-top:32px;padding-top:12px;border-top:1px solid #e5e7eb">`,
+    `<div class="mhc-footer" style="margin-top:32px;padding-top:12px;border-top:1px solid #e5e7eb;font-size:${FOOTER_FONT_SIZE_PX}px;line-height:1.5;color:${FOOTER_COLOUR}">`,
     `<p style="${footerStyle}">${escapeHtml(FOOTER_IDENTITY_LINE)}</p>`,
-    `<p style="${footerStyle};margin-top:6px"><a href="${escapeHtml(unsubscribeUrl)}" style="color:${FOOTER_COLOUR};text-decoration:underline">Unsubscribe</a></p>`,
+    `<p style="${footerStyle};margin-top:6px"><a href="${escapeHtml(FOOTER_WEBSITE_URL)}" style="${footerLinkStyle}">${escapeHtml(FOOTER_WEBSITE_URL)}</a></p>`,
+    `<p style="${footerStyle};margin-top:6px"><a href="${escapeHtml(unsubscribeUrl)}" style="${footerLinkStyle}">Unsubscribe</a></p>`,
     `</div>`,
   ].join("\n");
 }
 
 export function footerText(unsubscribeUrl: string): string {
-  return `\n\n--\n${FOOTER_IDENTITY_LINE}\nUnsubscribe: ${unsubscribeUrl}\n`;
+  return `\n\n--\n${FOOTER_IDENTITY_LINE}\n${FOOTER_WEBSITE_URL}\nUnsubscribe: ${unsubscribeUrl}\n`;
 }
 
 /**
@@ -112,8 +118,9 @@ export function composeEmail(input: {
     values.gov_domain = emailDomain(source) ?? "";
   }
   const subject = oneLine(fillPlaceholders(input.subject, values));
-  const bodyText = fillPlaceholders(input.body, values).replace(/\r\n/g, "\n").trim();
-  const bodyHtml = bodyToHtml(fillPlaceholders(input.body, values));
+  const filled = fillPlaceholders(input.body, values).replace(/\r\n/g, "\n").trim();
+  const bodyText = filled.includes(CLOSING_LINE) ? filled : `${filled}\n\n${CLOSING_LINE}`.trim();
+  const bodyHtml = bodyToHtml(bodyText);
   const html = [
     `<!doctype html><html lang="en-GB"><body style="margin:0;padding:24px;background:#ffffff;font-family:Arial,Helvetica,sans-serif;font-size:15px;color:#111827">`,
     `<div style="max-width:560px">`,
