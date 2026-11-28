@@ -116,3 +116,24 @@ test("rows follow whichever campaigns exist for their group", () => {
   assert.equal(chooseCampaign(campaigns.slice(0, 1), "organisation", "A", null).target, null);
   assert.deepEqual(chooseCampaign(campaigns, "government", "A", null).matching.map((c) => c.key), ["A", "C"]);
 });
+
+test("headers such as 'Organisation / Organiser Name' and 'Dec 2026 Event Name' are recognised", () => {
+  const table = parseCsv(
+    [
+      "Organisation / Organiser Name,Team / Contact Unit,Email,Category,Dec 2026 Event Name,Event Date / Schedule,Source,Outreach Status,Notes",
+      "Belfast City Council,City Events Team,events@belfastcity.gov.uk,Government department,Belfast Christmas Market,Mid Nov – 22 Dec 2026,https://www.belfastcity.gov.uk/events,Not Contacted,",
+      ",,,,,,,,",
+      "Oak Trust,,hello@oaktrust.org,Private organisation or charity,Winter fair,Throughout Dec 2026,https://oaktrust.org,Not Contacted,checked",
+    ].join("\n"),
+  );
+  const parsed = parseContactTable(table);
+  assert.equal(parsed.rows.length, 2);
+  assert.equal(parsed.skipped.emptyCategory, 0);
+  assert.deepEqual(parsed.rows.map((r) => [r.name, r.category, r.contact]), [
+    ["Belfast City Council", "government", "events@belfastcity.gov.uk"],
+    ["Oak Trust", "organisation", "hello@oaktrust.org"],
+  ]);
+  assert.equal(parsed.rows[0].event_description, "Belfast Christmas Market");
+  assert.equal(parsed.rows[0].source_url, "https://www.belfastcity.gov.uk/events");
+  assert.equal(parsed.rows[1].notes, "checked");
+});

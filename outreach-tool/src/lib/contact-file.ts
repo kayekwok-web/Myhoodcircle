@@ -192,10 +192,11 @@ const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "");
 
 const HEADERS = {
   category: ["category", "type", "group", "sector", "organisationtype", "organizationtype", "orgtype", "categorytype"],
-  name: ["name", "organisation", "organization", "organisationname", "organizationname", "orgname", "company", "department", "contactname"],
+  name: ["name", "organisation", "organization", "organisationname", "organizationname", "orgname", "company", "department", "contactname",
+    "organisationorganisername", "organisationorganizername", "organisername", "organizername", "organiser", "organizer"],
   contact: ["email", "emailaddress", "contactemail", "email1", "contact", "mail"],
   source_url: ["website", "url", "source", "sourceurl", "web", "site", "webaddress"],
-  event_description: ["event", "events", "eventdescription", "eventdetails"],
+  event_description: ["event", "events", "eventdescription", "eventdetails", "eventname"],
   notes: ["notes", "note", "comments", "comment"],
 } as const;
 
@@ -229,6 +230,12 @@ export function parseContactTable(table: string[][]): ParsedFile {
   const find = (names: readonly string[]) => {
     for (const n of names) {
       const at = header.indexOf(n);
+      if (at >= 0) return at;
+    }
+    // Headers that carry a year or a prefix, such as "Dec 2026 Event Name", still match on their ending.
+    for (const n of names) {
+      if (n.length < 9) continue;
+      const at = header.findIndex((h) => h.endsWith(n));
       if (at >= 0) return at;
     }
     return -1;
