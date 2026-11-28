@@ -16,7 +16,7 @@ const ROLE_WORDS = new Set([
   "communityteam", "reception1",
 ]);
 
-const FREE_MAIL = new Set([
+export const FREE_MAIL = new Set([
   "gmail.com", "googlemail.com", "yahoo.com", "yahoo.co.uk", "hotmail.com", "hotmail.co.uk",
   "outlook.com", "live.com", "live.co.uk", "msn.com", "icloud.com", "me.com", "aol.com",
   "btinternet.com", "btopenworld.com", "sky.com", "virginmedia.com", "talktalk.net", "ntlworld.com",
@@ -230,7 +230,13 @@ export function parseSocialUrl(rawUrl: string): SocialAccount | null {
   return { platform, handle: shown, label: `${platform}: ${shown}` };
 }
 
-export const GOV_HOST = /(\.gov\.uk|\.gov|\.gov\.scot|\.gov\.wales|\.police\.uk|\.nhs\.uk|\.mod\.uk|\.parliament\.uk)$/i;
+/**
+ * Government and public-sector hosts. The label boundary is `^` or a dot, so the bare domains
+ * (gov.uk, nhs.uk, llyw.cymru) match as well as their sub-domains, while look-alikes such as
+ * mygov.uk or notnhs.uk do not. `gov.<two letters>` covers other countries (gov.ie, gov.au).
+ */
+export const GOV_HOST =
+  /(?:^|\.)(?:gov|gov\.[a-z]{2}|gov\.scot|gov\.wales|police\.uk|nhs\.uk|mod\.uk|parliament\.uk|llyw\.cymru|nhs\.scot)$/i;
 
 /** True when the link text itself contains gov.uk, for example on a social media web address. */
 export function linkMentionsGovUk(rawUrl: string): boolean {
