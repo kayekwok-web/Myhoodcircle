@@ -9,7 +9,7 @@ import { makeContact } from "./helpers.ts";
 const urls = { unsubscribeUrl: "https://t.example/unsubscribe/x.y", oneClickUrl: "https://t.example/api/unsubscribe/x.y" };
 
 test("social media contacts are never eligible for any campaign", () => {
-  for (const campaign of ["A", "B"] as const) {
+  for (const campaign of ["government", "organisation"] as const) {
     const verdict = evaluateEligibility({ category: "social", contact: "someone@example.org", status: "new", corporate_confirmed: true }, campaign, false);
     assert.equal(verdict.ok, false);
   }

@@ -25,7 +25,7 @@ test("suppressed addresses are not eligible and are excluded from a run", async 
   const suppressed = await makeContact("government", "events@supp.gov.uk");
   const fine = await makeContact("government", "events@fine.gov.uk");
   await recordOptOut("events@supp.gov.uk");
-  assert.equal(evaluateEligibility({ category: "government", contact: "events@supp.gov.uk", status: "new", corporate_confirmed: false }, "A", true).ok, false);
+  assert.equal(evaluateEligibility({ category: "government", contact: "events@supp.gov.uk", status: "new", corporate_confirmed: false }, "government", true).ok, false);
   const preview = await previewRecipients("A", [suppressed, fine]);
   assert.deepEqual(preview.eligible.map((e) => e.id), [fine]);
 });

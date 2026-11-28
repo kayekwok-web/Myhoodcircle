@@ -12,7 +12,7 @@ import {
   testSendAction,
   type PreviewData,
 } from "@/app/actions";
-import type { CampaignKey } from "@/lib/constants";
+import type { CampaignKey, TargetCategory } from "@/lib/constants";
 import { QUEUE_KICK_EVENT } from "@/components/SendQueue";
 import type { RecipientPreview, CapStatus } from "@/lib/sending";
 import { CORPORATE_EXPLANATION, IncorporationBadge } from "@/components/ContactRow";
@@ -33,6 +33,8 @@ export type CampaignContact = {
 
 type Props = {
   campaign: CampaignKey;
+  name: string;
+  category: TargetCategory;
   initialSubject: string;
   initialBody: string;
   saved: boolean;
@@ -153,13 +155,13 @@ export function CampaignEditor(p: Props) {
     window.dispatchEvent(new Event(QUEUE_KICK_EVENT));
     setNotice({
       kind: "ok",
-      text: `${total} email${total === 1 ? "" : "s"} added to the send queue for Campaign ${p.campaign}. ${
+      text: `${total} email${total === 1 ? "" : "s"} added to the send queue for ${p.name}. ${
         dry ? "Dry-run: nothing will be sent." : ""
       } Watch progress in the Send queue at the top of the page. You can switch tabs and queue another campaign; everything shares one queue.`.replace(/\s+/g, " "),
     });
   };
 
-  const isGovernment = p.campaign === "A";
+  const isGovernment = p.category === "government";
 
   return (
     <div className="stack">
@@ -320,7 +322,7 @@ export function CampaignEditor(p: Props) {
             <strong>
               {confirm.eligible.length} recipient{confirm.eligible.length === 1 ? "" : "s"}
             </strong>{" "}
-            will receive Campaign {p.campaign}
+            will receive {p.name}
             {dry ? "." : ` from ${p.from}.`}
           </p>
           {dry ? (

@@ -1,6 +1,6 @@
-import type { CampaignKey } from "./constants.ts";
+import type { Category } from "./constants.ts";
 
-export const DEFAULT_TEMPLATES: Record<CampaignKey, { subject: string; body: string }> = {
+export const DEFAULT_TEMPLATES: Record<"A" | "B", { subject: string; body: string }> = {
   A: {
     subject: "Share {{name}}'s events with local people on My Hood Circle",
     body: `Hello,
@@ -32,3 +32,8 @@ Thank you for your time.
 The My Hood Circle team`,
   },
 };
+
+/** The starting wording for a campaign, chosen by who it is aimed at. */
+export function defaultTemplateFor(category: Category): { subject: string; body: string } {
+  return category === "government" ? DEFAULT_TEMPLATES.A : DEFAULT_TEMPLATES.B;
+}

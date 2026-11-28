@@ -18,7 +18,8 @@ type LogRow = {
 };
 
 export default async function LogPage() {
-  const rows = await sql<LogRow>("select * from send_log order by id desc limit 200");
+  const rows = await sql<LogRow>(`select l.*, coalesce(c.name, 'Campaign ' || l.campaign) as campaign
+     from send_log l left join campaigns c on c.key = l.campaign order by l.id desc limit 200`);
   const config = getMailConfig();
   const caps = await capStatus(config.mode);
   return (

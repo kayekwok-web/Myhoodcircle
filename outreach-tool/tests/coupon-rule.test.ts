@@ -11,8 +11,8 @@ const urls = { unsubscribeUrl: "https://t.example/unsubscribe/x.y", oneClickUrl:
 test("default Campaign A has no coupon offer; default Campaign B does", () => {
   assert.equal(containsCouponOffer(DEFAULT_TEMPLATES.A.subject + DEFAULT_TEMPLATES.A.body), false);
   assert.equal(containsCouponOffer(DEFAULT_TEMPLATES.B.body), true);
-  assert.doesNotThrow(() => assertCampaignContent("A", DEFAULT_TEMPLATES.A.subject, DEFAULT_TEMPLATES.A.body));
-  assert.doesNotThrow(() => assertCampaignContent("B", DEFAULT_TEMPLATES.B.subject, DEFAULT_TEMPLATES.B.body));
+  assert.doesNotThrow(() => assertCampaignContent("government", DEFAULT_TEMPLATES.A.subject, DEFAULT_TEMPLATES.A.body));
+  assert.doesNotThrow(() => assertCampaignContent("organisation", DEFAULT_TEMPLATES.B.subject, DEFAULT_TEMPLATES.B.body));
 });
 
 test("government campaign refuses coupon wording in every spelling", () => {
@@ -25,8 +25,8 @@ test("government campaign refuses coupon wording in every spelling", () => {
     "free for the first two months",
     "a two-month free trial",
   ]) {
-    assert.throws(() => assertCampaignContent("A", "Subject", text), RuleError, text);
-    assert.throws(() => assertCampaignContent("A", text, "Body"), RuleError, text);
+    assert.throws(() => assertCampaignContent("government", "Subject", text), RuleError, text);
+    assert.throws(() => assertCampaignContent("government", text, "Body"), RuleError, text);
   }
 });
 

@@ -35,18 +35,11 @@ export const INCORPORATION_EXPLANATION: Record<Incorporation, string> = {
   unknown: "Not clear from the page. Treat this contact as unincorporated, which needs prior consent, until you have checked.",
 };
 
-export type CampaignKey = "A" | "B";
-export const CAMPAIGN_KEYS: CampaignKey[] = ["A", "B"];
+export type CampaignKey = string;
 
-export const CAMPAIGN_CATEGORY: Record<CampaignKey, Category> = {
-  A: "government",
-  B: "organisation",
-};
-
-export const CAMPAIGN_LABELS: Record<CampaignKey, string> = {
-  A: "Campaign A: government departments",
-  B: "Campaign B: private organisations and charities",
-};
+/** Who a campaign can be aimed at. Social media individuals are never emailed. */
+export const TARGET_CATEGORIES = ["government", "organisation"] as const;
+export type TargetCategory = (typeof TARGET_CATEGORIES)[number];
 
 function intFromEnv(name: string, fallback: number, max: number): number {
   const raw = Number.parseInt(process.env[name] ?? "", 10);

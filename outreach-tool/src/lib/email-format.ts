@@ -90,7 +90,7 @@ export function composeEmail(input: {
   if (input.category === "social") {
     throw new RuleError("Social media individuals are never emailed (UK law).");
   }
-  assertCampaignContent(input.campaign, input.subject, input.body);
+  assertCampaignContent(input.category, input.subject, input.body);
   if (!/^https?:\/\//.test(input.unsubscribeUrl) || !/^https?:\/\//.test(input.oneClickUrl)) {
     throw new RuleError("A real unsubscribe link is required on every email.");
   }

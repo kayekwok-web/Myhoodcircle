@@ -5,7 +5,6 @@ import { revalidatePath } from "next/cache";
 import { currentViewer } from "@/lib/auth";
 import { RuleError } from "@/lib/campaign-rules";
 import {
-  CAMPAIGN_KEYS,
   CATEGORIES,
   INCORPORATION_STATUSES,
   STATUSES,
@@ -24,6 +23,7 @@ import {
   updateContact,
   ValidationError,
 } from "@/lib/contacts";
+import { createCampaign, findCampaign, updateCampaign } from "@/lib/campaigns";
 import { detectIncorporation } from "@/lib/incorporation";
 import { runSearch, type SearchOutcome } from "@/lib/crawler";
 import {
@@ -69,9 +69,10 @@ function asId(value: unknown): number {
   return n;
 }
 
-function asCampaign(value: unknown): CampaignKey {
-  if (!CAMPAIGN_KEYS.includes(value as CampaignKey)) throw new ValidationError("Unknown campaign.");
-  return value as CampaignKey;
+async function asCampaign(value: unknown): Promise<CampaignKey> {
+  const found = await findCampaign(String(value));
+  if (!found) throw new ValidationError("Unknown campaign.");
+  return found.key;
 }
 
 function asIds(value: unknown): number[] {
@@ -217,7 +218,7 @@ export async function deleteContactAction(id: number): Promise<ActionResult> {
 export async function saveTemplateAction(campaign: string, subject: string, body: string): Promise<ActionResult> {
   if (!(await owner())) return NOT_AUTHORISED;
   try {
-    await saveTemplate(asCampaign(campaign), String(subject), String(body));
+    await saveTemplate(await asCampaign(campaign), String(subject), String(body));
     revalidatePath("/campaigns");
     return { ok: true };
   } catch (error) {
@@ -228,7 +229,29 @@ export async function saveTemplateAction(campaign: string, subject: string, body
 export async function resetTemplateAction(campaign: string): Promise<ActionResult> {
   if (!(await owner())) return NOT_AUTHORISED;
   try {
-    await resetTemplate(asCampaign(campaign));
+    await resetTemplate(await asCampaign(campaign));
+    revalidatePath("/campaigns");
+    return { ok: true };
+  } catch (error) {
+    return fail(error);
+  }
+}
+
+export async function createCampaignAction(name: string, description: string, category: string): Promise<ActionResult<{ key: string }>> {
+  if (!(await owner())) return NOT_AUTHORISED;
+  try {
+    const created = await createCampaign({ name: String(name), description: String(description), category: String(category) });
+    revalidatePath("/campaigns");
+    return { ok: true, key: created.key };
+  } catch (error) {
+    return fail(error);
+  }
+}
+
+export async function updateCampaignAction(key: string, name: string, description: string, category: string): Promise<ActionResult> {
+  if (!(await owner())) return NOT_AUTHORISED;
+  try {
+    await updateCampaign(await asCampaign(key), { name: String(name), description: String(description), category: String(category) });
     revalidatePath("/campaigns");
     return { ok: true };
   } catch (error) {
@@ -241,7 +264,7 @@ export type PreviewData = { subject: string; html: string; text: string; headers
 export async function previewAction(campaign: string, subject: string, body: string): Promise<ActionResult<PreviewData>> {
   if (!(await owner())) return NOT_AUTHORISED;
   try {
-    const p = renderPreview({ campaign: asCampaign(campaign), subject: String(subject), body: String(body) });
+    const p = await renderPreview({ campaign: await asCampaign(campaign), subject: String(subject), body: String(body) });
     return { ok: true, subject: p.subject, html: p.html, text: p.text, headers: p.headers };
   } catch (error) {
     return fail(error);
@@ -257,7 +280,7 @@ export async function testSendAction(
   if (!viewer) return NOT_AUTHORISED;
   try {
     const out = await sendTestEmail({
-      campaign: asCampaign(campaign),
+      campaign: await asCampaign(campaign),
       subject: String(subject),
       body: String(body),
       to: viewer.email,
@@ -273,7 +296,7 @@ export async function testSendAction(
 export async function previewRecipientsAction(campaign: string, ids: unknown): Promise<ActionResult<RecipientPreview>> {
   if (!(await owner())) return NOT_AUTHORISED;
   try {
-    const p = await previewRecipients(asCampaign(campaign), asIds(ids));
+    const p = await previewRecipients(await asCampaign(campaign), asIds(ids));
     return { ok: true, ...p };
   } catch (error) {
     return fail(error);
@@ -289,7 +312,7 @@ export async function startRunAction(
   if (!(await owner())) return NOT_AUTHORISED;
   try {
     const run = await startRun({
-      campaign: asCampaign(campaign),
+      campaign: await asCampaign(campaign),
       ids: asIds(ids),
       subject: String(subject),
       body: String(body),

@@ -127,7 +127,7 @@ export function SendQueue({ initial, gapMs, batchSize }: Props) {
           <div key={r.runId} className="stack-sm" style={{ gap: 4 }}>
             <div className="row-between small">
               <strong>
-                Campaign {r.campaign} (run {r.runId})
+                {r.campaignName} (run {r.runId})
               </strong>
               <span className="muted">
                 {r.done} of {r.total} processed

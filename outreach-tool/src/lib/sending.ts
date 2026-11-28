@@ -6,7 +6,8 @@ import {
   normaliseEmail,
   RuleError,
 } from "./campaign-rules.ts";
-import { CAMPAIGN_CATEGORY, LIMITS, OWNER_EMAIL, sendPacing, type CampaignKey } from "./constants.ts";
+import { LIMITS, OWNER_EMAIL, sendPacing, type Category, type CampaignKey } from "./constants.ts";
+import { getCampaign } from "./campaigns.ts";
 import { getContactsByIds, type Contact } from "./contacts.ts";
 import { composeEmail, hasRequiredFooter, type PreparedEmail } from "./email-format.ts";
 import { getMailConfig, type MailConfig, type MailMode } from "./mail-provider.ts";
@@ -106,6 +107,7 @@ export type RecipientPreview = {
 };
 
 export async function previewRecipients(campaign: CampaignKey, ids: number[]): Promise<RecipientPreview> {
+  const { category: target } = await getCampaign(campaign);
   const contacts = await getContactsByIds(ids);
   const suppressed = await suppressedSet(contacts.map((c) => c.contact).filter(isValidEmail));
   const queued = await queuedContactIds();
@@ -116,7 +118,7 @@ export async function previewRecipients(campaign: CampaignKey, ids: number[]): P
       excluded.push({ id: c.id, name: c.name, reason: "Already waiting in the send queue." });
       continue;
     }
-    const verdict = evaluateEligibility(c, campaign, suppressed.has(normaliseEmail(c.contact)));
+    const verdict = evaluateEligibility(c, target, suppressed.has(normaliseEmail(c.contact)));
     if (verdict.ok) eligible.push({ id: c.id, name: c.name, email: c.contact });
     else excluded.push({ id: c.id, name: c.name, reason: verdict.reason });
   }
@@ -149,14 +151,15 @@ export async function startRun(input: {
   requestOrigin: string;
   config?: MailConfig;
 }): Promise<{ runId: number; total: number; mode: MailMode }> {
-  assertCampaignContent(input.campaign, input.subject, input.body);
+  const campaign = await getCampaign(input.campaign);
+  assertCampaignContent(campaign.category, input.subject, input.body);
   const config = input.config ?? getMailConfig();
   const ids = [...new Set(input.ids)];
   if (ids.length === 0) throw new RuleError("Select at least one contact.");
   if (ids.length > LIMITS.maxPerRun) {
     throw new RuleError(`A single campaign run is limited to ${LIMITS.maxPerRun} contacts. Select fewer.`);
   }
-  const preview = await previewRecipients(input.campaign, ids);
+  const preview = await previewRecipients(campaign.key, ids);
   if (preview.eligible.length === 0) throw new RuleError("None of the selected contacts can be emailed.");
   const caps = await capStatus(config.mode);
   const waiting = await pendingCount(config.mode);
@@ -169,7 +172,7 @@ export async function startRun(input: {
   const run = await sql<{ id: string }>(
     `insert into send_runs (campaign, subject, body, mode, base_url, total)
      values ($1, $2, $3, $4, $5, $6) returning id`,
-    [input.campaign, input.subject.trim(), input.body.trim(), config.mode, baseUrlFor(config, input.requestOrigin), preview.eligible.length],
+    [campaign.key, input.subject.trim(), input.body.trim(), config.mode, baseUrlFor(config, input.requestOrigin), preview.eligible.length],
   );
   const runId = Number(run[0].id);
   for (const r of preview.eligible) {
@@ -181,6 +184,7 @@ export async function startRun(input: {
 export type RunProgress = {
   runId: number;
   campaign: CampaignKey;
+  campaignName: string;
   status: "running" | "done" | "cancelled";
   total: number;
   done: number;
@@ -192,8 +196,9 @@ export type RunProgress = {
 };
 
 export async function runProgress(runId: number): Promise<RunProgress> {
-  const runs = await sql<{ campaign: CampaignKey; status: RunProgress["status"]; total: number; mode: MailMode }>(
-    "select campaign, status, total, mode from send_runs where id = $1",
+  const runs = await sql<{ campaign: CampaignKey; campaign_name: string | null; status: RunProgress["status"]; total: number; mode: MailMode }>(
+    `select r.campaign, c.name as campaign_name, r.status, r.total, r.mode
+     from send_runs r left join campaigns c on c.key = r.campaign where r.id = $1`,
     [runId],
   );
   if (!runs[0]) throw new RuleError("Run not found.");
@@ -205,6 +210,7 @@ export async function runProgress(runId: number): Promise<RunProgress> {
   return {
     runId,
     campaign: runs[0].campaign,
+    campaignName: runs[0].campaign_name ?? `Campaign ${runs[0].campaign}`,
     status: runs[0].status,
     total: runs[0].total,
     mode: runs[0].mode,
@@ -292,7 +298,7 @@ async function takeSendSlot(mode: MailMode, gapMs: number): Promise<{ ok: true }
 }
 
 type ClaimedItem = { id: string; run_id: string; contact_id: string; email: string };
-type RunTemplate = { campaign: CampaignKey; subject: string; body: string; base_url: string };
+type RunTemplate = { campaign: CampaignKey; category: Category; subject: string; body: string; base_url: string };
 
 /**
  * Sends the next email from the one queue shared by every running run, oldest
@@ -352,7 +358,11 @@ export async function stepQueue(options: { config?: MailConfig } = {}): Promise<
       sql("update send_queue set state = $2, detail = $3, updated_at = now() where id = $1", [item.id, state, detail]);
     let run = templates.get(item.run_id);
     if (!run) {
-      const rows = await sql<RunTemplate>("select campaign, subject, body, base_url from send_runs where id = $1", [item.run_id]);
+      const rows = await sql<RunTemplate>(
+        `select r.campaign, c.category, r.subject, r.body, r.base_url
+         from send_runs r join campaigns c on c.key = r.campaign where r.id = $1`,
+        [item.run_id],
+      );
       run = rows[0];
       templates.set(item.run_id, run);
     }
@@ -367,7 +377,7 @@ export async function stepQueue(options: { config?: MailConfig } = {}): Promise<
       await settle("skipped", "Contact no longer exists");
       continue;
     }
-    const verdict = evaluateEligibility(contact, run.campaign, await isSuppressed(contact.contact));
+    const verdict = evaluateEligibility(contact, run.category, await isSuppressed(contact.contact));
     if (!verdict.ok) {
       await settle("skipped", verdict.reason);
       continue;
@@ -415,7 +425,8 @@ export async function sendTestEmail(input: {
   to: string;
   requestOrigin: string;
 }): Promise<DeliveryResult & { mode: MailMode }> {
-  assertCampaignContent(input.campaign, input.subject, input.body);
+  const campaign = await getCampaign(input.campaign);
+  assertCampaignContent(campaign.category, input.subject, input.body);
   const config = getMailConfig();
   const to = normaliseEmail(input.to);
   if (!isValidEmail(to)) throw new RuleError("Your Cursor account has no usable email address.");
@@ -428,8 +439,8 @@ export async function sendTestEmail(input: {
   }
   const token = signToken({ e: to, c: 0, t: 1 }, await getTokenSecret());
   const prepared = composeEmail({
-    campaign: input.campaign,
-    category: CAMPAIGN_CATEGORY[input.campaign],
+    campaign: campaign.key,
+    category: campaign.category,
     subject: `[Test] ${input.subject}`,
     body: input.body,
     to,
@@ -440,15 +451,16 @@ export async function sendTestEmail(input: {
   return { ...outcome, mode: config.mode };
 }
 
-export function renderPreview(input: {
+export async function renderPreview(input: {
   campaign: CampaignKey;
   subject: string;
   body: string;
   name?: string;
-}): PreparedEmail {
+}): Promise<PreparedEmail> {
+  const campaign = await getCampaign(input.campaign);
   return composeEmail({
-    campaign: input.campaign,
-    category: CAMPAIGN_CATEGORY[input.campaign],
+    campaign: campaign.key,
+    category: campaign.category,
     subject: input.subject,
     body: input.body,
     to: "recipient@example.org",

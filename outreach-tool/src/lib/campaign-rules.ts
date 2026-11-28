@@ -1,9 +1,4 @@
-import {
-  CAMPAIGN_CATEGORY,
-  type CampaignKey,
-  type Category,
-  type Status,
-} from "./constants.ts";
+import { type Category, type Status } from "./constants.ts";
 
 export class RuleError extends Error {
   constructor(message: string) {
@@ -31,7 +26,7 @@ export function unknownPlaceholders(text: string): string[] {
 }
 
 /** Content rules that apply to a campaign template. Throws RuleError when broken. */
-export function assertCampaignContent(campaign: CampaignKey, subject: string, body: string): void {
+export function assertCampaignContent(target: Category, subject: string, body: string): void {
   if (!subject.trim()) throw new RuleError("The subject cannot be empty.");
   if (!body.trim()) throw new RuleError("The email body cannot be empty.");
   if (subject.length > 150) throw new RuleError("The subject is too long (150 characters at most).");
@@ -39,7 +34,7 @@ export function assertCampaignContent(campaign: CampaignKey, subject: string, bo
   if (/[\r\n]/.test(subject)) throw new RuleError("The subject must be a single line.");
   const bad = unknownPlaceholders(`${subject}\n${body}`);
   if (bad.length) throw new RuleError(`Unknown placeholder ${bad.join(", ")}. Only {{name}} is supported.`);
-  if (CAMPAIGN_CATEGORY[campaign] === "government" && containsCouponOffer(`${subject}\n${body}`)) {
+  if (target === "government" && containsCouponOffer(`${subject}\n${body}`)) {
     throw new RuleError(
       "The coupon offer is for private organisations and charities only. Remove any coupon, voucher or two-months-free wording from the government campaign.",
     );
@@ -64,13 +59,13 @@ export type Eligibility = { ok: true } | { ok: false; reason: string };
 /** The single decision about whether a contact may receive a given campaign. */
 export function evaluateEligibility(
   contact: ContactLike,
-  campaign: CampaignKey,
+  target: Category,
   suppressed: boolean,
 ): Eligibility {
   if (contact.category === "social") {
     return { ok: false, reason: "Social media individuals are never emailed (UK law)." };
   }
-  if (CAMPAIGN_CATEGORY[campaign] !== contact.category) {
+  if (target !== contact.category) {
     return { ok: false, reason: "Category does not match this campaign." };
   }
   if (!isValidEmail(contact.contact)) return { ok: false, reason: "No valid email address." };
