@@ -25,6 +25,27 @@ export function howItWorksText(includeAddOrganisation = true): string {
   return ["How it works:", ...points.map((line, index) => `${index + 1}. ${line}`)].join("\n");
 }
 
+/**
+ * Brings older saved bodies up to the agreed wording: earlier drafts of point 1
+ * and the mistyped test inbox domain stay in saved templates otherwise.
+ */
+export function withHoodCircleName(text: string): string {
+  return text
+    .replace(/\bmy[ \t]+homes?[ \t]*circle\b/gi, "My Hood Circle")
+    .replace(/\bhomes?[ \t]+circle\b/gi, "Hood Circle")
+    .replace(/(my)?homes?c?ircle/gi, (_m, my: string | undefined) => (my ? "myhoodcircle" : "hoodcircle"));
+}
+
+export function withAgreedWording(body: string): string {
+  let out = withHoodCircleName(body)
+    .replace(/^([ \t]*(?:\d+[.)]|[-*•])?[ \t]*)Register with a person(?:al)? email address\b.*$/gim, `$1${HOW_IT_WORKS_REGISTER}`);
+  const individual = /[ \t]*Individual people can also post events\.?/gi;
+  out = out.includes(HOW_IT_WORKS_REGISTER)
+    ? out.replace(individual, "")
+    : out.replace(individual, " Anyone is welcome to post events as well.");
+  return out;
+}
+
 export function withAlwaysShownGovernmentLine(category: Category, body: string): string {
   if (category !== "government" || body.includes(HOW_IT_WORKS_GOVERNMENT)) return body;
   return `${body.trim()}\n\n${HOW_IT_WORKS_GOVERNMENT}`.trim();
@@ -36,7 +57,7 @@ export async function getTemplate(campaign: CampaignKey): Promise<Template> {
     "select subject, body from campaign_templates where campaign = $1",
     [campaign],
   );
-  if (rows[0]) return { ...rows[0], saved: true };
+  if (rows[0]) return { subject: withHoodCircleName(rows[0].subject), body: withAgreedWording(rows[0].body), saved: true };
   const base = defaultTemplateFor(category);
   if (category === "government" && !base.body.includes(HOW_IT_WORKS_REGISTER)) {
     return { subject: base.subject, body: `${base.body.trim()}\n\n${howItWorksText(true)}`, saved: false };
@@ -50,7 +71,7 @@ export async function saveTemplate(campaign: CampaignKey, subject: string, body:
   await sql(
     `insert into campaign_templates (campaign, subject, body) values ($1, $2, $3)
      on conflict (campaign) do update set subject = excluded.subject, body = excluded.body, updated_at = now()`,
-    [campaign, subject.trim(), body.replace(/\r\n/g, "\n").trim()],
+    [campaign, withHoodCircleName(subject).trim(), withAgreedWording(body.replace(/\r\n/g, "\n")).trim()],
   );
 }
 

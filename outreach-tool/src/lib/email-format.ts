@@ -10,7 +10,7 @@ import {
   type Category,
 } from "./constants.ts";
 import { assertCampaignContent, RuleError, usesPlaceholder } from "./campaign-rules.ts";
-import { withAlwaysShownGovernmentLine } from "./templates.ts";
+import { withAgreedWording, withAlwaysShownGovernmentLine, withHoodCircleName } from "./templates.ts";
 import { emailDomain, govDomainBlocker } from "./email-domain.ts";
 
 export type PreparedEmail = {
@@ -144,10 +144,10 @@ export function composeEmail(input: {
     if (blocked) throw new RuleError(blocked);
     values.gov_domain = emailDomain(source) ?? "";
   }
-  const subject = oneLine(fillPlaceholders(input.subject, values));
+  const subject = oneLine(withHoodCircleName(fillPlaceholders(input.subject, values)));
   const filled = withAlwaysShownGovernmentLine(
     input.category,
-    fillPlaceholders(input.body, values).replace(/\r\n/g, "\n").trim(),
+    withAgreedWording(fillPlaceholders(input.body, values).replace(/\r\n/g, "\n")).trim(),
   );
   const includeSignature = !/\bbest regards\b/i.test(filled);
   const includeClosing = !filled.includes(CLOSING_LINE);
