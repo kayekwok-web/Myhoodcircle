@@ -119,15 +119,15 @@ const footerLinkStyle = `color:${FOOTER_COLOUR};font-size:${FOOTER_FONT_SIZE_PX}
 export function footerHtml(unsubscribeUrl: string): string {
   return [
     `<div class="mhc-footer" style="margin-top:32px;padding-top:12px;border-top:1px solid #e5e7eb;font-size:${FOOTER_FONT_SIZE_PX}px;line-height:1.5;color:${FOOTER_COLOUR}">`,
-    `<p style="${footerStyle}">${escapeHtml(FOOTER_IDENTITY_LINE)}</p>`,
-    `<p style="${footerStyle};margin-top:6px"><a href="${escapeHtml(FOOTER_WEBSITE_URL)}" style="${footerLinkStyle}">${escapeHtml(FOOTER_WEBSITE_URL)}</a><br><a href="mailto:${escapeHtml(SIGNATURE_CONTACT_EMAIL)}" style="${footerLinkStyle}">${escapeHtml(SIGNATURE_CONTACT_EMAIL)}</a></p>`,
-    `<p style="${footerStyle};margin-top:6px"><a href="${escapeHtml(unsubscribeUrl)}" style="${footerLinkStyle}">Unsubscribe</a></p>`,
+    `<p style="${footerStyle}"><a href="${escapeHtml(unsubscribeUrl)}" style="${footerLinkStyle}">Unsubscribe</a></p>`,
+    `<p style="${footerStyle};margin-top:6px"><a href="${escapeHtml(FOOTER_WEBSITE_URL)}" style="${footerLinkStyle}">${escapeHtml(FOOTER_WEBSITE_URL)}</a></p>`,
+    `<p style="${footerStyle};margin-top:6px">${escapeHtml(FOOTER_IDENTITY_LINE)}</p>`,
     `</div>`,
   ].join("\n");
 }
 
 export function footerText(unsubscribeUrl: string): string {
-  return `\n\n--\n${FOOTER_IDENTITY_LINE}\n${FOOTER_WEBSITE_URL}\n${SIGNATURE_CONTACT_EMAIL}\nUnsubscribe: ${unsubscribeUrl}\n`;
+  return `\n\n--\nUnsubscribe: ${unsubscribeUrl}\n${FOOTER_WEBSITE_URL}\n${FOOTER_IDENTITY_LINE}\n`;
 }
 
 /**
@@ -200,7 +200,7 @@ export function hasRequiredFooter(email: PreparedEmail): boolean {
     email.text.includes(FOOTER_IDENTITY_LINE) &&
     email.html.includes(email.unsubscribeUrl.replace(/&/g, "&amp;")) &&
     email.text.includes(email.unsubscribeUrl) &&
-    email.text.trimEnd().endsWith(email.unsubscribeUrl) &&
+    email.text.trimEnd().endsWith(FOOTER_IDENTITY_LINE) &&
     "List-Unsubscribe" in email.headers &&
     "List-Unsubscribe-Post" in email.headers
   );

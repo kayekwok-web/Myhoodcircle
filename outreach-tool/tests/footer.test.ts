@@ -29,15 +29,16 @@ for (const campaign of ["A", "B"] as const) {
     assert.ok(email.html.includes(FOOTER_IDENTITY_LINE));
     assert.ok(email.text.includes(FOOTER_IDENTITY_LINE));
     assert.ok(email.html.includes(`href="${urls.unsubscribeUrl}"`));
-    assert.ok(email.text.trimEnd().endsWith(urls.unsubscribeUrl), "unsubscribe link is the very last thing in the text");
+    assert.ok(email.text.trimEnd().endsWith(FOOTER_IDENTITY_LINE), "the operator line is the very last thing in the text");
     const htmlTail = email.html.slice(email.html.indexOf("mhc-footer"));
-    const footerOrder = [FOOTER_IDENTITY_LINE, FOOTER_WEBSITE_URL, `mailto:${SIGNATURE_CONTACT_EMAIL}`, "Unsubscribe</a>"];
+    const footerOrder = ["Unsubscribe</a>", FOOTER_WEBSITE_URL, FOOTER_IDENTITY_LINE];
     let at = -1;
     for (const part of footerOrder) {
       const idx = htmlTail.indexOf(part, at + 1);
       assert.ok(idx > at, `expected "${part}" in footer order`);
       at = idx;
     }
+    assert.equal(htmlTail.includes(SIGNATURE_CONTACT_EMAIL), false);
     assert.ok(!/phone|tel:|\+44|postal|address/i.test(htmlTail));
     assert.ok(email.html.trimEnd().endsWith("</div></body></html>"));
     assert.ok(hasRequiredFooter(email));
@@ -53,10 +54,9 @@ test("default signature renders above the closing line and replaces a hand-typed
     FOOTER_WEBSITE_URL,
     SIGNATURE_CONTACT_EMAIL,
     CLOSING_LINE,
-    FOOTER_IDENTITY_LINE,
-    FOOTER_WEBSITE_URL,
-    SIGNATURE_CONTACT_EMAIL,
     `Unsubscribe: ${urls.unsubscribeUrl}`,
+    FOOTER_WEBSITE_URL,
+    FOOTER_IDENTITY_LINE,
   ];
   let last = -1;
   for (const part of textOrder) {
@@ -72,10 +72,9 @@ test("default signature renders above the closing line and replaces a hand-typed
     `mailto:${SIGNATURE_CONTACT_EMAIL}`,
     "If you&#39;re not interested, just ignore this email — we won&#39;t contact you again.",
     "mhc-footer",
-    FOOTER_IDENTITY_LINE,
-    FOOTER_WEBSITE_URL,
-    `mailto:${SIGNATURE_CONTACT_EMAIL}`,
     urls.unsubscribeUrl,
+    FOOTER_WEBSITE_URL,
+    FOOTER_IDENTITY_LINE,
   ];
   last = -1;
   for (const part of htmlOrder) {
@@ -83,7 +82,7 @@ test("default signature renders above the closing line and replaces a hand-typed
     assert.ok(idx > last, `expected "${part}" in order in HTML`);
     last = idx;
   }
-  assert.ok(email.text.trimEnd().endsWith(urls.unsubscribeUrl));
+  assert.ok(email.text.trimEnd().endsWith(FOOTER_IDENTITY_LINE));
 
   const custom = composeEmail({
     campaign: "B",
@@ -131,7 +130,7 @@ test("a plain closing line sits after the body and before the footer", () => {
 test("footer name, website and unsubscribe are 11px grey, with no phone number", () => {
   const email = composeEmail({ campaign: "A", category: "government", subject: "Hi", body: "Body", to: "a@b.org", name: "X", ...urls });
   const tail = email.html.slice(email.html.indexOf("mhc-footer"));
-  assert.match(tail, /font-size:11px;line-height:1\.5;color:#6b7280">My Hood Circle is operated by Man Kit Kwok/);
+  assert.match(tail, /font-size:11px;line-height:1\.5;color:#6b7280;margin-top:6px">My Hood Circle is operated by Man Kit Kwok/);
   assert.match(tail, /color:#6b7280;font-size:11px;line-height:1\.5;text-decoration:underline">https:\/\/myhoodcircle\.com/);
   assert.match(tail, /color:#6b7280;font-size:11px;line-height:1\.5;text-decoration:underline">Unsubscribe/);
   assert.ok(email.text.includes(FOOTER_WEBSITE_URL));
