@@ -4,6 +4,8 @@ import {
   FOOTER_IDENTITY_LINE,
   FOOTER_WEBSITE_URL,
   SENDER_NAME,
+  SIGNATURE_CONTACT_EMAIL,
+  SIGNATURE_LOGO_URL,
   type CampaignKey,
   type Category,
 } from "./constants.ts";
@@ -66,8 +68,32 @@ export function bodyToHtml(body: string): string {
     .join("\n");
 }
 
+export const SIGNATURE_REPLY_LINE = "Feel free to reply to this email if you have any questions.";
+
 /** Added after the saved body and before the footer, in the same style as the body. */
 export const CLOSING_LINE = "If you're not interested, just ignore this email — we won't contact you again.";
+
+export function signatureHtml(): string {
+  return [
+    `<div class="mhc-signature" style="margin:0 0 16px;line-height:1.55">`,
+    `<p style="margin:0 0 16px;line-height:1.55">${escapeHtml(SIGNATURE_REPLY_LINE)}</p>`,
+    `<p style="margin:0 0 12px;line-height:1.55">Best regards,<br>${escapeHtml(SENDER_NAME)}</p>`,
+    `<p style="margin:0 0 10px;line-height:1"><a href="${escapeHtml(FOOTER_WEBSITE_URL)}" style="text-decoration:none"><img src="${escapeHtml(SIGNATURE_LOGO_URL)}" alt="My Hood Circle" width="96" height="46" style="display:block;border:0;height:auto" /></a></p>`,
+    `<p style="margin:0;line-height:1.55"><a href="${escapeHtml(FOOTER_WEBSITE_URL)}" style="color:#0f766e">${escapeHtml(FOOTER_WEBSITE_URL)}</a><br><a href="mailto:${escapeHtml(SIGNATURE_CONTACT_EMAIL)}" style="color:#0f766e">${escapeHtml(SIGNATURE_CONTACT_EMAIL)}</a></p>`,
+    `</div>`,
+  ].join("\n");
+}
+
+export function signatureText(): string {
+  return [
+    SIGNATURE_REPLY_LINE,
+    "",
+    "Best regards,",
+    SENDER_NAME,
+    FOOTER_WEBSITE_URL,
+    SIGNATURE_CONTACT_EMAIL,
+  ].join("\n");
+}
 
 const footerStyle = `margin:0;font-size:${FOOTER_FONT_SIZE_PX}px;line-height:1.5;color:${FOOTER_COLOUR}`;
 const footerLinkStyle = `color:${FOOTER_COLOUR};font-size:${FOOTER_FONT_SIZE_PX}px;line-height:1.5;text-decoration:underline`;
@@ -123,12 +149,19 @@ export function composeEmail(input: {
     input.category,
     fillPlaceholders(input.body, values).replace(/\r\n/g, "\n").trim(),
   );
-  const bodyText = filled.includes(CLOSING_LINE) ? filled : `${filled}\n\n${CLOSING_LINE}`.trim();
-  const bodyHtml = bodyToHtml(bodyText);
+  const includeSignature = !/\bbest regards\b/i.test(filled);
+  const includeClosing = !filled.includes(CLOSING_LINE);
+  const textParts = [filled];
+  if (includeSignature) textParts.push(signatureText());
+  if (includeClosing) textParts.push(CLOSING_LINE);
+  const bodyText = textParts.filter(Boolean).join("\n\n");
+  const htmlParts = [bodyToHtml(filled)];
+  if (includeSignature) htmlParts.push(signatureHtml());
+  if (includeClosing) htmlParts.push(bodyToHtml(CLOSING_LINE));
   const html = [
     `<!doctype html><html lang="en-GB"><body style="margin:0;padding:24px;background:#ffffff;font-family:Arial,Helvetica,sans-serif;font-size:15px;color:#111827">`,
     `<div style="max-width:560px">`,
-    bodyHtml,
+    ...htmlParts.filter(Boolean),
     footerHtml(input.unsubscribeUrl),
     `</div></body></html>`,
   ].join("\n");

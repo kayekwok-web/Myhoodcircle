@@ -1,6 +1,6 @@
 export const OWNER_EMAIL = "kayekwok@gmail.com";
 /** Fixed inbox for the "Send test to hello@…" button. Not a login, and not the From address. */
-export const TEST_INBOX = "hello@myhomecircle.com";
+export const TEST_INBOX = "hello@myhoodcircle.com";
 
 export const CATEGORIES = ["government", "organisation", "social"] as const;
 export type Category = (typeof CATEGORIES)[number];
@@ -78,6 +78,9 @@ export function sendPacing(mode: "dry-run" | "live"): { batchSize: number; delay
 export const FOOTER_IDENTITY_LINE = "My Hood Circle is operated by Man Kit Kwok";
 /** Contact in the footer is this website only. No phone number and no postal address. */
 export const FOOTER_WEBSITE_URL = "https://myhoodcircle.com";
+/** PNG logo for HTML email signatures (Gmail and Outlook block SVG images). */
+export const SIGNATURE_LOGO_URL = "https://myhoodcircle.com/brand/logo.png";
+export const SIGNATURE_CONTACT_EMAIL = "hello@myhoodcircle.com";
 /** Stands in for the recipient's government address in previews and test sends. */
 export const EXAMPLE_GOV_EMAIL = "events@example.gov.uk";
 

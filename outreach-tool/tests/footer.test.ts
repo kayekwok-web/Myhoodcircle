@@ -1,8 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { CLOSING_LINE, composeEmail, hasRequiredFooter } from "../src/lib/email-format.ts";
+import { CLOSING_LINE, SIGNATURE_REPLY_LINE, composeEmail, hasRequiredFooter } from "../src/lib/email-format.ts";
 import { DEFAULT_TEMPLATES } from "../src/lib/campaign-defaults.ts";
-import { FOOTER_IDENTITY_LINE, FOOTER_WEBSITE_URL } from "../src/lib/constants.ts";
+import {
+  FOOTER_IDENTITY_LINE,
+  FOOTER_WEBSITE_URL,
+  SENDER_NAME,
+  SIGNATURE_CONTACT_EMAIL,
+  SIGNATURE_LOGO_URL,
+} from "../src/lib/constants.ts";
 
 const urls = {
   unsubscribeUrl: "https://tool.example/unsubscribe/abc.def",
@@ -32,6 +38,56 @@ for (const campaign of ["A", "B"] as const) {
     assert.ok(hasRequiredFooter(email));
   });
 }
+
+test("default signature renders above the closing line and skips if body already has Best regards", () => {
+  const email = composeEmail({ campaign: "B", category: "organisation", subject: "Hi", body: "Body", to: "a@b.org", name: "X", ...urls });
+  const textOrder = [
+    SIGNATURE_REPLY_LINE,
+    "Best regards,",
+    SENDER_NAME,
+    FOOTER_WEBSITE_URL,
+    SIGNATURE_CONTACT_EMAIL,
+    CLOSING_LINE,
+    FOOTER_IDENTITY_LINE,
+    urls.unsubscribeUrl,
+  ];
+  let last = -1;
+  for (const part of textOrder) {
+    const idx = email.text.indexOf(part, last + 1);
+    assert.ok(idx > last, `expected "${part}" in order in plain text`);
+    last = idx;
+  }
+  const htmlOrder = [
+    SIGNATURE_REPLY_LINE,
+    `Best regards,<br>${SENDER_NAME}`,
+    `src="${SIGNATURE_LOGO_URL}"`,
+    FOOTER_WEBSITE_URL,
+    `mailto:${SIGNATURE_CONTACT_EMAIL}`,
+    "If you&#39;re not interested, just ignore this email — we won&#39;t contact you again.",
+    "mhc-footer",
+    urls.unsubscribeUrl,
+  ];
+  last = -1;
+  for (const part of htmlOrder) {
+    const idx = email.html.indexOf(part, last + 1);
+    assert.ok(idx > last, `expected "${part}" in order in HTML`);
+    last = idx;
+  }
+  assert.ok(email.text.trimEnd().endsWith(urls.unsubscribeUrl));
+
+  const custom = composeEmail({
+    campaign: "B",
+    category: "organisation",
+    subject: "Hi",
+    body: "Body\n\nBest regards,\nCustom Sender",
+    to: "a@b.org",
+    name: "X",
+    ...urls,
+  });
+  assert.equal(custom.text.match(/best regards/gi)?.length, 1);
+  assert.equal(custom.html.includes("mhc-signature"), false);
+  assert.ok(custom.text.includes(CLOSING_LINE));
+});
 
 test("a plain closing line sits after the body and before the footer", () => {
   const email = composeEmail({ campaign: "A", category: "government", subject: "Hi", body: "Body", to: "a@b.org", name: "X", ...urls });

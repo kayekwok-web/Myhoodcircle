@@ -13,7 +13,14 @@ import {
   testSendAction,
   type PreviewData,
 } from "@/app/actions";
-import { FOOTER_IDENTITY_LINE, TEST_INBOX, type CampaignKey, type TargetCategory } from "@/lib/constants";
+import {
+  FOOTER_IDENTITY_LINE,
+  SENDER_NAME,
+  SIGNATURE_CONTACT_EMAIL,
+  TEST_INBOX,
+  type CampaignKey,
+  type TargetCategory,
+} from "@/lib/constants";
 import { ContactUpload, type CampaignOption } from "@/components/ContactUpload";
 import { QUEUE_KICK_EVENT } from "@/components/SendQueue";
 import type { RecipientPreview, CapStatus } from "@/lib/sending";
@@ -194,9 +201,11 @@ export function CampaignEditor(p: Props) {
           <label htmlFor="body">Body</label>
           <textarea id="body" value={body} onChange={(e) => setBody(e.target.value)} style={{ minHeight: 260 }} maxLength={8000} />
           <p className="hint">
-            You do not need to add a footer. The line &ldquo;If you&apos;re not interested, just ignore this email — we won&apos;t
-            contact you again.&rdquo; is added at the end of the body. &ldquo;{FOOTER_IDENTITY_LINE}&rdquo;, myhoodcircle.com and an
-            unsubscribe link follow it, in small grey text. There is no phone number and no postal address.
+            You do not need to add a sign-off or footer. A default signature (reply line, &ldquo;Best regards, {SENDER_NAME}&rdquo;,
+            logo, myhoodcircle.com and {SIGNATURE_CONTACT_EMAIL}) is added automatically unless the body already contains &ldquo;Best
+            regards&rdquo;, followed by &ldquo;If you&apos;re not interested, just ignore this email — we won&apos;t contact you
+            again.&rdquo; &ldquo;{FOOTER_IDENTITY_LINE}&rdquo;, myhoodcircle.com and an unsubscribe link follow in small grey text.
+            There is no phone number and no postal address.
           </p>
         </div>
         <div className="row">
