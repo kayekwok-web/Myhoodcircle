@@ -1,4 +1,29 @@
+import { readFile } from "node:fs/promises";
+import { SIGNATURE_LOGO_URL } from "./constants.ts";
 import type { PreparedEmail } from "./email-format.ts";
+
+const LOGO_CONTENT_ID = "mhc-logo";
+const LOGO_FILE = new URL("../../assets/signature-logo.png", import.meta.url);
+
+/**
+ * Embeds the signature logo in the message itself, so it shows even when the
+ * public logo URL is unreachable. Falls back to the plain URL if the file is missing.
+ */
+export async function withInlineLogo(html: string): Promise<{
+  html: string;
+  attachments: { filename: string; content: string; content_id: string }[];
+}> {
+  if (!html.includes(SIGNATURE_LOGO_URL)) return { html, attachments: [] };
+  try {
+    const content = (await readFile(LOGO_FILE)).toString("base64");
+    return {
+      html: html.split(SIGNATURE_LOGO_URL).join(`cid:${LOGO_CONTENT_ID}`),
+      attachments: [{ filename: "logo.png", content, content_id: LOGO_CONTENT_ID }],
+    };
+  } catch {
+    return { html, attachments: [] };
+  }
+}
 
 export interface MailProvider {
   name: string;
@@ -19,6 +44,7 @@ export function resendProvider(apiKey: string): MailProvider {
   return {
     name: "resend",
     async send(email, from) {
+      const inline = await withInlineLogo(email.html);
       const res = await fetch("https://api.resend.com/emails", {
         method: "POST",
         headers: { authorization: `Bearer ${apiKey}`, "content-type": "application/json" },
@@ -26,9 +52,10 @@ export function resendProvider(apiKey: string): MailProvider {
           from,
           to: [email.to],
           subject: email.subject,
-          html: email.html,
+          html: inline.html,
           text: email.text,
           headers: email.headers,
+          ...(inline.attachments.length ? { attachments: inline.attachments } : {}),
         }),
         signal: AbortSignal.timeout(15_000),
         cache: "no-store",
