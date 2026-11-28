@@ -7,7 +7,7 @@ import {
   RuleError,
   usesPlaceholder,
 } from "./campaign-rules.ts";
-import { EXAMPLE_GOV_EMAIL, LIMITS, OWNER_EMAIL, sendPacing, type Category, type CampaignKey } from "./constants.ts";
+import { EXAMPLE_GOV_EMAIL, LIMITS, OWNER_EMAIL, TEST_INBOX, sendPacing, type Category, type CampaignKey } from "./constants.ts";
 import { getCampaign } from "./campaigns.ts";
 import { getContactsByIds, type Contact } from "./contacts.ts";
 import { govDomainBlocker } from "./email-domain.ts";
@@ -447,7 +447,9 @@ export async function sendTestEmail(input: {
   const config = getMailConfig();
   const to = normaliseEmail(input.to);
   if (!isValidEmail(to)) throw new RuleError("Your Cursor account has no usable email address.");
-  if (config.mode === "live" && to !== OWNER_EMAIL) throw new RuleError("Test emails go only to the owner.");
+  if (config.mode === "live" && to !== OWNER_EMAIL && to !== TEST_INBOX) {
+    throw new RuleError("Test emails go only to the owner or the test inbox.");
+  }
   const used = await sql<{ n: string }>(
     `select count(*) as n from send_log where kind = 'test' and created_at >= date_trunc('day', now() at time zone 'utc') at time zone 'utc'`,
   );

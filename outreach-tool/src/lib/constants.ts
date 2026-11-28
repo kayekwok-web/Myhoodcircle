@@ -1,4 +1,6 @@
 export const OWNER_EMAIL = "kayekwok@gmail.com";
+/** Fixed inbox for the "Send test to hello@…" button. Not a login, and not the From address. */
+export const TEST_INBOX = "hello@myhomecircle.com";
 
 export const CATEGORIES = ["government", "organisation", "social"] as const;
 export type Category = (typeof CATEGORIES)[number];

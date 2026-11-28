@@ -8,6 +8,7 @@ import {
   CATEGORIES,
   INCORPORATION_STATUSES,
   STATUSES,
+  TEST_INBOX,
   type CampaignKey,
   type Category,
   type Incorporation,
@@ -325,19 +326,21 @@ export async function testSendAction(
   campaign: string,
   subject: string,
   body: string,
+  destination: "self" | "inbox" = "self",
 ): Promise<ActionResult<{ mode: string; result: string; detail: string; to: string }>> {
   const viewer = await owner();
   if (!viewer) return NOT_AUTHORISED;
+  if (destination !== "self" && destination !== "inbox") return { ok: false, error: "Unknown test destination." };
   try {
     const out = await sendTestEmail({
       campaign: await asCampaign(campaign),
       subject: String(subject),
       body: String(body),
-      to: viewer.email,
+      to: destination === "inbox" ? TEST_INBOX : viewer.email,
       requestOrigin: await requestOrigin(),
     });
     revalidatePath("/log");
-    return { ok: true, mode: out.mode, result: out.result, detail: out.detail, to: viewer.email };
+    return { ok: true, mode: out.mode, result: out.result, detail: out.detail, to: destination === "inbox" ? TEST_INBOX : viewer.email };
   } catch (error) {
     return fail(error);
   }

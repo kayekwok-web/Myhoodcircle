@@ -13,7 +13,7 @@ import {
   testSendAction,
   type PreviewData,
 } from "@/app/actions";
-import { FOOTER_IDENTITY_LINE, type CampaignKey, type TargetCategory } from "@/lib/constants";
+import { FOOTER_IDENTITY_LINE, TEST_INBOX, type CampaignKey, type TargetCategory } from "@/lib/constants";
 import { ContactUpload, type CampaignOption } from "@/components/ContactUpload";
 import { QUEUE_KICK_EVENT } from "@/components/SendQueue";
 import type { RecipientPreview, CapStatus } from "@/lib/sending";
@@ -114,9 +114,9 @@ export function CampaignEditor(p: Props) {
       },
     );
 
-  const onTest = () =>
+  const onTest = (destination: "self" | "inbox") =>
     guarded(
-      () => testSendAction(p.campaign, subject, body),
+      () => testSendAction(p.campaign, subject, body, destination),
       (r) => {
         if (!r.ok) return setNotice({ kind: "error", text: (r as { error: string }).error });
         const d = r as unknown as { mode: string; result: string; detail: string; to: string };
@@ -333,8 +333,11 @@ export function CampaignEditor(p: Props) {
         <div className="row-between">
           <strong>{selected.size} selected</strong>
           <div className="row">
-            <button className="btn" type="button" onClick={onTest} disabled={pending || running}>
+            <button className="btn" type="button" onClick={() => onTest("self")} disabled={pending || running}>
               Send test to myself{p.ownerEmail ? ` (${p.ownerEmail})` : ""}
+            </button>
+            <button className="btn" type="button" onClick={() => onTest("inbox")} disabled={pending || running}>
+              Send test to {TEST_INBOX}
             </button>
             <button className="btn btn-primary" type="button" disabled={selected.size === 0 || overRunCap || pending || running} onClick={onReview}>
               Review and send…
