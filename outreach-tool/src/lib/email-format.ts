@@ -8,6 +8,7 @@ import {
   type Category,
 } from "./constants.ts";
 import { assertCampaignContent, RuleError, usesPlaceholder } from "./campaign-rules.ts";
+import { withAlwaysShownGovernmentLine } from "./templates.ts";
 import { emailDomain, govDomainBlocker } from "./email-domain.ts";
 
 export type PreparedEmail = {
@@ -118,7 +119,10 @@ export function composeEmail(input: {
     values.gov_domain = emailDomain(source) ?? "";
   }
   const subject = oneLine(fillPlaceholders(input.subject, values));
-  const filled = fillPlaceholders(input.body, values).replace(/\r\n/g, "\n").trim();
+  const filled = withAlwaysShownGovernmentLine(
+    input.category,
+    fillPlaceholders(input.body, values).replace(/\r\n/g, "\n").trim(),
+  );
   const bodyText = filled.includes(CLOSING_LINE) ? filled : `${filled}\n\n${CLOSING_LINE}`.trim();
   const bodyHtml = bodyToHtml(bodyText);
   const html = [
