@@ -12,7 +12,7 @@ export const HOW_IT_WORKS_REGISTER =
 
 /** Point 2. Hideable: leave it out of the saved body and it is not added back. */
 export const HOW_IT_WORKS_ADD_ORGANISATION =
-  "Then add your organisation using your work email address, at your {{gov_domain}}. Your domain is shown as your organization, and the personal part of your email can be hidden.";
+  "Then add your organisation using your work email address, at your {{gov_domain}}. Your domain is shown as your organization.";
 
 /** Point 3. Always shown on a government email, even when point 2 is left out. */
 export const HOW_IT_WORKS_GOVERNMENT =
@@ -43,7 +43,7 @@ export function withAgreedWording(body: string): string {
   out = out.includes(HOW_IT_WORKS_REGISTER)
     ? out.replace(individual, "")
     : out.replace(individual, " Anyone is welcome to post events as well.");
-  return out;
+  return out.replace(/,?[ \t]*and the personal part of your email can be hidden\.?/gi, ".").replace(/\.\.+/g, ".");
 }
 
 export function withAlwaysShownGovernmentLine(category: Category, body: string): string {

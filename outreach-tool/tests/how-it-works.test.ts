@@ -27,6 +27,24 @@ test("how it works keeps the add-organisation point hideable and the government 
   assert.match(hidden, new RegExp(`2\\. ${HOW_IT_WORKS_GOVERNMENT.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`));
 });
 
+test("the hideable-email wording is gone from the list and from older saved bodies", () => {
+  assert.equal(
+    HOW_IT_WORKS_ADD_ORGANISATION,
+    "Then add your organisation using your work email address, at your {{gov_domain}}. Your domain is shown as your organization.",
+  );
+  const email = composeEmail({
+    campaign: "A",
+    category: "government",
+    subject: "Hi",
+    body: "2. Then add your organisation using your work email address, at your {{gov_domain}}. Your domain is shown as your organization, and the personal part of your email can be hidden.",
+    to: "events@leeds.gov.uk",
+    name: "Leeds",
+    ...urls,
+  });
+  assert.ok(email.text.includes("at your leeds.gov.uk. Your domain is shown as your organization.\n"));
+  assert.equal(/can be hidden/i.test(email.text + email.html), false);
+});
+
 test("an older saved body is sent with the agreed point 1 and the right inbox domain", () => {
   const email = composeEmail({
     campaign: "A",
