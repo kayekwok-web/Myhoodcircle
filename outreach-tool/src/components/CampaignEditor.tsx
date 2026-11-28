@@ -206,9 +206,6 @@ export function CampaignEditor(p: Props) {
           <button className="btn" type="button" onClick={onPreview} disabled={pending || running}>
             Preview
           </button>
-          <button className="btn" type="button" onClick={onTest} disabled={pending || running}>
-            Send test to myself{p.ownerEmail ? ` (${p.ownerEmail})` : ""}
-          </button>
           <button className="btn btn-sm" type="button" onClick={onReset} disabled={pending || running}>
             Reset to default
           </button>
@@ -328,11 +325,21 @@ export function CampaignEditor(p: Props) {
             ))}
           </div>
         )}
+        {notice ? (
+          <div role={notice.kind === "error" ? "alert" : "status"} className={`notice notice-${notice.kind === "ok" ? "ok" : notice.kind === "error" ? "error" : "info"}`}>
+            {notice.text}
+          </div>
+        ) : null}
         <div className="row-between">
           <strong>{selected.size} selected</strong>
-          <button className="btn btn-primary" type="button" disabled={selected.size === 0 || overRunCap || pending || running} onClick={onReview}>
-            Review and send…
-          </button>
+          <div className="row">
+            <button className="btn" type="button" onClick={onTest} disabled={pending || running}>
+              Send test to myself{p.ownerEmail ? ` (${p.ownerEmail})` : ""}
+            </button>
+            <button className="btn btn-primary" type="button" disabled={selected.size === 0 || overRunCap || pending || running} onClick={onReview}>
+              Review and send…
+            </button>
+          </div>
         </div>
         {overRunCap ? <div className="notice notice-error">You can send to at most {p.caps.perRun} contacts in one run. Deselect some.</div> : null}
       </section>
