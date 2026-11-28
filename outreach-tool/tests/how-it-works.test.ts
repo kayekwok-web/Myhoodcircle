@@ -14,6 +14,7 @@ const urls = {
 };
 
 test("how it works keeps the add-organisation point hideable and the government line last", () => {
+  assert.equal(HOW_IT_WORKS_REGISTER, "Register with a personal email address.");
   const shown = howItWorksText(true);
   assert.match(shown, new RegExp(`1\\. ${HOW_IT_WORKS_REGISTER}`));
   assert.match(shown, new RegExp(`2\\. ${HOW_IT_WORKS_ADD_ORGANISATION.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`));

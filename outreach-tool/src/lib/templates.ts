@@ -8,7 +8,7 @@ export type Template = { subject: string; body: string; saved: boolean };
 
 /** Point 1. Kept in the template. */
 export const HOW_IT_WORKS_REGISTER =
-  "Register with a personal email address, about 2 minutes. Individual people can also post events.";
+  "Register with a personal email address.";
 
 /** Point 2. Hideable: leave it out of the saved body and it is not added back. */
 export const HOW_IT_WORKS_ADD_ORGANISATION =
