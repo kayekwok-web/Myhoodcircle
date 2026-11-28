@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { FOOTER_IDENTITY_LINE } from "@/lib/constants";
 import { recordOptOut } from "@/lib/suppression";
 import { getTokenSecret, verifyToken } from "@/lib/tokens";
 
@@ -46,7 +47,7 @@ export default async function UnsubscribePage({ params }: { params: Promise<{ to
             <p>The unsubscribe link is incomplete or has been altered. Please use the link exactly as it appears at the bottom of the email.</p>
           </>
         ) : null}
-        <p className="footnote">My Hood Circle is operated by Kit Kwok</p>
+        <p className="footnote">{FOOTER_IDENTITY_LINE}</p>
       </div>
     </main>
   );

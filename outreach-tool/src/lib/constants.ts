@@ -73,7 +73,7 @@ export function sendPacing(mode: "dry-run" | "live"): { batchSize: number; delay
   return { batchSize: LIMITS.batchSize, delayMs: LIMITS.batchDelayMs };
 }
 
-export const FOOTER_IDENTITY_LINE = "My Hood Circle is operated by Kit Kwok";
+export const FOOTER_IDENTITY_LINE = "My Hood Circle is operated by Man Kit Kwok";
 /** Stands in for the recipient's government address in previews and test sends. */
 export const EXAMPLE_GOV_EMAIL = "events@example.gov.uk";
 

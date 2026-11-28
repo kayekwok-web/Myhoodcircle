@@ -33,7 +33,7 @@ for (const campaign of ["A", "B"] as const) {
 
 test("footer is small readable mid-grey text of 12px", () => {
   const email = composeEmail({ campaign: "A", category: "government", subject: "Hi", body: "Body", to: "a@b.org", name: "X", ...urls });
-  assert.match(email.html, /font-size:12px;line-height:1\.5;color:#6b7280">My Hood Circle is operated by Kit Kwok/);
+  assert.match(email.html, /font-size:12px;line-height:1\.5;color:#6b7280">My Hood Circle is operated by Man Kit Kwok/);
 });
 
 test("headers carry List-Unsubscribe and one-click POST", () => {

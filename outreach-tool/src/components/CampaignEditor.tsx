@@ -13,7 +13,7 @@ import {
   testSendAction,
   type PreviewData,
 } from "@/app/actions";
-import type { CampaignKey, TargetCategory } from "@/lib/constants";
+import { FOOTER_IDENTITY_LINE, type CampaignKey, type TargetCategory } from "@/lib/constants";
 import { ContactUpload, type CampaignOption } from "@/components/ContactUpload";
 import { QUEUE_KICK_EVENT } from "@/components/SendQueue";
 import type { RecipientPreview, CapStatus } from "@/lib/sending";
@@ -194,7 +194,7 @@ export function CampaignEditor(p: Props) {
           <label htmlFor="body">Body</label>
           <textarea id="body" value={body} onChange={(e) => setBody(e.target.value)} style={{ minHeight: 260 }} maxLength={8000} />
           <p className="hint">
-            You do not need to add a footer. &ldquo;My Hood Circle is operated by Kit Kwok&rdquo; and an unsubscribe link are added automatically to
+            You do not need to add a footer. &ldquo;{FOOTER_IDENTITY_LINE}&rdquo; and an unsubscribe link are added automatically to
             every email, in HTML and plain text.
           </p>
         </div>
