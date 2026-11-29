@@ -63,6 +63,21 @@ Profile (display name up to 60 characters, bio up to 300, plain text only), phot
 
 Activities carry `send_access`: `none` (default), `welcome` (open to children with SEND and to other children too) or `only` (for children with SEND only). Organisers choose it on the activity form; cards, detail pages and My schedule show a "SEND welcome" or "SEND only" badge. The two filters ("SEND only", "SEND welcome") are independent and can be combined; "SEND welcome" matches only activities marked welcome, since an "only" activity is not open to other children. Before this there was only a seed-data "SEN" tag, which is now `welcome` on the one activity that had it; organiser activities had no SEND data, so existing rows start at `none` (migration 013).
 
+## Outreach script
+
+`scripts/outreach` emails organisers from a CSV (`org_name,email,type` with type `gov` or `business`). Templates (`gov`, `business`, `national_charity`) live in `scripts/outreach/email-templates.ts`; `render()` fills `org_name`, `gov_domain` (from the email domain), `season_line`, `sender_name`, `legal_name`, `postal_address` and throws on any missing variable. Copy `outreach_import.example.csv` to `outreach_import.csv` and set the `OUTREACH_*` variables from `.env.example`.
+
+```bash
+npm run outreach -- outreach_import.csv          # dry run: prints 5 rendered emails, writes and sends nothing
+npm run outreach -- outreach_import.csv --send   # imports the CSV, then sends up to 20 pending emails, a few seconds apart
+npm run outreach -- webhook                      # Resend bounce/complaint webhook and unsubscribe links
+```
+
+- Table `outreach_recipients` (created automatically): `id, email (unique, lowercase), type, org_name, status (pending/sent/failed/unsubscribed), sent_at`. Only `pending` rows are sent; re-importing never resets a status.
+- Sends use the Resend SDK (no Resend Templates), plain text plus escaped HTML, `Reply-To`, `List-Unsubscribe` and one-click `List-Unsubscribe-Post`. Each send carries an idempotency key per recipient.
+- Point a Resend webhook at `POST /webhooks/resend` (events `email.bounced`, `email.complained`); those addresses are set to `failed`. Unsubscribe links set `unsubscribed`.
+- Without `DATABASE_URL` the script uses a local PGlite database in `data/outreach-local`, which the webhook process cannot share, so use Postgres for real runs.
+
 ## Sample data
 
 Seeded activities and coupons (Cromer Carnival, Greening Wymondham Tree Trail, Saturday Art Club, Junior Football Coaching, Makers Market; two coupons) are demo content with placeholder source links. Replace or remove them in `src/lib/data.ts` before launch.
