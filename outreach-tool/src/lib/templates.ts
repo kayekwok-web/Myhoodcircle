@@ -12,7 +12,7 @@ export const HOW_IT_WORKS_REGISTER =
 
 /** Point 2. Hideable: leave it out of the saved body and it is not added back. */
 export const HOW_IT_WORKS_ADD_ORGANISATION =
-  "Then add your organisation using your work email address. Your domain (@{{gov_domain}}) is shown as the organiser.";
+  "Then add your organisation using your work email address at your government domain. Your domain (@{{gov_domain}}) shows after your organisation name, meaning your email is verified.";
 
 /** Point 3. Always shown on a government email, even when point 2 is left out. */
 export const HOW_IT_WORKS_GOVERNMENT =
