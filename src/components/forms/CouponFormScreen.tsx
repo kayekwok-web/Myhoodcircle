@@ -266,7 +266,7 @@ export function CouponFormScreen({
               value={form.offer}
               onChange={(e) => set("offer", e.target.value)}
               className="h-11 rounded-xl"
-              placeholder="e.g. When you spend over £5, buy a hot chocolate for £1 with this coupon at lunch time"
+              placeholder="e.g. If you order a main at lunch, you get a free drink."
             />
           </div>
 
