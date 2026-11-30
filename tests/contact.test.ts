@@ -22,4 +22,8 @@ test("footer shows support, organisers, coupons and hello only", () => {
     assert.doesNotMatch(readFileSync(f, "utf8"), /privacy@|report@|reports@|legal@/i, f);
   }
   assert.match(readFileSync("src/components/layout/AppShell.tsx", "utf8"), /<SiteFooter \/>/);
+  const footer = readFileSync("src/components/layout/SiteFooter.tsx", "utf8");
+  assert.match(footer, /href="\/terms"/);
+  assert.match(footer, /href="\/privacy"/);
+  assert.match(footer, /href="\/cookies"/);
 });

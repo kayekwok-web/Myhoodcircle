@@ -1,3 +1,4 @@
+import { CookieNotice } from "@/components/legal/CookieNotice";
 import { HiddenProfileGate } from "@/components/organiser/HiddenProfileGate";
 import { SiteFooter } from "@/components/layout/SiteFooter";
 import { SiteHeader } from "@/components/layout/SiteHeader";
@@ -11,6 +12,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         {children}
       </div>
       <SiteFooter />
+      <CookieNotice />
       <HiddenProfileGate />
     </div>
   );

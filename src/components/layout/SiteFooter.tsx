@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { CONTACT_ADDRESSES, GENERAL_EMAIL } from "@/lib/contact";
 
 export function SiteFooter() {
@@ -23,6 +24,17 @@ export function SiteFooter() {
             </li>
           ))}
         </ul>
+        <nav aria-label="Legal" className="flex flex-wrap gap-x-5 gap-y-1">
+          <Link href="/terms" className="inline-flex min-h-10 items-center font-semibold text-[#167C80] hover:underline">
+            Terms
+          </Link>
+          <Link href="/privacy" className="inline-flex min-h-10 items-center font-semibold text-[#167C80] hover:underline">
+            Privacy notice
+          </Link>
+          <Link href="/cookies" className="inline-flex min-h-10 items-center font-semibold text-[#167C80] hover:underline">
+            Cookie notice
+          </Link>
+        </nav>
         <p>
           Anything else? Say hello at{" "}
           <a

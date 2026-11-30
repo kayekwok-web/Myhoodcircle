@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { AppShell } from "@/components/layout/AppShell";
 import { DeleteAccountSection } from "@/components/account/DeleteAccountSection";
@@ -259,6 +260,17 @@ export default function AccountPage() {
           </div>
         ) : (
           <div className="space-y-4 rounded-2xl border border-[#E3EEEE] bg-white p-4">
+            <p className="text-xs leading-5 text-[#5A6A6B]">
+              By continuing you agree to the{" "}
+              <Link href="/terms" className="font-semibold text-[#167C80] underline">
+                Terms
+              </Link>{" "}
+              and the{" "}
+              <Link href="/privacy" className="font-semibold text-[#167C80] underline">
+                Privacy notice
+              </Link>
+              .
+            </p>
             <a
               href="/api/auth/google"
               className="inline-flex h-11 items-center justify-center rounded-xl border border-[#E3EEEE] bg-white px-4 text-sm font-semibold text-[#14383A]"
