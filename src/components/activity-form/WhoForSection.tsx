@@ -10,7 +10,8 @@ import {
   BOOKING_MODES,
   PRICE_TAGS,
   emptyPriceRow,
-  priceAndBookingLine,
+  bookingLabel,
+  priceRowLines,
   priceTagLabel,
 } from "@/lib/price-rows";
 import type { PriceRow, PriceTag } from "@/lib/types";
@@ -212,9 +213,15 @@ export function WhoForSection({ form, set, lockedPrice }: Props) {
           </div>
         )}
       </fieldset>
-      <p className="text-sm text-[#5A6A6B]" data-testid="price-preview">
-        Shown on activity cards: <strong className="text-[#14383A]">{priceAndBookingLine(form.priceRows, form.bookingMode)}</strong>
-      </p>
+      <div className="text-sm text-[#5A6A6B]" data-testid="price-preview">
+        Shown on activity cards:
+        <div className="mt-1 font-semibold text-[#14383A]">
+          {priceRowLines(form.priceRows).map((line, i) => (
+            <p key={i}>{line}</p>
+          ))}
+          <p className="font-normal text-[#4A5C5D]">{bookingLabel(form.bookingMode)}</p>
+        </div>
+      </div>
     </div>
   );
 }

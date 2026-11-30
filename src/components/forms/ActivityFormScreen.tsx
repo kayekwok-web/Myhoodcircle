@@ -39,7 +39,7 @@ import {
   RECURRING_END_MAX,
   VALIDATION,
 } from "@/lib/activity-spec";
-import { priceAndBookingLine } from "@/lib/price-rows";
+import { bookingLabel, priceRowLines } from "@/lib/price-rows";
 import type { ActivityRole, CoOrganiser } from "@/lib/co-organisers";
 import { categories } from "@/lib/data";
 import { domainBadge, publicDomain, type OrganiserProfile } from "@/lib/organiser-types";
@@ -339,7 +339,8 @@ export function ActivityFormScreen({
     return {
       organiser: selectedProfile ? (selectedProfile.isDefault ? me?.displayName || "Myself" : selectedProfile.organiserName) : "",
       badge,
-      price: priceAndBookingLine(form.priceRows, form.bookingMode),
+      priceLines: priceRowLines(form.priceRows),
+      booking: bookingLabel(form.bookingMode),
       ages: AGE_TAGS.filter((t) => form.ageTags.includes(t.id)).map((t) => t.label),
       contact: publicContact(form.contact),
     };
@@ -719,9 +720,13 @@ export function ActivityFormScreen({
               </ol>
             )}
             {form.description && <p className="whitespace-pre-wrap">{form.description}</p>}
-            <p className="text-[#5A6A6B]">
-              {[preview.price, ...preview.ages].filter(Boolean).join(" · ")}
-            </p>
+            <div className="text-[#5A6A6B]">
+              {preview.priceLines.map((line, i) => (
+                <p key={i}>{line}</p>
+              ))}
+              <p>{preview.booking}</p>
+              {preview.ages.length > 0 && <p>{preview.ages.join(" · ")}</p>}
+            </div>
             {form.notes && <p className="whitespace-pre-wrap text-[#5A6A6B]">{form.notes}</p>}
             {preview.contact && (
               <ul className="space-y-0.5">

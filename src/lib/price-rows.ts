@@ -118,6 +118,48 @@ export function priceAndBookingLine(rows: readonly PriceRow[], mode: BookingMode
   return `${price}${price.startsWith("£") ? " " : ", "}${booking}`;
 }
 
+/** Plain-words age range for a row: "Ages 0 to 3", "Ages 4 and over", "Age 5", or "" when no age was set. */
+export function ageRangeWords(ageMin: number | null, ageMax: number | null): string {
+  if (ageMin === null && ageMax === null) return "";
+  const min = ageMin ?? 0;
+  if (ageMax === null) return `Ages ${min} and over`;
+  if (min === ageMax) return `Age ${min}`;
+  return `Ages ${min} to ${ageMax}`;
+}
+
+function rowPriceWords(row: PriceRow): string {
+  const amount = amountOf(row);
+  if (amount > 0) return formatPounds(amount);
+  return row.kind === "tag" && row.tag === "donation" ? "Donation" : "Free";
+}
+
+/**
+ * One plain line per price row for the activity card: "Ages 0 to 3: Free", "Ages 4 to 18: £10",
+ * "Family: £5". A blank Youngest counts as 0. A single row with no ages is just its price.
+ */
+export function priceRowLines(rows: readonly PriceRow[]): string[] {
+  const used = rows.filter((r) => r.kind === "tag" || r.ageMin !== null || r.ageMax !== null || r.price || r.remarks);
+  if (used.length === 0) return ["Free"];
+  const lines = used.map((row) => {
+    const label =
+      row.kind === "tag"
+        ? priceTagLabel(row.tag, row.otherLabel)
+        : ageRangeWords(row.ageMin, row.ageMax) || "All ages";
+    const price = rowPriceWords(row);
+    const remarks = row.remarks ? ` (${row.remarks})` : "";
+    const isLoneDonation = row.kind === "tag" && row.tag === "donation" && price === "Donation";
+    if (isLoneDonation) return `Donation${remarks}`;
+    if (used.length === 1 && row.kind === "age" && label === "All ages") return `${price}${remarks}`;
+    return `${label}: ${price}${remarks}`;
+  });
+  return lines;
+}
+
+/** The booking choice in words, shown on its own line: "Drop in", "Booking required" or "Booking recommended". */
+export function bookingLabel(mode: BookingMode | undefined): string {
+  return BOOKING_MODES.find((m) => m.id === (mode ?? "drop_in"))?.label ?? "Drop in";
+}
+
 export function legacyPriceFromRows(rows: readonly PriceRow[]): {
   kind: "free" | "paid" | "donation";
   amount: string | null;

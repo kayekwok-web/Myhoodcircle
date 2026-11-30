@@ -12,7 +12,7 @@ import {
 import { HeartButton } from "@/components/ui/HeartButton";
 import { ShareButton } from "@/components/ui/ShareButton";
 import { activityPath } from "@/lib/data";
-import { priceAndBookingLine } from "@/lib/price-rows";
+import { bookingLabel, priceRowLines } from "@/lib/price-rows";
 import { sendBadgeLabel } from "@/lib/send-access";
 import { SAFE_LINK_REL, safeHref } from "@/lib/links";
 import { openMapsForPlace, primaryPlace } from "@/lib/geo";
@@ -32,7 +32,8 @@ export function ActivityCard({
   const when = formatOccurrenceLabel(activity);
   const age = formatAgeLabel(activity);
   const repeat = formatRepeatLabel(activity);
-  const priceLine = activity.priceRows ? priceAndBookingLine(activity.priceRows, activity.bookingMode ?? "drop_in") : null;
+  const priceLines = activity.priceRows ? priceRowLines(activity.priceRows) : null;
+  const bookingLine = activity.priceRows ? bookingLabel(activity.bookingMode) : null;
   const sourceHref = safeHref(
     activity.links.find((l) => l.type === "event_website")?.url,
   );
@@ -110,10 +111,17 @@ export function ActivityCard({
         </p>
       )}
 
-      {priceLine && (
-        <p className="mt-1 text-sm font-semibold text-[#14383A]" data-testid={`price-${activity.id}`}>
-          {priceLine}
-        </p>
+      {priceLines && (
+        <div className="mt-1 text-sm font-semibold text-[#14383A]" data-testid={`price-${activity.id}`}>
+          {priceLines.map((line, i) => (
+            <p key={i}>{line}</p>
+          ))}
+          {bookingLine && (
+            <p className="font-normal text-[#4A5C5D]" data-testid={`booking-${activity.id}`}>
+              {bookingLine}
+            </p>
+          )}
+        </div>
       )}
 
       {activity.keywords.length > 0 && (
