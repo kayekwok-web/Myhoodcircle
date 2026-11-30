@@ -180,9 +180,6 @@ export default function AccountPage() {
             >
               <p className="text-sm text-[#5A6A6B]">Signed in as</p>
               <p className="font-semibold break-all text-[#14383A]">{user.email}</p>
-              <p className="pt-1 text-xs text-[#5A6A6B]">
-                The email comes from your Cursor sign-in and can&rsquo;t be changed here.
-              </p>
             </section>
 
             <section
