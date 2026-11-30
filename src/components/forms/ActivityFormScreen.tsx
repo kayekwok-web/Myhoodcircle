@@ -433,9 +433,7 @@ export function ActivityFormScreen({
 
         <Section title="Basic info">
           <div className="space-y-2">
-            <Label htmlFor="activity-title">
-              Title <span className="text-[#B5532A]">★</span>
-            </Label>
+            <Label htmlFor="activity-title">Title</Label>
             <Input
               id="activity-title"
               value={form.name}
