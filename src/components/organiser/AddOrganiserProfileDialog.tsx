@@ -144,8 +144,18 @@ export function AddOrganiserProfileDialog({
           <fieldset className="space-y-3 rounded-xl border border-[#E3EEEE] p-3">
             <legend className="px-1 text-sm font-medium">Organisation contact</legend>
             <div className="space-y-2">
-              <Label htmlFor="org-phone">Phone</Label>
-              <Input id="org-phone" type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} className="h-11 rounded-xl" />
+              <Label htmlFor="org-address">Address</Label>
+              <Input id="org-address" value={address} onChange={(e) => setAddress(e.target.value)} className="h-11 rounded-xl" />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="org-website">Website</Label>
+              <Input
+                id="org-website"
+                value={website}
+                onChange={(e) => setWebsite(e.target.value)}
+                className="h-11 rounded-xl"
+                placeholder="https://"
+              />
             </div>
             {!isGov && !isMyself && (
               <div className="space-y-2">
@@ -160,18 +170,8 @@ export function AddOrganiserProfileDialog({
               </div>
             )}
             <div className="space-y-2">
-              <Label htmlFor="org-address">Address</Label>
-              <Input id="org-address" value={address} onChange={(e) => setAddress(e.target.value)} className="h-11 rounded-xl" />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="org-website">Website</Label>
-              <Input
-                id="org-website"
-                value={website}
-                onChange={(e) => setWebsite(e.target.value)}
-                className="h-11 rounded-xl"
-                placeholder="https://"
-              />
+              <Label htmlFor="org-phone">Phone</Label>
+              <Input id="org-phone" type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} className="h-11 rounded-xl" />
             </div>
           </fieldset>
 
