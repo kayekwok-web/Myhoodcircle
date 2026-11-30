@@ -1,11 +1,15 @@
 import "server-only";
 import { appDb } from "@/lib/app-db";
 import {
+  deletePersonalLocation,
   isValidCoords,
+  listPersonalLocations,
   saveLocation,
   searchLocations,
+  updatePersonalLocation,
   type LocationHit,
   type NewLocation,
+  type PersonalLocationEdits,
   type SaveResult,
 } from "@/lib/location-db";
 
@@ -121,6 +125,19 @@ export async function searchPlaces(
     outside: (q) => searchOpenStreetMap(q, 5),
   });
   return { results: results.map(toPlaceHit), queriedOsm: queriedOutside };
+}
+
+export async function listOwnPlaces(userId: string): Promise<PlaceHit[]> {
+  return (await listPersonalLocations(appDb, userId)).map(toPlaceHit);
+}
+
+export async function updateOwnPlace(userId: string, id: string, edits: PersonalLocationEdits) {
+  const saved = await updatePersonalLocation(appDb, userId, id, edits);
+  return saved.ok ? { ...saved, place: toPlaceHit(saved.location) } : saved;
+}
+
+export async function deleteOwnPlace(userId: string, id: string) {
+  return deletePersonalLocation(appDb, userId, id);
 }
 
 export async function savePlace(

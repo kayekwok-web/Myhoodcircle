@@ -1,6 +1,22 @@
 import { NextResponse } from "next/server";
+import { getSessionUser } from "@/lib/auth";
+import { requireCursorEmailMatch } from "@/lib/cursor-viewer";
+import { listOwnPlaces, savePlace } from "@/lib/places";
 import { guardAccountWrite } from "@/lib/route-guard";
-import { savePlace } from "@/lib/places";
+
+const NO_STORE = { "cache-control": "private, no-store" };
+
+/** The signed-in person's own saved pins. Shared public places are not included. */
+export async function GET(request: Request) {
+  const user = await getSessionUser();
+  if (!user) return NextResponse.json({ signedIn: false, places: [] }, { headers: NO_STORE });
+  const match = await requireCursorEmailMatch(request, user.email);
+  if (!match.ok) return NextResponse.json({ error: match.error }, { status: 403 });
+  return NextResponse.json(
+    { signedIn: true, places: await listOwnPlaces(user.id) },
+    { headers: NO_STORE },
+  );
+}
 
 /**
  * Stores a place the organiser picked (from an outside search or dropped on the map) so it

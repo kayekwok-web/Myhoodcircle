@@ -2,9 +2,12 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   resolvePinLocations,
+  deletePersonalLocation,
+  listPersonalLocations,
   saveLocation,
   searchLocations,
   searchStoredLocations,
+  updatePersonalLocation,
   type LocationHit,
 } from "../src/lib/location-db.ts";
 import { insertUser, makeDb } from "./helpers/db.ts";
@@ -199,4 +202,62 @@ test("points are linked by scope: activity-only is never stored, saved is privat
   assert.equal((await searchStoredLocations(db, "Hall", other)).length, 1);
   assert.equal((await searchStoredLocations(db, "Car park", owner)).length, 1);
   assert.equal((await searchStoredLocations(db, "Side gate", owner)).length, 0);
+  await db.close();
+});
+
+test("an owner can list, rename and delete their own saved pins, and nobody else's", async () => {
+  const db = await makeDb();
+  const owner = await insertUser(db);
+  const other = await insertUser(db);
+  const mine = await saveLocation(db, {
+    label: "East parking entrance",
+    address: "Side road",
+    postcode: "NR1 1AA",
+    lat: 52.5,
+    lng: 1.1,
+    source: "user",
+    scope: "personal",
+    ownerUserId: owner,
+  });
+  const theirs = await saveLocation(db, {
+    label: "Their gate",
+    lat: 52.4,
+    lng: 1.0,
+    source: "user",
+    scope: "personal",
+    ownerUserId: other,
+  });
+  const shared = await saveLocation(db, {
+    label: "Town Hall",
+    lat: 52.57,
+    lng: 1.1,
+    source: "user",
+    scope: "public",
+  });
+  assert.ok(mine.ok && theirs.ok && shared.ok);
+  if (!mine.ok || !theirs.ok || !shared.ok) return;
+
+  assert.deepEqual((await listPersonalLocations(db, owner)).map((p) => p.label), ["East parking entrance"]);
+
+  const renamed = await updatePersonalLocation(db, owner, mine.location.id ?? "", {
+    label: "West parking entrance",
+    address: "Other road",
+    postcode: "NR2 2BB",
+  });
+  assert.ok(renamed.ok);
+  if (renamed.ok) {
+    assert.equal(renamed.location.label, "West parking entrance");
+    assert.equal(renamed.location.address, "Other road");
+    assert.equal(renamed.location.postcode, "NR2 2BB");
+  }
+  assert.equal((await updatePersonalLocation(db, other, mine.location.id ?? "", { label: "Stolen" })).ok, false);
+  assert.equal((await updatePersonalLocation(db, owner, shared.location.id ?? "", { label: "Stolen hall" })).ok, false);
+  assert.equal((await updatePersonalLocation(db, owner, mine.location.id ?? "", { label: " " })).ok, false);
+
+  assert.equal((await deletePersonalLocation(db, other, mine.location.id ?? "")).ok, false);
+  assert.equal((await deletePersonalLocation(db, owner, shared.location.id ?? "")).ok, false);
+  assert.equal((await deletePersonalLocation(db, owner, mine.location.id ?? "")).ok, true);
+  assert.equal((await listPersonalLocations(db, owner)).length, 0);
+  assert.equal((await listPersonalLocations(db, other)).length, 1);
+  await db.close();
 });

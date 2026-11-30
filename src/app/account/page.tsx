@@ -5,6 +5,7 @@ import { AppShell } from "@/components/layout/AppShell";
 import { DeleteAccountSection } from "@/components/account/DeleteAccountSection";
 import { NotificationsSection } from "@/components/account/NotificationsSection";
 import { OrganiserProfilesSection } from "@/components/account/OrganiserProfilesSection";
+import { SavedPinsSection } from "@/components/account/SavedPinsSection";
 import { ProfileSection } from "@/components/account/ProfileSection";
 import { HiddenList } from "@/components/hide/HiddenList";
 import { Button } from "@/components/ui/button";
@@ -159,9 +160,6 @@ export default function AccountPage() {
           <h1 className="font-[family-name:var(--font-display)] text-3xl font-bold text-[#14383A]">
             Account
           </h1>
-          <p className="mt-2 text-sm text-[#5A6A6B]">
-            Sign in with Google, or with the verified email on your Cursor sign-in.
-          </p>
         </header>
 
         {loading ? (
@@ -173,6 +171,8 @@ export default function AccountPage() {
             <NotificationsSection />
 
             <OrganiserProfilesSection />
+
+            <SavedPinsSection />
 
             <section
               aria-label="Email"

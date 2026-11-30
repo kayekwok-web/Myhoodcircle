@@ -189,6 +189,61 @@ export async function saveLocation(db: Db, input: NewLocation): Promise<SaveResu
   return { ok: true, location: toHit(inserted[0]), created: true };
 }
 
+const PLACE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** The signed-in person's own saved pins, not the shared public places. */
+export async function listPersonalLocations(db: Db, userId: string): Promise<LocationHit[]> {
+  const rows = await db.query<Row>(
+    `select ${COLUMNS} from saved_places
+     where scope = 'personal' and owner_user_id = $1
+     order by label_norm asc`,
+    [userId],
+  );
+  return rows.map(toHit);
+}
+
+export type PersonalLocationEdits = { label: string; address?: string; postcode?: string };
+
+/** Renames or rewrites the address of one of the person's own saved pins. */
+export async function updatePersonalLocation(
+  db: Db,
+  userId: string,
+  id: string,
+  edits: PersonalLocationEdits,
+): Promise<SaveResult> {
+  if (!PLACE_ID.test(id)) return { ok: false, error: "That saved pin was not found." };
+  const label = edits.label.trim().slice(0, 200);
+  if (!label) return { ok: false, error: "A place needs a name." };
+  const address = (edits.address ?? "").trim().slice(0, 300);
+  const postcode = (edits.postcode ?? "").trim().slice(0, 12);
+  const rows = await db.query<Row>(
+    `update saved_places
+     set label = $1, label_norm = $2, address = $3, postcode = $4, search_text = $5, updated_at = now()
+     where id = $6 and scope = 'personal' and owner_user_id = $7
+     returning ${COLUMNS}`,
+    [label, normaliseText(label), address, postcode, searchTextFor({ label, address, postcode }), id, userId],
+  );
+  if (!rows[0]) return { ok: false, error: "That saved pin was not found." };
+  return { ok: true, location: toHit(rows[0]), created: false };
+}
+
+/** Removes one of the person's own saved pins. Pins already used on an activity stay where they are. */
+export async function deletePersonalLocation(
+  db: Db,
+  userId: string,
+  id: string,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (!PLACE_ID.test(id)) return { ok: false, error: "That saved pin was not found." };
+  const rows = await db.query<{ id: string }>(
+    `delete from saved_places
+     where id = $1 and scope = 'personal' and owner_user_id = $2
+     returning id`,
+    [id, userId],
+  );
+  if (!rows[0]) return { ok: false, error: "That saved pin was not found." };
+  return { ok: true };
+}
+
 async function touch(db: Db, id: string): Promise<void> {
   await db.query(`update saved_places set last_used_at = now() where id = $1`, [id]);
 }
