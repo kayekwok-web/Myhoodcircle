@@ -29,6 +29,7 @@ export type ActivityFormData = {
   pins: FormPin[];
   name: string;
   categoryId: string;
+  categoryOther: string;
   highlights: string;
   description: string;
   /** ISO timestamps, or "" */
@@ -72,6 +73,7 @@ export const EMPTY_ACTIVITY_FORM: ActivityFormData = {
   pins: [],
   name: "",
   categoryId: "",
+  categoryOther: "",
   highlights: "",
   description: "",
   startsAt: "",
@@ -207,6 +209,7 @@ export function activityFormToBody(
     organiserProfileId: form.organiserProfileId || undefined,
     name: form.name,
     categoryId: form.categoryId || undefined,
+    categoryOther: form.categoryId === "cat-other" ? form.categoryOther.trim() || undefined : undefined,
     highlights: form.highlights.trim() || undefined,
     description: form.description || undefined,
     notes: form.notes || undefined,
@@ -214,7 +217,7 @@ export function activityFormToBody(
     locationDetail: form.locationDetail || undefined,
     startsAt: form.startsAt || null,
     endsAt: form.endsAt || null,
-    allDay: form.allDay,
+    allDay: false,
     pattern: form.schedule === "recurring" ? form.pattern : null,
     repeatUntil: form.schedule === "recurring" ? form.repeatUntil || undefined : undefined,
     repeatCount: form.schedule === "recurring" && form.repeatCount !== "" ? Number(form.repeatCount) : null,

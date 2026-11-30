@@ -28,6 +28,8 @@ import {
   CONFIRM_REAL_TEXT,
   DETAILS_PLACEHOLDER,
   NOTIFY_SAVERS_REMARK,
+  CATEGORY_OTHER_PLACEHOLDER,
+  MAX_CATEGORY_OTHER,
   MAX_HIGHLIGHTS,
   MAX_TITLE,
   MYSELF_SAFETY_NOTE,
@@ -209,6 +211,7 @@ export function ActivityFormScreen({
   function validate(draft: boolean): string | null {
     if (draft) return null;
     if (!form.name.trim()) return VALIDATION.title;
+    if (!form.categoryId) return VALIDATION.category;
     if (form.pins.length === 0) return VALIDATION.location;
     if (form.pins.some((p) => !Number.isFinite(p.lat) || !Number.isFinite(p.lng))) return VALIDATION.pinOnMap;
     if (form.pins.some((p) => !p.label.trim())) return VALIDATION.pinName;
@@ -237,8 +240,14 @@ export function ActivityFormScreen({
     setError(null);
     const draft = kind === "draft";
     const problem = validate(draft);
-    setShowErrors(!draft && problem !== null);
-    if (problem) return setError(problem);
+    setShowErrors(true);
+    if (problem) {
+      setError(problem);
+      window.requestAnimationFrame(() => {
+        document.querySelector<HTMLElement>('[aria-invalid="true"]')?.scrollIntoView({ block: "center", behavior: "smooth" });
+      });
+      return;
+    }
 
     setBusy(kind);
     try {
@@ -381,7 +390,7 @@ export function ActivityFormScreen({
   return (
     <AppShell>
       <form
-        className="mx-auto w-full max-w-2xl space-y-5"
+        className="mhc-form mx-auto w-full max-w-2xl space-y-5"
         onSubmit={(e) => {
           e.preventDefault();
           void submit(isDraft ? "publish" : "save");
@@ -433,7 +442,12 @@ export function ActivityFormScreen({
 
         <Section title="Basic info">
           <div className="space-y-2">
-            <Label htmlFor="activity-title">Title</Label>
+            <div className="flex items-baseline justify-between gap-2">
+              <Label htmlFor="activity-title">Title</Label>
+              <span className="text-xs text-[#6B7C7D]">
+                {form.name.length}/{MAX_TITLE}
+              </span>
+            </div>
             <Input
               id="activity-title"
               value={form.name}
@@ -441,22 +455,20 @@ export function ActivityFormScreen({
               disabled={!owner}
               placeholder={TITLE_PLACEHOLDER}
               onChange={(e) => set("name", e.target.value)}
+              aria-invalid={(showErrors && !form.name.trim()) || undefined}
               className="h-11 rounded-xl"
             />
-            <p className="text-xs text-[#6B7C7D]">
-              {form.name.length}/{MAX_TITLE}
-            </p>
+            {showErrors && !form.name.trim() && <p className="text-xs text-red-600">{VALIDATION.title}</p>}
           </div>
           <div className="space-y-2">
-            <Label htmlFor="activity-category">
-              Category <span className="text-[#B5532A]">★</span>
-            </Label>
+            <Label htmlFor="activity-category">Category</Label>
             <select
               id="activity-category"
               value={form.categoryId}
               disabled={!owner}
               onChange={(e) => set("categoryId", e.target.value)}
-              className="h-11 w-full rounded-xl border border-input bg-background px-3 text-base sm:w-80"
+              aria-invalid={(showErrors && !form.categoryId) || undefined}
+              className="h-11 w-full rounded-xl border border-input bg-background px-3 text-base aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 sm:w-80"
             >
               <option value="">Choose a category</option>
               {categories.map((c) => (
@@ -465,9 +477,27 @@ export function ActivityFormScreen({
                 </option>
               ))}
             </select>
+            {showErrors && !form.categoryId && <p className="text-xs text-red-600">{VALIDATION.category}</p>}
+            {form.categoryId === "cat-other" && (
+              <Input
+                id="activity-category-other"
+                aria-label="Your category"
+                value={form.categoryOther}
+                maxLength={MAX_CATEGORY_OTHER}
+                disabled={!owner}
+                placeholder={CATEGORY_OTHER_PLACEHOLDER}
+                onChange={(e) => set("categoryOther", e.target.value)}
+                className="h-11 rounded-xl sm:w-80"
+              />
+            )}
           </div>
           <div className="space-y-2">
-            <Label htmlFor="activity-highlights">Highlights</Label>
+            <div className="flex items-baseline justify-between gap-2">
+              <Label htmlFor="activity-highlights">Highlights</Label>
+              <span className="text-xs text-[#6B7C7D]">
+                {form.highlights.length}/{MAX_HIGHLIGHTS}
+              </span>
+            </div>
             <Input
               id="activity-highlights"
               value={form.highlights}
@@ -476,9 +506,6 @@ export function ActivityFormScreen({
               onChange={(e) => set("highlights", e.target.value)}
               className="h-11 rounded-xl"
             />
-            <p className="text-xs text-[#6B7C7D]">
-              {form.highlights.length}/{MAX_HIGHLIGHTS}
-            </p>
           </div>
         </Section>
 
@@ -522,9 +549,17 @@ export function ActivityFormScreen({
 
         <Section title="Activity Details">
           <div className="space-y-2">
-            <Label htmlFor="activity-description" className="sr-only">
-              Activity details
-            </Label>
+            <div className="flex items-baseline justify-between gap-2">
+              <Label htmlFor="activity-description" className="sr-only">
+                Activity details
+              </Label>
+              <span
+                className={`ml-auto text-xs ${countWords(form.description) > MAX_DESCRIPTION_WORDS ? "text-red-600" : "text-[#6B7C7D]"}`}
+                data-testid="details-word-count"
+              >
+                {countWords(form.description)}/{MAX_DESCRIPTION_WORDS} words
+              </span>
+            </div>
             <textarea
               id="activity-description"
               value={form.description}
@@ -533,12 +568,6 @@ export function ActivityFormScreen({
               onChange={(e) => set("description", e.target.value)}
               className="w-full rounded-xl border border-input bg-background px-3 py-2 text-base"
             />
-            <p
-              className={`text-xs ${countWords(form.description) > MAX_DESCRIPTION_WORDS ? "text-red-600" : "text-[#6B7C7D]"}`}
-              data-testid="details-word-count"
-            >
-              {countWords(form.description)}/{MAX_DESCRIPTION_WORDS} words
-            </p>
           </div>
         </Section>
 
@@ -612,7 +641,11 @@ export function ActivityFormScreen({
         )}
 
         <div className="sticky bottom-0 -mx-1 flex flex-wrap items-center gap-2 rounded-2xl border border-[#D7E4E5] bg-white/95 p-3 backdrop-blur">
-          <Button type="button" variant="outline" className="h-11" onClick={() => setPreviewOpen(true)}>
+          <Button type="button" variant="outline" className="h-11" onClick={() => {
+              setShowErrors(true);
+              setPreviewOpen(true);
+            }}
+          >
             Preview
           </Button>
           {isDraft && owner && (
@@ -666,7 +699,7 @@ export function ActivityFormScreen({
               {form.startsAt
                 ? new Date(form.startsAt).toLocaleString("en-GB", {
                     dateStyle: "full",
-                    timeStyle: form.allDay ? undefined : "short",
+                    timeStyle: "short",
                   })
                 : "No date chosen yet"}
               {form.schedule === "recurring" ? " · repeats" : ""}

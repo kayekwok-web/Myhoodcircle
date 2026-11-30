@@ -63,13 +63,11 @@ export function DateTimeSection({ form, set, showErrors = false }: Props) {
   const pattern = form.pattern;
   const startDate = londonDateKey(form.startsAt);
 
-  function setAllDay(value: boolean) {
-    set("allDay", value);
-    if (value && form.startsAt) {
-      set("startsAt", toIso(`${startLocal.slice(0, 10)}T00:00`));
-      if (form.endsAt) set("endsAt", toIso(`${endLocal.slice(0, 10)}T23:59`));
-    }
+  function nextYearEndFor(dateKey: string | null) {
+    const year = Number((dateKey ?? new Date().toISOString().slice(0, 10)).slice(0, 4));
+    return `${year + 1}-12-31`;
   }
+  const defaultRepeatUntil = nextYearEndFor(startDate);
 
   function patchPattern(next: RecurrencePattern) {
     set("pattern", next);
@@ -99,6 +97,7 @@ export function DateTimeSection({ form, set, showErrors = false }: Props) {
       repeatUntil: form.repeatUntil,
       repeatCount: form.repeatCount,
     });
+  const startMissing = showErrors && !form.startsAt;
   const endMissing = showErrors && !recurring && !form.endsAt;
   const endBeforeStart = Boolean(form.startsAt && form.endsAt && Date.parse(form.endsAt) <= Date.parse(form.startsAt));
 
@@ -123,7 +122,10 @@ export function DateTimeSection({ form, set, showErrors = false }: Props) {
               name="schedule-kind"
               className="mt-1 accent-[#167C80]"
               checked={form.schedule === id}
-              onChange={() => set("schedule", id)}
+              onChange={() => {
+                set("schedule", id);
+                if (id === "recurring" && until === "date" && !form.repeatUntil) set("repeatUntil", defaultRepeatUntil);
+              }}
             />
             <span>
               <span className="block text-sm font-semibold text-[#14383A]">{title}</span>
@@ -133,45 +135,39 @@ export function DateTimeSection({ form, set, showErrors = false }: Props) {
         ))}
       </div>
 
-      <label className="flex items-center gap-2 text-sm">
-        <input
-          type="checkbox"
-          className="size-4 accent-[#167C80]"
-          checked={form.allDay}
-          onChange={(e) => setAllDay(e.target.checked)}
-        />
-        All day
-      </label>
-
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="space-y-2">
           <Label htmlFor="starts-at">
             {recurring ? "First date: " : ""}
-            {form.allDay ? "Date" : "Start"} <span className="text-[#B5532A]">★</span>
+            Start
           </Label>
           <Input
             id="starts-at"
-            type={form.allDay ? "date" : "datetime-local"}
-            value={form.allDay ? startLocal.slice(0, 10) : startLocal}
-            onChange={(e) =>
-              set("startsAt", toIso(form.allDay ? (e.target.value ? `${e.target.value}T00:00` : "") : e.target.value))
-            }
+            type="datetime-local"
+            value={startLocal}
+            onChange={(e) => {
+              const next = toIso(e.target.value);
+              if (recurring && until === "date" && form.repeatUntil === defaultRepeatUntil && next) {
+                const nextKey = londonDateKey(next);
+                if (nextKey) set("repeatUntil", nextYearEndFor(nextKey));
+              }
+              set("startsAt", next);
+            }}
+            aria-invalid={startMissing || undefined}
             className="h-11 rounded-xl"
           />
+          {startMissing && <p className="text-xs text-red-600">Please choose a start date and time.</p>}
         </div>
         <div className="space-y-2">
           <Label htmlFor="ends-at">
-            {form.allDay ? "Last day" : "End"}
-            {!recurring && <span className="text-[#B5532A]"> ★</span>}
+            End
             {recurring && " (optional)"}
           </Label>
           <Input
             id="ends-at"
-            type={form.allDay ? "date" : "datetime-local"}
-            value={form.allDay ? endLocal.slice(0, 10) : endLocal}
-            onChange={(e) =>
-              set("endsAt", toIso(form.allDay ? (e.target.value ? `${e.target.value}T23:59` : "") : e.target.value))
-            }
+            type="datetime-local"
+            value={endLocal}
+            onChange={(e) => set("endsAt", toIso(e.target.value))}
             aria-invalid={endMissing || endBeforeStart}
             className="h-11 rounded-xl"
           />
@@ -376,6 +372,7 @@ export function DateTimeSection({ form, set, showErrors = false }: Props) {
                   onChange={() => {
                     setUntil("date");
                     set("repeatCount", "");
+                    if (!form.repeatUntil) set("repeatUntil", defaultRepeatUntil);
                   }}
                 />
                 On a date

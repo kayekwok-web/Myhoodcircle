@@ -168,7 +168,7 @@ test("the activity details are limited by words, not characters", () => {
 test("the form copy keeps the activity details placeholders and messages from the spec", () => {
   assert.equal(
     HIGHLIGHTS_PLACEHOLDER,
-    "e.g. Live Jazz, beginners welcome or any important updates (max 100 characters). ",
+    "e.g. Live Jazz, beginners welcome or any important updates",
   );
   assert.equal(DETAILS_PLACEHOLDER, "Tell us more about your activity. (max 2000 words)");
   assert.equal(VALIDATION.title, "Please add a title.");

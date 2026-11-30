@@ -82,7 +82,7 @@ export function OccurrenceManager({ form, set }: Props) {
       count,
       skip: form.skipDates,
       changes: form.occurrenceChanges,
-      limit: 12,
+      limit: 500,
     });
   }, [startsAt, endsAt, form.pattern, form.repeatUntil, form.repeatCount, form.skipDates, form.occurrenceChanges]);
 
@@ -197,7 +197,9 @@ export function OccurrenceManager({ form, set }: Props) {
   return (
     <div className="space-y-3" data-testid="occurrence-manager">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h4 className="text-sm font-semibold text-[#14383A]">Dates</h4>
+        <h4 className="text-sm font-semibold text-[#14383A]">
+          Dates{occurrences.length > 0 ? ` (${occurrences.length})` : ""}
+        </h4>
         <Button
           type="button"
           variant="outline"
@@ -214,7 +216,7 @@ export function OccurrenceManager({ form, set }: Props) {
         Edit or cancel a single date without changing the rest. Cancelled dates stay cancelled.
       </p>
       {occurrences.length === 0 && <p className="text-sm text-[#5A6A6B]">No upcoming dates with these settings.</p>}
-      <ul className="space-y-1.5">
+      <ul className="max-h-[28rem] space-y-1.5 overflow-y-auto pr-1" data-testid="occurrence-list">
         {occurrences.map((occ) => (
           <li
             key={occ.id}

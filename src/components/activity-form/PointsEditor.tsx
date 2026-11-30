@@ -214,7 +214,7 @@ export function PointsEditor({
     <div className="space-y-4">
       <div className="space-y-2">
         <label htmlFor="main-location" className="text-sm font-medium">
-          Main location <span className="text-[#B5532A]">★</span>
+          Main location
         </label>
         <PlaceSearchInput
           value={locationLabel}
@@ -225,6 +225,7 @@ export function PointsEditor({
             setMapOpen(true);
           }}
           saveOnPick
+          invalid={noMain}
           placeholder="Search by place name, address or postcode"
           inputClassName="h-11 rounded-xl text-base"
           aria-label="Main location"

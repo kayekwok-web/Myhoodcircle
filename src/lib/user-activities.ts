@@ -38,6 +38,7 @@ export type DbActivityRow = {
   send_access?: string | null;
   organiser_profile_id?: string | null;
   category?: string | null;
+  category_other?: string | null;
   notes?: string | null;
   all_day?: boolean | null;
   age_tags?: string[] | null;
@@ -258,7 +259,7 @@ const WRITE_COLUMNS = `name, organisation_name, organiser_profile_id, category, 
   age_min, age_max, age_tags, send_access, wheelchair, facilities, starts_at, ends_at, all_day,
   recurrence, recurrence_ends_on, recurrence_count, recurrence_skip, location_label, contact,
   notify_savers, published, highlights, price_rows, booking_mode, location_tags,
-  location_tags_other, occurrence_changes, booking_phone, location_detail`;
+  location_tags_other, occurrence_changes, booking_phone, location_detail, category_other`;
 
 function writeValues(input: ActivityWrite, profileId: string | null): unknown[] {
   return [
@@ -301,6 +302,7 @@ function writeValues(input: ActivityWrite, profileId: string | null): unknown[] 
     JSON.stringify(input.occurrenceChanges),
     input.bookingPhone,
     input.locationDetail,
+    input.categoryOther,
   ];
 }
 
@@ -527,6 +529,7 @@ export function activityFormFromRecord(record: OwnActivityRecord): ActivityFormD
     })),
     name: row.name,
     categoryId: row.category ?? "",
+    categoryOther: row.category_other ?? "",
     highlights: row.highlights ?? "",
     description: row.description ?? "",
     startsAt: row.starts_at ? new Date(row.starts_at).toISOString() : "",

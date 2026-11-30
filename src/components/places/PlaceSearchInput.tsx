@@ -39,6 +39,7 @@ export function PlaceSearchInput({
   "data-testid": testId,
   onAddOnMap,
   saveOnPick = false,
+  invalid = false,
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -52,6 +53,7 @@ export function PlaceSearchInput({
   onAddOnMap?: () => void;
   /** Store an outside result in our database when it is picked, so it is found locally next time. */
   saveOnPick?: boolean;
+  invalid?: boolean;
 }) {
   const listId = useId();
   const [hits, setHits] = useState<PlaceSuggestion[]>([]);
@@ -143,6 +145,7 @@ export function PlaceSearchInput({
         placeholder={placeholder}
         className={inputClassName}
         aria-label={ariaLabel}
+        aria-invalid={invalid || undefined}
         aria-autocomplete="list"
         aria-controls={listId}
         data-testid={testId}

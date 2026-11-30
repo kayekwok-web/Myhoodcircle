@@ -173,6 +173,8 @@ export function publicContact(contact: Partial<ContactForm> | null | undefined):
 }
 
 export const MAX_TITLE = 80;
+export const MAX_CATEGORY_OTHER = 60;
+export const CATEGORY_OTHER_PLACEHOLDER = "Type your own category";
 export const MAX_DESCRIPTION_WORDS = 2000;
 
 export function countWords(text: string): number {
@@ -187,7 +189,7 @@ export const MYSELF_SAFETY_NOTE = "Meet in a public place. Don't pin your home a
 export const MAX_HIGHLIGHTS = 100;
 export const TITLE_PLACEHOLDER = "e.g. Sunday morning basketball";
 export const HIGHLIGHTS_PLACEHOLDER =
-  "e.g. Live Jazz, beginners welcome or any important updates (max 100 characters). ";
+  "e.g. Live Jazz, beginners welcome or any important updates";
 export const DETAILS_PLACEHOLDER = "Tell us more about your activity. (max 2000 words)";
 export const LOCATION_DETAIL_PLACEHOLDER = "e.g. Football Pitch A, Room 201";
 export const BOOKING_CONTACT_PLACEHOLDER = "Booking link or contact number";
@@ -224,6 +226,7 @@ export function isLocationTag(value: unknown): value is AccessibilityTag {
 
 export const VALIDATION = {
   title: "Please add a title.",
+  category: "Please choose a category.",
   location: "Please choose a location.",
   pinName: "Please add a name for this map point.",
   pinOnMap: "Please select a valid location on the map.",

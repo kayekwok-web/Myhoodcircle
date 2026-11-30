@@ -18,6 +18,7 @@ import {
   type PinScope,
   type ContactForm,
   type PriceKind,
+  MAX_CATEGORY_OTHER,
 } from "./activity-spec.ts";
 import { safeHttpUrl } from "./links.ts";
 import { parseOccurrenceChanges, type OccurrenceChange } from "./occurrence-overrides.ts";
@@ -56,6 +57,7 @@ export type ActivityBody = {
   organiserProfileId?: string;
   name?: string;
   categoryId?: string;
+  categoryOther?: string;
   description?: string;
   notes?: string;
   locationLabel?: string;
@@ -111,6 +113,7 @@ export type ParsedActivity = {
   organiserProfileId: string;
   name: string;
   categoryId: string;
+  categoryOther: string;
   description: string;
   notes: string;
   locationLabel: string;
@@ -283,6 +286,11 @@ export function parseActivityBody(body: ActivityBody, options: { draft: boolean 
     return { ok: false, error: "Choose one of the listed categories." };
   }
 
+  const categoryOther = categoryId === "cat-other" ? (body.categoryOther ?? "").trim() : "";
+  if (categoryOther.length > MAX_CATEGORY_OTHER) {
+    return { ok: false, error: `The category can be at most ${MAX_CATEGORY_OTHER} characters.` };
+  }
+
   const description = (body.description ?? "").trim();
   if (countWords(description) > MAX_DESCRIPTION_WORDS) {
     return { ok: false, error: `The activity details can be at most ${MAX_DESCRIPTION_WORDS} words.` };
@@ -441,6 +449,7 @@ export function parseActivityBody(body: ActivityBody, options: { draft: boolean 
       organiserProfileId: (body.organiserProfileId ?? "").trim(),
       name,
       categoryId,
+      categoryOther,
       description,
       notes,
       locationLabel,

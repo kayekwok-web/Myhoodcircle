@@ -268,3 +268,22 @@ test("date changes from the form are validated and de-duplicated", () => {
   assert.equal(parseOccurrenceChanges([{ kind: "future", from: "2027-04-01", startTime: "9am" }]).ok, false);
   assert.equal(parseOccurrenceChanges("x").ok, false);
 });
+
+test("a weekly series lists every date through its end date, not just the first dozen", async () => {
+  const { expandSchedule } = await import("../src/lib/occurrence-overrides.ts");
+  const out = expandSchedule({
+    idPrefix: "preview",
+    startsAt: "2026-12-05T10:00:00Z",
+    endsAt: "2026-12-05T12:00:00Z",
+    pattern: { kind: "every", interval: 1, unit: "week" },
+    endsOn: "2027-12-31",
+    count: null,
+    skip: [],
+    changes: [],
+    limit: 500,
+    now: new Date("2026-11-30T00:00:00Z"),
+  });
+  assert.equal(out[0].startsAt.slice(0, 10), "2026-12-05");
+  assert.equal(out.at(-1)?.startsAt.slice(0, 10), "2027-12-25");
+  assert.equal(out.length, 56);
+});
