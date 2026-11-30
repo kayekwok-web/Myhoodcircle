@@ -142,51 +142,51 @@ export function AddOrganiserProfileDialog({
           </div>
           {isMyself && <p className="text-sm text-[#5A6A6B]">Email: {profile?.email} (your account email)</p>}
 
-          {isGov ? (
-            <div className="space-y-2 rounded-xl border border-[#E3EEEE] p-3" data-testid="work-email-block">
-              <EmailVerifier
-                idPrefix="org-email"
-                label="For register"
-                email={email}
-                onEmailChange={setEmail}
-                organiserName={name}
-                onVerified={setVerifiedEmail}
-              />
-              {(verified || alreadyVerified) && trimmed.includes("@") && (
-                <div className="space-y-1">
-                  <p className="text-sm font-medium text-[#167C80]">
-                    Verified · {hidePersonal ? `@${emailDomainOf(trimmed)}` : trimmed}
-                  </p>
-                  <label className="flex items-center gap-2 text-sm">
-                    <input
-                      type="checkbox"
-                      className="size-4 accent-[#167C80]"
-                      checked={hidePersonal}
-                      onChange={(e) => setHidePersonal(e.target.checked)}
-                    />
-                    Hide the personal part of my email
-                  </label>
-                  {webmail && <p className="text-xs text-[#5A6A6B]">{WEBMAIL_HELPER}</p>}
-                </div>
-              )}
-            </div>
-          ) : (
-            !isMyself && (
-              <div className="space-y-2">
-                <Label htmlFor="org-contact-email">For register</Label>
-                <Input
-                  id="org-contact-email"
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="h-11 rounded-xl"
-                />
-                <p className="text-sm text-[#5A6A6B]">Not verified</p>
-              </div>
-            )
-          )}
           <fieldset className="space-y-3 rounded-xl border border-[#E3EEEE] p-3">
             <legend className="px-1 text-sm font-medium">Organisation contact</legend>
+            {isGov ? (
+              <div className="space-y-2" data-testid="work-email-block">
+                <EmailVerifier
+                  idPrefix="org-email"
+                  label="For register"
+                  email={email}
+                  onEmailChange={setEmail}
+                  organiserName={name}
+                  onVerified={setVerifiedEmail}
+                />
+                {(verified || alreadyVerified) && trimmed.includes("@") && (
+                  <div className="space-y-1">
+                    <p className="text-sm font-medium text-[#167C80]">
+                      Verified · {hidePersonal ? `@${emailDomainOf(trimmed)}` : trimmed}
+                    </p>
+                    <label className="flex items-center gap-2 text-sm">
+                      <input
+                        type="checkbox"
+                        className="size-4 accent-[#167C80]"
+                        checked={hidePersonal}
+                        onChange={(e) => setHidePersonal(e.target.checked)}
+                      />
+                      Hide the personal part of my email
+                    </label>
+                    {webmail && <p className="text-xs text-[#5A6A6B]">{WEBMAIL_HELPER}</p>}
+                  </div>
+                )}
+              </div>
+            ) : (
+              !isMyself && (
+                <div className="space-y-2">
+                  <Label htmlFor="org-contact-email">For register</Label>
+                  <Input
+                    id="org-contact-email"
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    className="h-11 rounded-xl"
+                  />
+                  <p className="text-sm text-[#5A6A6B]">Not verified</p>
+                </div>
+              )
+            )}
             <div className="space-y-2">
               <Label htmlFor="org-address">Address</Label>
               <Input id="org-address" value={address} onChange={(e) => setAddress(e.target.value)} className="h-11 rounded-xl" />
