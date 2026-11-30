@@ -202,6 +202,7 @@ export function ActivityFormScreen({
         contact: {
           ...c,
           phone: fill(c.phone, previous?.defaultPhone, profile.defaultPhone),
+          email: fill(c.email, previous && !previous.isDefault ? previous.email : undefined, profile.isDefault ? "" : profile.email),
           website: fill(c.website, previous?.defaultWebsite, profile.defaultWebsite),
         },
       };
