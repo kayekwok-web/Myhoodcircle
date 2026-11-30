@@ -361,7 +361,7 @@ export function PointsEditor({
                     <Input
                       value={pin.label}
                       maxLength={120}
-                      placeholder="Pin name (required)"
+                      placeholder="Pin name (required), e.g. East parking entrance"
                       aria-label={`Pin name ${index + 1}`}
                       aria-invalid={nameMissing}
                       onChange={(e) => patch(index, { label: e.target.value })}
