@@ -434,6 +434,9 @@ export function parseActivityBody(body: ActivityBody, options: { draft: boolean 
   }
 
   if (!draft && !recurrence && !endsAt) return { ok: false, error: VALIDATION.endRequired };
+  if (recurrence && endsAt && Date.parse(endsAt) >= Date.parse("2028-01-01T00:00:00Z")) {
+    return { ok: false, error: VALIDATION.endTooLate };
+  }
 
   const changes = parseOccurrenceChanges(body.occurrenceChanges);
   if (!changes.ok) return { ok: false, error: changes.error };

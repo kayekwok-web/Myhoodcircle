@@ -7,6 +7,7 @@ import { LinkedItemSelect } from "@/components/forms/LinkedItemSelect";
 import { AppShell } from "@/components/layout/AppShell";
 import { PostingAsSelect } from "@/components/organiser/PostingAsSelect";
 import { Button } from "@/components/ui/button";
+import { EnglishDateInput } from "@/components/ui/english-date-time";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { EMPTY_COUPON_FORM, type CouponFormData } from "@/lib/activity-form";
@@ -287,12 +288,11 @@ export function CouponFormScreen({
 
           <div className="space-y-2">
             <Label htmlFor="coupon-until">Valid until (optional)</Label>
-            <Input
+            <EnglishDateInput
               id="coupon-until"
-              type="date"
+              aria-label="Valid until"
               value={form.validUntil}
-              onChange={(e) => set("validUntil", e.target.value)}
-              className="h-11 rounded-xl"
+              onChange={(v) => set("validUntil", v)}
             />
           </div>
 

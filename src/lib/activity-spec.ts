@@ -230,6 +230,10 @@ export const VALIDATION = {
   pinName: "Please add a name for this map point.",
   pinOnMap: "Please select a valid location on the map.",
   endRequired: "Please choose an end date and time.",
+  endTooLate: "For a repeating activity, the end date cannot be after 31 Dec 2027.",
   confirm: "Please confirm that this activity is real and you can post it.",
   endBeforeStart: "The end time must be after the start time.",
 } as const;
+
+/** Latest date a repeating activity may end on. */
+export const RECURRING_END_MAX = "2027-12-31";

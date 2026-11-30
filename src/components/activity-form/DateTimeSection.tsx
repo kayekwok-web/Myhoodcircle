@@ -1,11 +1,11 @@
 "use client";
 
-import { useState } from "react";
 import { OccurrenceManager } from "@/components/activity-form/OccurrenceManager";
+import { EnglishDateTimeInput } from "@/components/ui/english-date-time";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { DEFAULT_PATTERN, isoToLocalInput, type ActivityFormData } from "@/lib/activity-form";
-import { REPEAT_YEAR_END_TIP } from "@/lib/activity-spec";
+import { RECURRING_END_MAX, REPEAT_YEAR_END_TIP } from "@/lib/activity-spec";
 import { MONTH_NAMES, formatRecurrence, londonDateKey, normaliseWeekdays, repeatRunsPastYearEnd } from "@/lib/recurrence";
 import type { RecurrencePattern } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -55,7 +55,7 @@ const numberClass = "h-10 w-20 rounded-lg";
  * its dates can then be edited, cancelled or added one at a time.
  */
 export function DateTimeSection({ form, set, showErrors = false }: Props) {
-  const [until, setUntil] = useState<"date" | "count">(form.repeatCount ? "count" : "date");
+  const until = form.repeatCount ? "count" : "date";
 
   const startLocal = isoToLocalInput(form.startsAt);
   const endLocal = isoToLocalInput(form.endsAt);
@@ -104,7 +104,7 @@ export function DateTimeSection({ form, set, showErrors = false }: Props) {
       repeatCount: form.repeatCount,
     });
   const startMissing = showErrors && !form.startsAt;
-  const endMissing = showErrors && !recurring && !form.endsAt;
+  const endMissing = showErrors && !form.endsAt;
   const endBeforeStart = Boolean(form.startsAt && form.endsAt && Date.parse(form.endsAt) <= Date.parse(form.startsAt));
 
   return (
@@ -141,47 +141,43 @@ export function DateTimeSection({ form, set, showErrors = false }: Props) {
         ))}
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="space-y-5">
         <div className="space-y-2">
           <Label htmlFor="starts-at">
             {recurring ? "First date: " : ""}
             Start
           </Label>
-          <Input
+          <EnglishDateTimeInput
             id="starts-at"
-            type="datetime-local"
+            aria-label="Start"
             value={startLocal}
-            onChange={(e) => {
-              const next = toIso(e.target.value);
+            onChange={(local) => {
+              const next = toIso(local);
               if (recurring && until === "date" && form.repeatUntil === defaultRepeatUntil && next) {
                 const nextKey = londonDateKey(next);
                 if (nextKey) set("repeatUntil", nextYearEndFor(nextKey));
               }
               set("startsAt", next);
             }}
-            aria-invalid={startMissing || undefined}
-            className="h-11 rounded-xl"
+            invalid={startMissing}
           />
           {startMissing && <p className="text-xs text-red-600">Please choose a start date and time.</p>}
         </div>
         <div className="space-y-2">
           <Label htmlFor="ends-at">
             End
-            {recurring && " (optional)"}
           </Label>
-          <Input
+          <EnglishDateTimeInput
             id="ends-at"
-            type="datetime-local"
+            aria-label="End"
             value={endLocal}
-            onChange={(e) => set("endsAt", toIso(e.target.value))}
-            aria-invalid={endMissing || endBeforeStart}
-            className="h-11 rounded-xl"
+            onChange={(local) => set("endsAt", toIso(local))}
+            invalid={endMissing || endBeforeStart}
+            defaultTime="12:00"
+            maxDate={recurring ? RECURRING_END_MAX : undefined}
           />
           {endMissing && <p className="text-xs text-red-600">Please choose an end date and time.</p>}
           {endBeforeStart && <p className="text-xs text-red-600">The end must be later than the start.</p>}
-          {recurring && (
-            <p className="text-xs text-[#6B7C7D]">For a repeating activity, the end sets how long each date lasts.</p>
-          )}
         </div>
       </div>
 
@@ -372,56 +368,21 @@ export function DateTimeSection({ form, set, showErrors = false }: Props) {
           </fieldset>
 
           <fieldset className="space-y-2">
-            <legend className="text-sm font-medium">Ends</legend>
-            <div className="flex flex-wrap items-center gap-4 text-sm">
-              <label className="flex items-center gap-2">
-                <input
-                  type="radio"
-                  name="until-kind"
-                  className="accent-[#167C80]"
-                  checked={until === "date"}
-                  onChange={() => {
-                    setUntil("date");
-                    set("repeatCount", "");
-                    if (!form.repeatUntil) set("repeatUntil", defaultRepeatUntil);
-                  }}
-                />
-                On a date
-              </label>
-              <label className="flex items-center gap-2">
-                <input
-                  type="radio"
-                  name="until-kind"
-                  className="accent-[#167C80]"
-                  checked={until === "count"}
-                  onChange={() => {
-                    setUntil("count");
-                    set("repeatUntil", "");
-                  }}
-                />
-                After a number of times
-              </label>
-            </div>
-            {until === "date" ? (
-              <Input
-                type="date"
-                aria-label="Repeat until"
-                value={form.repeatUntil}
-                onChange={(e) => set("repeatUntil", e.target.value)}
-                className="h-11 rounded-xl sm:w-60"
-              />
-            ) : (
-              <Input
-                type="number"
-                min={1}
-                inputMode="numeric"
-                aria-label="Number of times"
-                value={form.repeatCount}
-                onChange={(e) => set("repeatCount", e.target.value.replace(/\D/g, ""))}
-                className="h-11 rounded-xl sm:w-40"
-              />
-            )}
-            <p className="text-xs text-[#6B7C7D]">Leave blank and we will keep it going for the rest of the year.</p>
+            <legend className="text-sm font-medium">Stop after</legend>
+            <Input
+              type="number"
+              min={1}
+              inputMode="numeric"
+              aria-label="Number of times"
+              placeholder="Number of times"
+              value={form.repeatCount}
+              onChange={(e) => {
+                const count = e.target.value.replace(/\D/g, "");
+                set("repeatCount", count);
+                set("repeatUntil", count ? "" : defaultRepeatUntil);
+              }}
+              className="h-11 rounded-xl sm:w-52"
+            />
             {pastYearEnd && (
               <p className="text-sm text-[#5A6A6B]" data-testid="repeat-year-end-tip">
                 💡 {REPEAT_YEAR_END_TIP}

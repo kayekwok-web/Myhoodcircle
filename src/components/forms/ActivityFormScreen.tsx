@@ -19,6 +19,7 @@ import {
   EMPTY_ACTIVITY_FORM,
   reuseTemplate,
   type ActivityFormData,
+  isoToLocalInput,
 } from "@/lib/activity-form";
 import {
   AGE_TAGS,
@@ -35,6 +36,7 @@ import {
   NOTES_PLACEHOLDER,
   publicContact,
   TITLE_PLACEHOLDER,
+  RECURRING_END_MAX,
   VALIDATION,
 } from "@/lib/activity-spec";
 import { priceAndBookingLine } from "@/lib/price-rows";
@@ -215,8 +217,11 @@ export function ActivityFormScreen({
     if (form.pins.some((p) => !Number.isFinite(p.lat) || !Number.isFinite(p.lng))) return VALIDATION.pinOnMap;
     if (form.pins.some((p) => !p.label.trim())) return VALIDATION.pinName;
     if (!form.startsAt) return "Please choose a start date and time.";
-    if (form.schedule === "single" && !form.endsAt) return VALIDATION.endRequired;
+    if (!form.endsAt) return VALIDATION.endRequired;
     if (form.endsAt && Date.parse(form.endsAt) <= Date.parse(form.startsAt)) return VALIDATION.endBeforeStart;
+    if (form.schedule === "recurring" && form.endsAt && isoToLocalInput(form.endsAt).slice(0, 10) > RECURRING_END_MAX) {
+      return VALIDATION.endTooLate;
+    }
     if (countWords(form.description) > MAX_DESCRIPTION_WORDS) {
       return `The activity details can be at most ${MAX_DESCRIPTION_WORDS} words.`;
     }

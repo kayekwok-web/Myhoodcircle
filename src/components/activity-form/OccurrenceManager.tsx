@@ -5,9 +5,11 @@ import { useMemo, useState } from "react";
 import { PlaceSearchInput } from "@/components/places/PlaceSearchInput";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { EnglishDateInput, EnglishTimeInput } from "@/components/ui/english-date-time";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { ActivityFormData } from "@/lib/activity-form";
+import { RECURRING_END_MAX } from "@/lib/activity-spec";
 import { expandSchedule, type OccurrenceChange, type OccurrenceDetails } from "@/lib/occurrence-overrides";
 import { defaultRecurrenceEndDate, londonDateKey, londonTimeOf, londonWallIso } from "@/lib/recurrence";
 import type { Occurrence } from "@/lib/types";
@@ -295,16 +297,16 @@ export function OccurrenceManager({ form, set }: Props) {
                 {editing.scope === "one" && (
                   <div className="space-y-1.5">
                     <Label htmlFor="edit-date">Date</Label>
-                    <Input id="edit-date" type="date" value={editing.date} onChange={(e) => setEditing({ ...editing, date: e.target.value })} className="h-10 rounded-lg" />
+                    <EnglishDateInput id="edit-date" aria-label="Date" max={RECURRING_END_MAX} value={editing.date} onChange={(v) => setEditing({ ...editing, date: v })} />
                   </div>
                 )}
                 <div className="space-y-1.5">
                   <Label htmlFor="edit-start">Start time</Label>
-                  <Input id="edit-start" type="time" value={editing.startTime} onChange={(e) => setEditing({ ...editing, startTime: e.target.value })} className="h-10 rounded-lg" />
+                  <EnglishTimeInput id="edit-start" aria-label="Start time" value={editing.startTime} onChange={(v) => setEditing({ ...editing, startTime: v })} />
                 </div>
                 <div className="space-y-1.5">
                   <Label htmlFor="edit-end">End time</Label>
-                  <Input id="edit-end" type="time" value={editing.endTime} onChange={(e) => setEditing({ ...editing, endTime: e.target.value })} className="h-10 rounded-lg" />
+                  <EnglishTimeInput id="edit-end" aria-label="End time" value={editing.endTime} onChange={(v) => setEditing({ ...editing, endTime: v })} />
                 </div>
               </div>
               <p className="text-xs text-[#6B7C7D]">Leave the details below blank to keep the usual ones.</p>
@@ -347,15 +349,15 @@ export function OccurrenceManager({ form, set }: Props) {
             <div className="grid gap-3 sm:grid-cols-3">
               <div className="space-y-1.5">
                 <Label htmlFor="extra-date">Date</Label>
-                <Input id="extra-date" type="date" value={extra.date} onChange={(e) => setExtra({ ...extra, date: e.target.value })} className="h-10 rounded-lg" />
+                <EnglishDateInput id="extra-date" aria-label="Date" max={RECURRING_END_MAX} value={extra.date} onChange={(v) => setExtra({ ...extra, date: v })} />
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="extra-start">Start time</Label>
-                <Input id="extra-start" type="time" value={extra.startTime} onChange={(e) => setExtra({ ...extra, startTime: e.target.value })} className="h-10 rounded-lg" />
+                <EnglishTimeInput id="extra-start" aria-label="Start time" value={extra.startTime} onChange={(v) => setExtra({ ...extra, startTime: v })} />
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="extra-end">End time</Label>
-                <Input id="extra-end" type="time" value={extra.endTime} onChange={(e) => setExtra({ ...extra, endTime: e.target.value })} className="h-10 rounded-lg" />
+                <EnglishTimeInput id="extra-end" aria-label="End time" value={extra.endTime} onChange={(v) => setExtra({ ...extra, endTime: v })} />
               </div>
             </div>
           )}
