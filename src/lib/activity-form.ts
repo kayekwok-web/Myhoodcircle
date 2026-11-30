@@ -24,6 +24,8 @@ export type ActivityFormData = {
   /** "" means the account's own "Myself" profile. */
   organiserProfileId: string;
   locationLabel: string;
+  /** Free text after the address, e.g. "Football Pitch A, Room 201". */
+  locationDetail: string;
   pins: FormPin[];
   name: string;
   categoryId: string;
@@ -66,6 +68,7 @@ export type ActivityFormData = {
 export const EMPTY_ACTIVITY_FORM: ActivityFormData = {
   organiserProfileId: "",
   locationLabel: "",
+  locationDetail: "",
   pins: [],
   name: "",
   categoryId: "",
@@ -166,6 +169,7 @@ const CO_ORGANISER_FIELDS = [
   "skipDates",
   "occurrenceChanges",
   "locationLabel",
+  "locationDetail",
   "locationTags",
   "locationTagsOther",
   "pins",
@@ -207,6 +211,7 @@ export function activityFormToBody(
     description: form.description || undefined,
     notes: form.notes || undefined,
     locationLabel: form.locationLabel || undefined,
+    locationDetail: form.locationDetail || undefined,
     startsAt: form.startsAt || null,
     endsAt: form.endsAt || null,
     allDay: form.allDay,

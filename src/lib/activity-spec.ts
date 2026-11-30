@@ -135,6 +135,8 @@ export type ContactForm = {
   phone: string;
   address: string;
   website: string;
+  /** More websites or social pages, shown after the main one. */
+  links: string[];
   hideName: boolean;
   hideEmail: boolean;
   hidePhone: boolean;
@@ -148,6 +150,7 @@ export const EMPTY_CONTACT: ContactForm = {
   phone: "",
   address: "",
   website: "",
+  links: [],
   hideName: false,
   hideEmail: true,
   hidePhone: false,
@@ -164,11 +167,18 @@ export function publicContact(contact: Partial<ContactForm> | null | undefined):
   if (contact.phone && !contact.hidePhone) out.phone = contact.phone;
   if (contact.address && !contact.hideAddress) out.address = contact.address;
   if (contact.website && !contact.hideWebsite) out.website = contact.website;
+  const links = (contact.links ?? []).filter(Boolean);
+  if (links.length > 0) out.links = links;
   return Object.keys(out).length > 0 ? out : undefined;
 }
 
 export const MAX_TITLE = 80;
-export const MAX_DESCRIPTION = 2000;
+export const MAX_DESCRIPTION_WORDS = 2000;
+
+export function countWords(text: string): number {
+  const trimmed = text.trim();
+  return trimmed ? trimmed.split(/\s+/).length : 0;
+}
 export const NOTES_PLACEHOLDER =
   "Tell us about any other facilities or access arrangements, such as special wheelchair spaces, quiet times or sign language.";
 export const POINTS_HELPER =
@@ -177,7 +187,14 @@ export const MYSELF_SAFETY_NOTE = "Meet in a public place. Don't pin your home a
 export const MAX_HIGHLIGHTS = 100;
 export const TITLE_PLACEHOLDER = "e.g. Sunday morning basketball";
 export const HIGHLIGHTS_PLACEHOLDER =
-  "e.g. Free refreshments, love DJ, or beginners welcome (max 100 characters). ";
+  "e.g. Live Jazz, beginners welcome or any important updates (max 100 characters). ";
+export const DETAILS_PLACEHOLDER = "Tell us more about your activity. (max 2000 words)";
+export const LOCATION_DETAIL_PLACEHOLDER = "e.g. Football Pitch A, Room 201";
+export const BOOKING_CONTACT_PLACEHOLDER = "Booking link or contact number";
+export const INVITE_REMARK = "Invite a co-organiser by email to edit this activity and post updates.";
+export const NOTIFY_SAVERS_REMARK = "Automatically email people who saved this activity when details change.";
+export const CONFIRM_REAL_TEXT = "I confirm this activity is real and I have the right to post it.";
+export const REPEAT_YEAR_END_TIP = "Repeat events can run for up to end of year.";
 
 export type PinScope = "public" | "saved" | "activity";
 export const PIN_SCOPES: ReadonlyArray<{ id: PinScope; label: string; hint: string }> = [
@@ -207,9 +224,10 @@ export function isLocationTag(value: unknown): value is AccessibilityTag {
 
 export const VALIDATION = {
   title: "Please add a title.",
-  location: "Please choose a main location.",
+  location: "Please choose a location.",
   pinName: "Please add a name for this map point.",
   pinOnMap: "Please select a valid location on the map.",
   endRequired: "Please choose an end date and time.",
+  confirm: "Please confirm that this activity is real and you can post it.",
   endBeforeStart: "The end time must be after the start time.",
 } as const;

@@ -2,6 +2,13 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { EMPTY_ACTIVITY_FORM, reuseTemplate } from "../src/lib/activity-form.ts";
 import { parseActivityBody } from "../src/lib/activity-input.ts";
+import {
+  CONFIRM_REAL_TEXT,
+  DETAILS_PLACEHOLDER,
+  HIGHLIGHTS_PLACEHOLDER,
+  REPEAT_YEAR_END_TIP,
+  VALIDATION,
+} from "../src/lib/activity-spec.ts";
 
 const base = {
   name: "Sunday hoops",
@@ -54,7 +61,7 @@ test("pins keep their scope, address and their own coordinates", () => {
 });
 
 test("map point messages match the spec", () => {
-  assert.equal(fails({ pins: [] }), "Please choose a main location.");
+  assert.equal(fails({ pins: [] }), "Please choose a location.");
   assert.equal(fails({ pins: [{ label: " ", lat: 52.6, lng: 1.2 }] }), "Please add a name for this map point.");
   assert.equal(fails({ pins: [{ label: "Hall", lat: 999, lng: 1.2 }] }), "Please select a valid location on the map.");
 });
@@ -126,4 +133,47 @@ test("copying an activity keeps its points, price rows and tags but not who post
   assert.deepEqual(form.locationTags, ["parking"]);
   form.pins[0].lat = 0;
   assert.equal(source.pins[0].lat, 52.6);
+});
+
+test("booking accepts a link or a phone number, and only when booking is needed", () => {
+  const link = ok({ bookingMode: "required", bookingUrl: "example.com/book" });
+  assert.equal(link.bookingUrl, "https://example.com/book");
+  assert.equal(link.bookingPhone, "");
+  const phone = ok({ bookingMode: "recommended", bookingUrl: "01603 123 456" });
+  assert.equal(phone.bookingUrl, "");
+  assert.equal(phone.bookingPhone, "01603 123 456");
+  assert.equal(ok({ bookingMode: "required", bookingUrl: "+44 (0)1603 123456" }).bookingPhone, "+44 (0)1603 123456");
+  assert.ok(fails({ bookingMode: "required", bookingUrl: "javascript:alert(1)" }).includes("link or a phone number"));
+  const dropIn = ok({ bookingMode: "drop_in", bookingUrl: "https://example.com/book" });
+  assert.equal(dropIn.bookingUrl, "");
+  assert.equal(dropIn.bookingPhone, "");
+});
+
+test("the place gets an optional detail, and contact links are cleaned", () => {
+  assert.equal(ok({ locationDetail: "  Football Pitch A, Room 201 " }).locationDetail, "Football Pitch A, Room 201");
+  assert.equal(ok({}).locationDetail, "");
+  const value = ok({
+    contact: { name: "Events team", email: "Hello@Example.com", links: ["instagram.com/hood", " ", "instagram.com/hood", "https://example.org"] },
+  });
+  assert.deepEqual(value.contact.links, ["https://instagram.com/hood", "https://example.org/"]);
+  assert.ok(fails({ contact: { links: ["javascript:alert(1)"] } }).includes("web address"));
+});
+
+test("the activity details are limited by words, not characters", () => {
+  const fits = Array.from({ length: 2000 }, () => "word").join(" ");
+  assert.equal(ok({ description: fits }).description.length, fits.length);
+  assert.ok(fails({ description: `${fits} extra` }).includes("2000 words"));
+});
+
+test("the form copy keeps the activity details placeholders and messages from the spec", () => {
+  assert.equal(
+    HIGHLIGHTS_PLACEHOLDER,
+    "e.g. Live Jazz, beginners welcome or any important updates (max 100 characters). ",
+  );
+  assert.equal(DETAILS_PLACEHOLDER, "Tell us more about your activity. (max 2000 words)");
+  assert.equal(VALIDATION.title, "Please add a title.");
+  assert.equal(VALIDATION.endBeforeStart, "The end time must be after the start time.");
+  assert.equal(VALIDATION.location, "Please choose a location.");
+  assert.equal(REPEAT_YEAR_END_TIP, "Repeat events can run for up to end of year.");
+  assert.equal(CONFIRM_REAL_TEXT, "I confirm this activity is real and I have the right to post it.");
 });

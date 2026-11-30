@@ -4,6 +4,7 @@ import {
   expandOccurrences,
   normaliseWeekdays,
   resolveRepeatInput,
+  repeatRunsPastYearEnd,
   repeatToPattern,
 } from "../src/lib/recurrence.ts";
 
@@ -74,11 +75,29 @@ test("an end time is optional for repeating activities", () => {
 
 test("repeat until or number of times, not both required", () => {
   const byCount = resolveRepeatInput({ repeat: "daily", repeatCount: 5, startsAt: "2027-03-01T10:00:00Z" });
-  assert.ok(byCount.ok && byCount.count === 5 && byCount.endsOn === null);
+  assert.ok(byCount.ok && byCount.count === 5 && byCount.endsOn === "2027-12-31");
   const bad = resolveRepeatInput({ repeat: "daily", repeatCount: 0, startsAt: "2027-03-01T10:00:00Z" });
   assert.equal(bad.ok, false);
-  const until = resolveRepeatInput({ repeat: "daily", repeatUntil: "2030-01-01", startsAt: "2027-03-01T10:00:00Z" });
-  assert.ok(until.ok && until.endsOn === "2030-01-01", "no two-year limit");
+  const until = resolveRepeatInput({ repeat: "daily", repeatUntil: "2027-09-01", startsAt: "2027-03-01T10:00:00Z" });
+  assert.ok(until.ok && until.endsOn === "2027-09-01");
+});
+
+test("a series stops at the end of the year it can cover", () => {
+  const far = resolveRepeatInput({ repeat: "daily", repeatUntil: "2030-01-01", startsAt: "2027-03-01T10:00:00Z" });
+  assert.ok(far.ok && far.endsOn === "2027-12-31");
+  const many = resolveRepeatInput({ repeat: "weekly", repeatCount: 500, startsAt: "2027-03-01T10:00:00Z" });
+  assert.ok(many.ok && many.endsOn === "2027-12-31" && many.count === 500);
+});
+
+test("the repeat tip shows only when the series would pass the end of the year", () => {
+  const pattern = repeatToPattern("weekly");
+  assert.ok(pattern);
+  const startsAt = "2027-03-01T10:00:00Z";
+  assert.equal(repeatRunsPastYearEnd({ startsAt, pattern, repeatUntil: "2027-06-01" }), false);
+  assert.equal(repeatRunsPastYearEnd({ startsAt, pattern, repeatUntil: "2028-02-01" }), true);
+  assert.equal(repeatRunsPastYearEnd({ startsAt, pattern, repeatCount: 10 }), false);
+  assert.equal(repeatRunsPastYearEnd({ startsAt, pattern, repeatCount: 100 }), true);
+  assert.equal(repeatRunsPastYearEnd({ startsAt, pattern }), false);
 });
 
 test("weekday lists are cleaned up", () => {

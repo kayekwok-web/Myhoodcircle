@@ -5,6 +5,7 @@ import {
   acceptInvite,
   activityRole,
   canDo,
+  declineInvite,
   inviteCoOrganiser,
   inviteToken,
   listCoOrganisers,
@@ -190,4 +191,46 @@ test("the owner cannot invite themselves, and only the owner can remove an invit
   assert.equal(await removeCoOrganiser(db, activity, other, ok.id), false);
   assert.equal(await removeCoOrganiser(db, activity, owner, ok.id), true);
   assert.deepEqual(await listCoOrganisers(db, activity), []);
+});
+
+test("a declined invitation shows as rejected, cannot be accepted, and can be sent again", async () => {
+  const owner = await insertUser(db, "owner-decline@example.com");
+  const friend = await insertUser(db, "decline-friend@example.com");
+  const stranger = await insertUser(db, "decline-stranger@example.com");
+  const activity = await activityFor(owner, "Walking group");
+  const send = () =>
+    inviteCoOrganiser(db, {
+      activityId: activity,
+      ownerUserId: owner,
+      inviterName: "Owner",
+      email: "decline-friend@example.com",
+      secret,
+      ctx,
+    });
+  const first = await send();
+  assert.ok(first.ok);
+  if (!first.ok) return;
+
+  const wrong = await declineInvite(db, first.id, stranger);
+  assert.equal(wrong.ok, false);
+  assert.deepEqual((await listCoOrganisers(db, activity)).map((c) => c.status), ["pending"]);
+
+  const declined = await declineInvite(db, first.id, friend);
+  assert.ok(declined.ok);
+  assert.deepEqual((await listCoOrganisers(db, activity)).map((c) => c.status), ["rejected"]);
+
+  const late = await acceptInvite(db, first.id, friend);
+  assert.equal(late.ok, false);
+  assert.equal(await activityRole(db, activity, friend), null);
+
+  const again = await send();
+  assert.ok(again.ok);
+  if (!again.ok) return;
+  assert.equal(again.id, first.id, "the same invitation is reused");
+  assert.deepEqual((await listCoOrganisers(db, activity)).map((c) => c.status), ["pending"]);
+  assert.ok((await acceptInvite(db, again.id, friend)).ok);
+  assert.equal(await activityRole(db, activity, friend), "co_organiser");
+
+  const afterAccept = await declineInvite(db, first.id, friend);
+  assert.equal(afterAccept.ok, false);
 });

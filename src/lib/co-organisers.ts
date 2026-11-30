@@ -12,10 +12,12 @@ import { isValidEmail, normaliseEmail } from "./webmail.ts";
 
 export type ActivityRole = "owner" | "co_organiser";
 
+export type CoOrganiserStatus = "pending" | "accepted" | "rejected";
+
 export type CoOrganiser = {
   id: string;
   email: string;
-  status: "pending" | "accepted";
+  status: CoOrganiserStatus;
   createdAt: string;
 };
 
@@ -47,7 +49,7 @@ export async function activityRole(db: Db, activityId: string, userId: string): 
 }
 
 export async function listCoOrganisers(db: Db, activityId: string): Promise<CoOrganiser[]> {
-  const rows = await db.query<{ id: string; invited_email: string; status: "pending" | "accepted"; created_at: string }>(
+  const rows = await db.query<{ id: string; invited_email: string; status: CoOrganiserStatus; created_at: string }>(
     `select id, invited_email, status, created_at from activity_co_organisers
      where activity_id::text = $1 order by created_at asc`,
     [activityId],
@@ -104,6 +106,9 @@ export async function inviteCoOrganiser(
     [input.activityId, email],
   );
   if (existing[0]?.status === "accepted") return { ok: false, error: "That person is already a co-organiser." };
+  if (existing[0]?.status === "rejected") {
+    await db.query(`update activity_co_organisers set status = 'pending', declined_at = null where id = $1`, [existing[0].id]);
+  }
 
   const account = await db.query<{ id: string }>(
     `select id from users where lower(email) = $1
@@ -152,9 +157,10 @@ export async function acceptInvite(db: Db, inviteId: string, userId: string, now
   const invite = rows[0];
   if (!invite) return { ok: false, error: "This invitation is no longer valid." };
   if (invite.owner_user_id === userId) return { ok: false, error: "You already own this activity." };
-  const own = await db.query<{ email: string }>(`select email from users where id = $1`, [userId]);
-  const isAccountEmail = own[0] !== undefined && normaliseEmail(own[0].email) === invite.invited_email;
-  if (!isAccountEmail && !(await isEmailVerifiedForUser(db, userId, invite.invited_email))) {
+  if (invite.status === "rejected") {
+    return { ok: false, error: "This invitation was declined. Ask the organiser to send a new one." };
+  }
+  if (!(await ownsInvitedEmail(db, userId, invite.invited_email))) {
     return {
       ok: false,
       error: "This invitation was sent to a different email address.",
@@ -168,6 +174,38 @@ export async function acceptInvite(db: Db, inviteId: string, userId: string, now
     );
   }
   return { ok: true, activityId: invite.activity_id, title: invite.name };
+}
+
+async function ownsInvitedEmail(db: Db, userId: string, invitedEmail: string): Promise<boolean> {
+  const own = await db.query<{ email: string }>(`select email from users where id = $1`, [userId]);
+  if (own[0] !== undefined && normaliseEmail(own[0].email) === invitedEmail) return true;
+  return isEmailVerifiedForUser(db, userId, invitedEmail);
+}
+
+export type DeclineResult = { ok: true; title: string } | { ok: false; error: string; needsEmail?: string };
+
+/** The invited person says no. The owner then sees "Rejected" and may invite again. */
+export async function declineInvite(db: Db, inviteId: string, userId: string, now: Date = new Date()): Promise<DeclineResult> {
+  const rows = await db.query<{ id: string; invited_email: string; status: string; name: string }>(
+    `select c.id, c.invited_email, c.status, a.name
+     from activity_co_organisers c join user_activities a on a.id = c.activity_id
+     where c.id::text = $1`,
+    [inviteId],
+  );
+  const invite = rows[0];
+  if (!invite) return { ok: false, error: "This invitation is no longer valid." };
+  if (invite.status === "accepted") return { ok: false, error: "You already accepted this invitation." };
+  if (!(await ownsInvitedEmail(db, userId, invite.invited_email))) {
+    return {
+      ok: false,
+      error: "This invitation was sent to a different email address.",
+      needsEmail: invite.invited_email,
+    };
+  }
+  if (invite.status !== "rejected") {
+    await db.query(`update activity_co_organisers set status = 'rejected', declined_at = $2 where id = $1`, [invite.id, now]);
+  }
+  return { ok: true, title: invite.name };
 }
 
 export async function describeInvite(

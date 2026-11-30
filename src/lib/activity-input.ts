@@ -1,6 +1,7 @@
 import {
   AGE_TAGS,
-  MAX_DESCRIPTION,
+  MAX_DESCRIPTION_WORDS,
+  countWords,
   MAX_TITLE,
   VALIDATION,
   ageRangeFromTags,
@@ -58,6 +59,7 @@ export type ActivityBody = {
   description?: string;
   notes?: string;
   locationLabel?: string;
+  locationDetail?: string;
   highlights?: string;
   pins?: Array<{
     label?: string;
@@ -90,6 +92,7 @@ export type ActivityBody = {
   priceKind?: string;
   priceAmount?: string;
   priceFrom?: boolean;
+  /** A web link or a phone number. */
   bookingUrl?: string;
   contact?: Partial<ContactForm>;
   notifySavers?: boolean;
@@ -111,6 +114,7 @@ export type ParsedActivity = {
   description: string;
   notes: string;
   locationLabel: string;
+  locationDetail: string;
   highlights: string;
   pins: Array<{
     label: string;
@@ -145,6 +149,7 @@ export type ParsedActivity = {
   priceFrom: boolean;
   priceText: string;
   bookingUrl: string;
+  bookingPhone: string;
   contact: ContactForm;
   notifySavers: boolean;
   couponId: string;
@@ -179,6 +184,11 @@ function webLink(raw: string): string | null {
   return safeHttpUrl(withScheme);
 }
 
+/** A phone number: digits with optional +, spaces, brackets, dots or dashes, and no letters. */
+export function looksLikePhone(text: string): boolean {
+  return /^[+(]?[\d][\d\s().-]*$/.test(text) && text.replace(/\D/g, "").length >= 6;
+}
+
 function parseContact(input: ActivityBody["contact"]): { ok: true; value: ContactForm } | { ok: false; error: string } {
   const c = input ?? {};
   const text = (v: unknown) => (typeof v === "string" ? v.trim() : "");
@@ -197,6 +207,16 @@ function parseContact(input: ActivityBody["contact"]): { ok: true; value: Contac
     if (!safe) return { ok: false, error: "The contact website must be a web address." };
     site = safe;
   }
+  const linksIn = Array.isArray(c.links) ? c.links : [];
+  const links: string[] = [];
+  for (const raw of linksIn) {
+    const text = typeof raw === "string" ? raw.trim() : "";
+    if (!text) continue;
+    if (text.length > MAX_CONTACT_FIELD) return { ok: false, error: "A contact detail is too long." };
+    const safe = webLink(text);
+    if (!safe) return { ok: false, error: "Each website or social link must be a web address." };
+    if (!links.includes(safe)) links.push(safe);
+  }
   return {
     ok: true,
     value: {
@@ -205,6 +225,7 @@ function parseContact(input: ActivityBody["contact"]): { ok: true; value: Contac
       phone,
       address,
       website: site,
+      links,
       hideName: Boolean(c.hideName),
       hideEmail: c.hideEmail === undefined ? true : Boolean(c.hideEmail),
       hidePhone: Boolean(c.hidePhone),
@@ -254,6 +275,8 @@ export function parseActivityBody(body: ActivityBody, options: { draft: boolean 
 
   const locationLabel = (body.locationLabel ?? "").trim();
   if (locationLabel.length > MAX_LOCATION_LABEL) return { ok: false, error: "The place name is too long." };
+  const locationDetail = (body.locationDetail ?? "").trim();
+  if (locationDetail.length > MAX_LOCATION_LABEL) return { ok: false, error: "The location details are too long." };
 
   const categoryId = (body.categoryId ?? "").trim();
   if (categoryId && !(CATEGORY_IDS as readonly string[]).includes(categoryId)) {
@@ -261,8 +284,8 @@ export function parseActivityBody(body: ActivityBody, options: { draft: boolean 
   }
 
   const description = (body.description ?? "").trim();
-  if (description.length > MAX_DESCRIPTION) {
-    return { ok: false, error: `The description can be at most ${MAX_DESCRIPTION} characters.` };
+  if (countWords(description) > MAX_DESCRIPTION_WORDS) {
+    return { ok: false, error: `The activity details can be at most ${MAX_DESCRIPTION_WORDS} words.` };
   }
   const notes = (body.notes ?? "").trim();
   if (notes.length > MAX_NOTES) return { ok: false, error: "The additional notes are too long." };
@@ -335,12 +358,16 @@ export function parseActivityBody(body: ActivityBody, options: { draft: boolean 
   const locationTagsOther = (body.locationTagsOther ?? "").trim();
   if (locationTagsOther.length > 200) return { ok: false, error: "The other place tags are too long." };
 
-  const bookingRaw = (body.bookingUrl ?? "").trim();
+  const bookingRaw = bookingMode === "drop_in" ? "" : (body.bookingUrl ?? "").trim();
   let bookingUrl = "";
+  let bookingPhone = "";
   if (bookingRaw) {
-    const safe = webLink(bookingRaw);
-    if (!safe) return { ok: false, error: "The booking link must be a web address." };
-    bookingUrl = safe;
+    if (looksLikePhone(bookingRaw)) bookingPhone = bookingRaw.slice(0, MAX_CONTACT_FIELD);
+    else {
+      const safe = webLink(bookingRaw);
+      if (!safe) return { ok: false, error: "Enter a booking web link or a phone number." };
+      bookingUrl = safe;
+    }
   }
 
   const contact = parseContact(body.contact);
@@ -417,6 +444,7 @@ export function parseActivityBody(body: ActivityBody, options: { draft: boolean 
       description,
       notes,
       locationLabel,
+      locationDetail,
       highlights,
       pins,
       priceRows,
@@ -442,6 +470,7 @@ export function parseActivityBody(body: ActivityBody, options: { draft: boolean 
       priceFrom,
       priceText,
       bookingUrl,
+      bookingPhone,
       contact: contact.value,
       notifySavers: body.notifySavers === undefined ? true : Boolean(body.notifySavers),
       couponId: (body.couponId ?? "").trim(),

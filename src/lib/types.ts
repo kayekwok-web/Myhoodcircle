@@ -184,6 +184,10 @@ export interface Activity {
   facilities?: string[];
   price?: { kind: "free" | "paid" | "donation"; amount?: string; from?: boolean };
   bookingUrl?: string;
+  /** Booking by phone instead of a link. */
+  bookingPhone?: string;
+  /** Free text after the address, e.g. "Football Pitch A, Room 201". */
+  locationDetail?: string;
   bookingMode?: "drop_in" | "required" | "recommended";
   highlights?: string;
   /** Free text from the "Others" box under the place tags. */
@@ -211,6 +215,7 @@ export interface PublicContact {
   phone?: string;
   address?: string;
   website?: string;
+  links?: string[];
 }
 
 export interface Organisation {

@@ -78,6 +78,35 @@ export function defaultRecurrenceEndDate(from: Date = new Date()): string {
   return `${year}-12-31`;
 }
 
+/**
+ * True when the chosen "until" date or number of times would run past the end of the
+ * year a series can cover, so the form can say the series will stop there.
+ */
+export function repeatRunsPastYearEnd(input: {
+  startsAt: string;
+  pattern: RecurrencePattern;
+  repeatUntil?: string;
+  repeatCount?: number | string | null;
+}): boolean {
+  const start = Date.parse(input.startsAt);
+  if (!Number.isFinite(start)) return false;
+  const yearEnd = defaultRecurrenceEndDate(new Date(start));
+  if (input.repeatUntil && input.repeatUntil > yearEnd) return true;
+  const count = Number(input.repeatCount);
+  if (!Number.isInteger(count) || count < 1) return false;
+  const dates = expandOccurrences({
+    idPrefix: "tip",
+    startsAt: input.startsAt,
+    endsAt: input.startsAt,
+    pattern: input.pattern,
+    count,
+    includePast: true,
+    limit: count,
+  });
+  const last = dates[dates.length - 1];
+  return Boolean(last?.date && last.date > yearEnd);
+}
+
 export type RepeatOption = "none" | "daily" | "weekly" | "fortnightly" | "monthly";
 
 export const REPEAT_LABELS: Record<RepeatOption, string> = {
@@ -476,9 +505,9 @@ export function resolveRepeatInput(input: {
     if (endsOn < startKey) {
       return { ok: false, error: "Repeat-until date must be after the first date." };
     }
-  } else if (count === null) {
-    endsOn = defaultRecurrenceEndDate(new Date(start));
   }
+  const yearEnd = defaultRecurrenceEndDate(new Date(start));
+  if (endsOn === null || endsOn > yearEnd) endsOn = yearEnd;
 
   const skip = Array.isArray(input.skipDates)
     ? [...new Set(input.skipDates.filter((d): d is string => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d)))].sort()

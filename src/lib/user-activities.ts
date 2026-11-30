@@ -47,6 +47,8 @@ export type DbActivityRow = {
   price_amount?: string | null;
   price_from?: boolean | null;
   booking_url?: string | null;
+  booking_phone?: string | null;
+  location_detail?: string | null;
   location_label?: string | null;
   contact?: Partial<ContactForm> | null;
   recurrence_count?: number | null;
@@ -151,8 +153,10 @@ async function hydrateActivity(row: DbActivityRow): Promise<Activity> {
     primary: index === 0,
   }));
 
-  const startsAt = row.starts_at ?? new Date().toISOString();
-  const endsAt = row.ends_at ?? new Date(Date.parse(startsAt) + 2 * 60 * 60 * 1000).toISOString();
+  const startsAt = row.starts_at ? new Date(row.starts_at).toISOString() : new Date().toISOString();
+  const endsAt = row.ends_at
+    ? new Date(row.ends_at).toISOString()
+    : new Date(Date.parse(startsAt) + 2 * 60 * 60 * 1000).toISOString();
 
   const repeats = Boolean(row.recurrence && row.starts_at);
   const description = row.description?.trim() || undefined;
@@ -231,6 +235,8 @@ async function hydrateActivity(row: DbActivityRow): Promise<Activity> {
       ? { kind: priceKind, amount: row.price_amount || undefined, from: Boolean(row.price_from) }
       : undefined,
     bookingUrl: safeHttpUrl(row.booking_url) ?? undefined,
+    bookingPhone: row.booking_phone?.trim() || undefined,
+    locationDetail: row.location_detail?.trim() || undefined,
     bookingMode,
     highlights: row.highlights?.trim() || undefined,
     placeNotes: row.location_tags_other?.trim() || undefined,
@@ -252,7 +258,7 @@ const WRITE_COLUMNS = `name, organisation_name, organiser_profile_id, category, 
   age_min, age_max, age_tags, send_access, wheelchair, facilities, starts_at, ends_at, all_day,
   recurrence, recurrence_ends_on, recurrence_count, recurrence_skip, location_label, contact,
   notify_savers, published, highlights, price_rows, booking_mode, location_tags,
-  location_tags_other, occurrence_changes`;
+  location_tags_other, occurrence_changes, booking_phone, location_detail`;
 
 function writeValues(input: ActivityWrite, profileId: string | null): unknown[] {
   return [
@@ -293,6 +299,8 @@ function writeValues(input: ActivityWrite, profileId: string | null): unknown[] 
     input.locationTags,
     input.locationTagsOther,
     JSON.stringify(input.occurrenceChanges),
+    input.bookingPhone,
+    input.locationDetail,
   ];
 }
 
@@ -449,7 +457,7 @@ export async function updateCoOrganisedActivity(
        wheelchair = $9, facilities = $10, starts_at = $11, ends_at = $12, all_day = $13,
        recurrence = $14, recurrence_ends_on = $15, recurrence_count = $16, recurrence_skip = $17,
        location_label = $18, contact = $19, notify_savers = $20, highlights = $21,
-       location_tags = $22, location_tags_other = $23, occurrence_changes = $24
+       location_tags = $22, location_tags_other = $23, occurrence_changes = $24, location_detail = $25
      where a.id::text = $1
        and exists (select 1 from activity_co_organisers c
                    where c.activity_id = a.id and c.user_id = $2 and c.status = 'accepted')
@@ -479,6 +487,7 @@ export async function updateCoOrganisedActivity(
       input.locationTags,
       input.locationTagsOther,
       JSON.stringify(input.occurrenceChanges),
+      input.locationDetail,
     ],
   );
   if (!rows[0]) return undefined;
@@ -505,6 +514,7 @@ export function activityFormFromRecord(record: OwnActivityRecord): ActivityFormD
   return {
     organiserProfileId: row.organiser_profile_id ?? "",
     locationLabel: row.location_label ?? "",
+    locationDetail: row.location_detail ?? "",
     pins: pins.map((p) => ({
       label: p.label,
       description: p.description,
@@ -534,7 +544,7 @@ export function activityFormFromRecord(record: OwnActivityRecord): ActivityFormD
     facilities: row.facilities ?? [],
     priceRows: Array.isArray(row.price_rows) ? row.price_rows : [],
     bookingMode: isBookingMode(row.booking_mode) ? row.booking_mode : "drop_in",
-    bookingUrl: safeHttpUrl(row.booking_url) ?? "",
+    bookingUrl: safeHttpUrl(row.booking_url) ?? (row.booking_phone?.trim() || ""),
     locationTags: row.location_tags ?? [],
     locationTagsOther: row.location_tags_other ?? "",
     notes: row.notes ?? "",
