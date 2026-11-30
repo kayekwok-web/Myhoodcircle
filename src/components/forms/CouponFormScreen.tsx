@@ -254,7 +254,7 @@ export function CouponFormScreen({
               value={form.title}
               onChange={(e) => set("title", e.target.value)}
               className="h-11 rounded-xl"
-              placeholder="e.g. Hot chocolate for £1"
+              placeholder="e.g. Free drinks, Mingos"
             />
           </div>
 
@@ -266,7 +266,7 @@ export function CouponFormScreen({
               value={form.offer}
               onChange={(e) => set("offer", e.target.value)}
               className="h-11 rounded-xl"
-              placeholder="e.g. Any size hot chocolate for £1 with MHC coupon"
+              placeholder="e.g. When you spend over £5, buy a hot chocolate for £1 with this coupon at lunch time"
             />
           </div>
 
