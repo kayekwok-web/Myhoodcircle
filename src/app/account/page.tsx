@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import { AppShell } from "@/components/layout/AppShell";
 import { DeleteAccountSection } from "@/components/account/DeleteAccountSection";
+import { NotificationsSection } from "@/components/account/NotificationsSection";
+import { OrganiserProfilesSection } from "@/components/account/OrganiserProfilesSection";
 import { ProfileSection } from "@/components/account/ProfileSection";
 import { HiddenList } from "@/components/hide/HiddenList";
 import { Button } from "@/components/ui/button";
@@ -167,6 +169,10 @@ export default function AccountPage() {
         ) : user ? (
           <div className="space-y-4">
             <ProfileSection />
+
+            <NotificationsSection />
+
+            <OrganiserProfilesSection />
 
             <section
               aria-label="Email"
