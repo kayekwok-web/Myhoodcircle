@@ -350,7 +350,7 @@ export function PointsEditor({
                     </span>
                     {index === 0 && (
                       <span className="rounded-full bg-[#FFF4EC] px-2 py-0.5 text-xs font-medium text-[#B5532A]">
-                        Venue detail
+                        Venue detail (optional)
                       </span>
                     )}
                     <span className="text-xs text-[#6B7C7D]">
