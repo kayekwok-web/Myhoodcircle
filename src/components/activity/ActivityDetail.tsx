@@ -86,6 +86,7 @@ export function ActivityDetail({
               place.address?.toLowerCase().startsWith(place.name.toLowerCase()) ? "" : place.name,
               place.address,
               place.address?.includes(place.postcode ?? "\u0000") ? "" : place.postcode,
+              activity.locationDetail,
             ]
               .filter(Boolean)
               .join(" · ")}

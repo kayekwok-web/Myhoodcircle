@@ -75,10 +75,14 @@ With no `DATABASE_URL` (local PGlite) `npm run dev` also starts an in-process wo
 
 ## Activities
 
-- **Page order**: Posting as, Basic info (title, category, highlights), Date & time, Who it's for, Where, Additional notes, Contact, Co-organisers, Updates & publishing. The last profile used is remembered; **Myself** uses the short page.
+- **Page order**: Posting as, Basic info (title, category, highlights), Date & time, Entry Details, Location & Map Pins, Contact & links, Activity Details (up to 2000 words), Additional notes, Updates & publishing. The last profile used is remembered; **Myself** uses the short page.
 - **Where**: the main location is searched in our own database first (names, partial addresses, postcodes, case-insensitive); only if nothing matches, or someone asks for more, OpenStreetMap is queried. Then any number of named points (type, address, note, coordinates) on a Leaflet map: click to place, drag to adjust, reorder, focus. A point is shared with all organisers, saved for its owner, or kept on this activity only; nudging a point never moves the shared place. Location tags (wheelchair accessible, parking, free parking, ...) plus an "Others" box.
 - **Date & time**: single (one day or a continuous multi-day run) or recurring, with three master patterns: every N days/weeks/months/years; the Nth date of every month or year (a date that does not exist, such as the 31st, is skipped, never moved); or the first/second/third/fourth/last weekday of every month. Individual dates can be edited (this one, this and future, or all), cancelled (and restored) or added, without touching the master rule.
 - **Who it's for**: age bands, SEN, wheelchair access, family facilities, price rows (age range, price, remarks) with quick tags, and booking (drop in / required / recommended, optional link). Cards show e.g. "Free", "Free, Booking recommended" or "£10 Booking required". Search filters include "Drop in" and "Free parking". Every contact field has its own Hide toggle.
+- **Entry Details**: Booking recommended or required shows one box for a booking link or a phone number (a link becomes a Book button, a number a call link). **Location & Map Pins**: a new activity starts from the chosen profile's address (searched in our database first, then OpenStreetMap), and an extra box takes the spot inside it, e.g. "Football Pitch A, Room 201".
+- **Contact & links**: name, email, phone and website/social start from the profile and can be changed per activity, with extra links. When an email is filled in, **Invite to manage** invites that person (a new activity is saved as a draft first). Each invite shows Pending, Accepted or Rejected; the invited person can decline from the email link and the owner can invite again.
+- **Series length**: a repeating activity runs up to the end of the year it starts in (31 Dec; for a start in Sep–Dec, the next year's). A later "until" date or a large count is cut there and the form shows a tip.
+- **Publishing**: *Notify saved users of updates* (on by default) replaces the old prompt. Publishing needs the confirmation that the activity is real; drafts do not.
 - **Co-organisers**: the owner invites people by email. They can edit the description, dates, location, access details, notes and contact, and cancel; they cannot change the title, category, price, booking link, who posts it or coupons, and cannot delete.
 - **Cancel**: marks the activity cancelled (it still opens, with a banner) and tells everyone who saved it.
 
@@ -89,7 +93,7 @@ With no `DATABASE_URL` (local PGlite) `npm run dev` also starts an in-process wo
 
 ## Saved activities and notifications
 
-Hearting a user-posted activity is stored on the account (`/api/likes`) and merged with hearts saved on the device. When a published activity changes date, time or place the owner is asked whether to notify the people who saved it; cancelling always notifies them, in the app and by email. The account page lists the notifications.
+Hearting a user-posted activity is stored on the account (`/api/likes`) and merged with hearts saved on the device. When a published activity changes date, time or place the people who saved it are emailed unless the owner turned *Notify saved users of updates* off; cancelling always notifies them, in the app and by email. The account page lists the notifications.
 
 ## Account page
 

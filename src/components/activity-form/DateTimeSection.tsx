@@ -5,7 +5,8 @@ import { OccurrenceManager } from "@/components/activity-form/OccurrenceManager"
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { DEFAULT_PATTERN, isoToLocalInput, type ActivityFormData } from "@/lib/activity-form";
-import { MONTH_NAMES, formatRecurrence, londonDateKey, normaliseWeekdays } from "@/lib/recurrence";
+import { REPEAT_YEAR_END_TIP } from "@/lib/activity-spec";
+import { MONTH_NAMES, formatRecurrence, londonDateKey, normaliseWeekdays, repeatRunsPastYearEnd } from "@/lib/recurrence";
 import type { RecurrencePattern } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -89,6 +90,15 @@ export function DateTimeSection({ form, set, showErrors = false }: Props) {
     patchPattern({ ...pattern, weekdays: next.length ? next : undefined });
   }
 
+  const pastYearEnd =
+    recurring &&
+    Boolean(form.startsAt) &&
+    repeatRunsPastYearEnd({
+      startsAt: form.startsAt,
+      pattern,
+      repeatUntil: form.repeatUntil,
+      repeatCount: form.repeatCount,
+    });
   const endMissing = showErrors && !recurring && !form.endsAt;
   const endBeforeStart = Boolean(form.startsAt && form.endsAt && Date.parse(form.endsAt) <= Date.parse(form.startsAt));
 
@@ -404,6 +414,11 @@ export function DateTimeSection({ form, set, showErrors = false }: Props) {
               />
             )}
             <p className="text-xs text-[#6B7C7D]">Leave blank and we will keep it going for the rest of the year.</p>
+            {pastYearEnd && (
+              <p className="text-sm text-[#5A6A6B]" data-testid="repeat-year-end-tip">
+                💡 {REPEAT_YEAR_END_TIP}
+              </p>
+            )}
           </fieldset>
 
           <OccurrenceManager form={form} set={set} />

@@ -2,12 +2,13 @@
 
 import dynamic from "next/dynamic";
 import { ArrowDown, ArrowUp, Crosshair, GripVertical, MapPin, Plus, Trash2 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { PlaceSearchInput, type PlaceSuggestion } from "@/components/places/PlaceSearchInput";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { FormPin } from "@/lib/activity-form";
 import {
+  LOCATION_DETAIL_PLACEHOLDER,
   LOCATION_TAGS,
   PIN_SCOPES,
   POINTS_HELPER,
@@ -34,6 +35,7 @@ function shortName(label: string): string {
 export type WhereValue = {
   pins: FormPin[];
   locationLabel: string;
+  locationDetail: string;
   locationTags: string[];
   locationTagsOther: string;
 };
@@ -53,15 +55,18 @@ export function PointsEditor({
   onChange,
   organiserName,
   organiserAddress,
+  canPrefill = false,
   showErrors = false,
 }: {
   value: WhereValue;
   onChange: (next: Partial<WhereValue>) => void;
   organiserName?: string;
   organiserAddress?: string;
+  /** Start the main location from the profile's address (new activities only). */
+  canPrefill?: boolean;
   showErrors?: boolean;
 }) {
-  const { pins, locationLabel, locationTags, locationTagsOther } = value;
+  const { pins, locationLabel, locationDetail, locationTags, locationTagsOther } = value;
   const [target, setTarget] = useState<"main" | "pin" | null>(null);
   const [mapOpen, setMapOpen] = useState(false);
   const [pinQuery, setPinQuery] = useState("");
@@ -69,6 +74,48 @@ export function PointsEditor({
   const [focus, setFocus] = useState<{ index: number; n: number } | null>(null);
   const [dragFrom, setDragFrom] = useState<number | null>(null);
   const [addressError, setAddressError] = useState<string | null>(null);
+
+  const current = useRef({ pins, locationLabel, onChange });
+  const lastPrefill = useRef("");
+  useEffect(() => {
+    current.current = { pins, locationLabel, onChange };
+  });
+
+  useEffect(() => {
+    const address = organiserAddress?.trim();
+    if (!canPrefill || !address) return;
+    const now = current.current;
+    const untouched = now.pins.length === 0 && !now.locationLabel.trim();
+    const stillOurs = lastPrefill.current !== "" && now.locationLabel === lastPrefill.current;
+    if (!untouched && !stillOurs) return;
+    lastPrefill.current = address;
+    let stale = false;
+    const apply = (label: string, nextPins: FormPin[]) => {
+      if (!stale) current.current.onChange({ pins: nextPins, locationLabel: label });
+    };
+    apply(address, []);
+    fetch(`/api/places/search?q=${encodeURIComponent(address)}`)
+      .then((res) => res.json() as Promise<{ results?: PlaceSuggestion[] }>)
+      .then((data) => {
+        const hit = data.results?.[0];
+        if (!hit) return;
+        const pin: FormPin = {
+          label: shortName(hit.label),
+          description: "",
+          lat: hit.lat,
+          lng: hit.lng,
+          type: "entrance",
+          scope: scopeOf(hit),
+          address: hit.address ?? address,
+          locationId: hit.id ?? "",
+        };
+        apply(address, [pin]);
+      })
+      .catch(() => undefined);
+    return () => {
+      stale = true;
+    };
+  }, [organiserAddress, canPrefill]);
 
   const emit = (next: FormPin[], label = locationLabel) => onChange({ pins: next, locationLabel: label });
   const hasMain = pins.length > 0;
@@ -195,6 +242,17 @@ export function PointsEditor({
               ? pins[0].address
               : [pins[0].label || "Main location", pins[0].address].filter(Boolean).join(", ")}
           </p>
+        )}
+        {hasMain && (
+          <Input
+            aria-label="Location details"
+            value={locationDetail}
+            maxLength={200}
+            onChange={(e) => onChange({ locationDetail: e.target.value })}
+            placeholder={LOCATION_DETAIL_PLACEHOLDER}
+            className="h-11 rounded-xl"
+            data-testid="location-detail"
+          />
         )}
       </div>
 

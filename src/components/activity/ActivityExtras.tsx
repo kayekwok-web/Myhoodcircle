@@ -1,4 +1,4 @@
-import { ExternalLink } from "lucide-react";
+import { ExternalLink, Phone } from "lucide-react";
 import { AGE_TAGS, FAMILY_FACILITIES, WHEELCHAIR_OPTIONS, priceLabel } from "@/lib/activity-spec";
 import { safeHttpUrl } from "@/lib/links";
 import { priceAndBookingLine, priceTagLabel } from "@/lib/price-rows";
@@ -18,6 +18,7 @@ export function ActivityExtras({ activity }: { activity: Activity }) {
   const wheelchair = WHEELCHAIR_OPTIONS.find((o) => o.id === activity.wheelchair && o.id !== "")?.label;
   const facilities = FAMILY_FACILITIES.filter((f) => activity.facilities?.includes(f.id)).map((f) => f.label);
   const booking = activity.bookingUrl ? safeHttpUrl(activity.bookingUrl) : null;
+  const bookingPhone = activity.bookingPhone?.trim() || null;
   const contact = activity.contact;
   const contactLines = contact
     ? ([
@@ -26,17 +27,18 @@ export function ActivityExtras({ activity }: { activity: Activity }) {
         contact.email && ["Email", contact.email],
         contact.address && ["Address", contact.address],
         contact.website && ["Website", contact.website],
+        ...(contact.links ?? []).map((l) => ["Link", l] as [string, string]),
       ].filter(Boolean) as Array<[string, string]>)
     : [];
   const quick = [price, ...ages, wheelchair, ...facilities].filter(Boolean) as string[];
 
-  if (quick.length === 0 && !booking && !activity.notes && contactLines.length === 0 && rows.length === 0 && !activity.placeNotes) {
+  if (quick.length === 0 && !booking && !bookingPhone && !activity.notes && contactLines.length === 0 && rows.length === 0 && !activity.placeNotes) {
     return null;
   }
 
   return (
     <>
-      {(quick.length > 0 || booking) && (
+      {(quick.length > 0 || booking || bookingPhone) && (
         <section>
           <h2 className={heading}>Good to know</h2>
           {quick.length > 0 && (
@@ -81,6 +83,14 @@ export function ActivityExtras({ activity }: { activity: Activity }) {
               className="mt-3 inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-[#167C80] px-4 text-sm font-semibold text-white hover:bg-[#126568]"
             >
               Book <ExternalLink className="size-4" />
+            </a>
+          )}
+          {bookingPhone && (
+            <a
+              href={`tel:${bookingPhone.replace(/[^\d+]/g, "")}`}
+              className="mt-3 inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-[#167C80] px-4 text-sm font-semibold text-white hover:bg-[#126568]"
+            >
+              <Phone className="size-4" /> Book on {bookingPhone}
             </a>
           )}
         </section>

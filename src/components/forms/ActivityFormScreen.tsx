@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { CoOrganisersSection } from "@/components/activity-form/CoOrganisersSection";
 import { ContactSection } from "@/components/activity-form/ContactSection";
 import { DateTimeSection } from "@/components/activity-form/DateTimeSection";
 import { PointsEditor } from "@/components/activity-form/PointsEditor";
@@ -15,7 +14,6 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { significantChanges, savedCountPrompt, describeChanges, type ChangeSnapshot } from "@/lib/activity-changes";
 import {
   activityFormToBody,
   EMPTY_ACTIVITY_FORM,
@@ -25,7 +23,11 @@ import {
 import {
   AGE_TAGS,
   HIGHLIGHTS_PLACEHOLDER,
-  MAX_DESCRIPTION,
+  MAX_DESCRIPTION_WORDS,
+  countWords,
+  CONFIRM_REAL_TEXT,
+  DETAILS_PLACEHOLDER,
+  NOTIFY_SAVERS_REMARK,
   MAX_HIGHLIGHTS,
   MAX_TITLE,
   MYSELF_SAFETY_NOTE,
@@ -68,21 +70,6 @@ function Section({ title, hint, children }: { title: string; hint?: string; chil
   );
 }
 
-function snapshot(form: ActivityFormData): ChangeSnapshot {
-  return {
-    startsAt: form.startsAt || null,
-    endsAt: form.endsAt || null,
-    allDay: form.allDay,
-    recurrence: form.schedule === "recurring" ? form.pattern : null,
-    recurrenceEndsOn: form.repeatUntil || null,
-    recurrenceCount: form.repeatCount === "" ? null : Number(form.repeatCount),
-    recurrenceSkip: form.skipDates,
-    locationLabel: form.locationLabel,
-    pins: form.pins.map((p) => ({ label: p.label, lat: p.lat, lng: p.lng, type: p.type })),
-    occurrenceChanges: form.occurrenceChanges,
-  };
-}
-
 /**
  * Create, edit, copy, save-as-draft and publish for activities.
  * The server re-validates everything; checks here are only for quick feedback.
@@ -116,7 +103,7 @@ export function ActivityFormScreen({
   const [optionsLoading, setOptionsLoading] = useState(mode === "create");
   const [busy, setBusy] = useState<null | "draft" | "publish" | "save" | "cancel">(null);
   const [error, setError] = useState<string | null>(null);
-  const [notifyPrompt, setNotifyPrompt] = useState<null | { count: number; what: string }>(null);
+  const [confirmed, setConfirmed] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [showErrors, setShowErrors] = useState(false);
@@ -131,6 +118,7 @@ export function ActivityFormScreen({
   const postingAsMyself = !selectedProfile || selectedProfile.isDefault;
   const editing = mode === "edit";
   const isDraft = editing ? !published : true;
+  const needsConfirm = owner && isDraft;
 
   useEffect(() => {
     void fetch("/api/auth/me")
@@ -212,7 +200,6 @@ export function ActivityFormScreen({
           ...c,
           phone: fill(c.phone, previous?.defaultPhone, profile.defaultPhone),
           email: fill(c.email, previous?.email, profile.isDefault ? me?.email ?? "" : profile.email),
-          address: fill(c.address, previous?.defaultAddress, profile.defaultAddress),
           website: fill(c.website, previous?.defaultWebsite, profile.defaultWebsite),
         },
       };
@@ -228,14 +215,17 @@ export function ActivityFormScreen({
     if (!form.startsAt) return "Please choose a start date and time.";
     if (form.schedule === "single" && !form.endsAt) return VALIDATION.endRequired;
     if (form.endsAt && Date.parse(form.endsAt) <= Date.parse(form.startsAt)) return VALIDATION.endBeforeStart;
+    if (countWords(form.description) > MAX_DESCRIPTION_WORDS) {
+      return `The activity details can be at most ${MAX_DESCRIPTION_WORDS} words.`;
+    }
+    if (needsConfirm && !confirmed) return VALIDATION.confirm;
     return null;
   }
 
-  function body(draft: boolean, notifySavers: boolean) {
+  function body(draft: boolean) {
     const base = activityFormToBody(
       {
         ...form,
-        notifySavers,
         organiserProfileId: selectedProfile && !selectedProfile.isDefault ? selectedProfile.id : "",
       },
       { draft, includeCoupon: mode === "create" && !savedId },
@@ -243,21 +233,12 @@ export function ActivityFormScreen({
     return base;
   }
 
-  async function submit(kind: "draft" | "publish" | "save", notifyChoice?: boolean) {
-    const notifySavers = notifyChoice ?? true;
+  async function submit(kind: "draft" | "publish" | "save") {
     setError(null);
     const draft = kind === "draft";
     const problem = validate(draft);
     setShowErrors(!draft && problem !== null);
     if (problem) return setError(problem);
-
-    if (kind === "save" && published && savedCount > 0 && original.current && notifyChoice === undefined) {
-      const kinds = significantChanges(snapshot(original.current), snapshot(form));
-      if (kinds.length > 0) {
-        setNotifyPrompt({ count: savedCount, what: describeChanges(kinds).join(" and ") });
-        return;
-      }
-    }
 
     setBusy(kind);
     try {
@@ -265,7 +246,7 @@ export function ActivityFormScreen({
       const res = await fetch(target, {
         method: savedId ? "PATCH" : "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify(body(draft, notifySavers)),
+        body: JSON.stringify(body(draft)),
       });
       const data = (await res.json()) as { activity?: { id: string }; error?: string };
       if (!res.ok || !data.activity) {
@@ -278,6 +259,27 @@ export function ActivityFormScreen({
       setError("Could not reach the server.");
     } finally {
       setBusy(null);
+    }
+  }
+
+  /** Saves a new activity as a draft so it has an id to invite people to, and stays on this page. */
+  async function ensureSaved(): Promise<{ id: string } | { error: string }> {
+    if (savedId) return { id: savedId };
+    try {
+      const res = await fetch("/api/activities", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(body(true)),
+      });
+      const data = (await res.json()) as { activity?: { id: string }; error?: string };
+      if (!res.ok || !data.activity) {
+        return { error: data.error ?? "Add a title first so we can save a draft, then invite." };
+      }
+      setSavedId(data.activity.id);
+      setNotice("Saved as a draft so you can invite people. Publish when you’re ready.");
+      return { id: data.activity.id };
+    } catch {
+      return { error: "Could not reach the server." };
     }
   }
 
@@ -480,43 +482,66 @@ export function ActivityFormScreen({
               {form.highlights.length}/{MAX_HIGHLIGHTS}
             </p>
           </div>
-          <div className="space-y-2">
-            <Label htmlFor="activity-description">Description</Label>
-            <textarea
-              id="activity-description"
-              value={form.description}
-              maxLength={MAX_DESCRIPTION}
-              rows={6}
-              onChange={(e) => set("description", e.target.value)}
-              className="w-full rounded-xl border border-input bg-background px-3 py-2 text-base"
-            />
-            <p className="text-xs text-[#6B7C7D]">
-              {form.description.length}/{MAX_DESCRIPTION}
-            </p>
-          </div>
         </Section>
 
         <Section title="Date & time">
           <DateTimeSection form={form} set={set} showErrors={showErrors} />
         </Section>
 
-        <Section title="Who it’s for">
+        <Section title="Entry Details">
           <WhoForSection form={form} set={set} showPrice={owner && !postingAsMyself} lockedPrice={!owner} />
         </Section>
 
-        <Section title="Where">
+        <Section title="Location & Map Pins">
           <PointsEditor
             value={{
               pins: form.pins,
               locationLabel: form.locationLabel,
+              locationDetail: form.locationDetail,
               locationTags: form.locationTags,
               locationTagsOther: form.locationTagsOther,
             }}
             onChange={(next) => setForm((f) => ({ ...f, ...next }))}
             organiserName={selectedProfile && !selectedProfile.isDefault ? selectedProfile.organiserName : undefined}
             organiserAddress={selectedProfile && !selectedProfile.isDefault ? selectedProfile.defaultAddress : undefined}
+            canPrefill={mode === "create" && !reuseId}
             showErrors={showErrors}
           />
+        </Section>
+
+        <Section title="Contact & links">
+          <ContactSection
+            contact={form.contact}
+            onChange={(c) => set("contact", c)}
+            simple={postingAsMyself}
+            invite={
+              owner
+                ? { activityId: savedId, ensureSaved, initial: coOrganisers }
+                : undefined
+            }
+          />
+        </Section>
+
+        <Section title="Activity Details">
+          <div className="space-y-2">
+            <Label htmlFor="activity-description" className="sr-only">
+              Activity details
+            </Label>
+            <textarea
+              id="activity-description"
+              value={form.description}
+              rows={8}
+              placeholder={DETAILS_PLACEHOLDER}
+              onChange={(e) => set("description", e.target.value)}
+              className="w-full rounded-xl border border-input bg-background px-3 py-2 text-base"
+            />
+            <p
+              className={`text-xs ${countWords(form.description) > MAX_DESCRIPTION_WORDS ? "text-red-600" : "text-[#6B7C7D]"}`}
+              data-testid="details-word-count"
+            >
+              {countWords(form.description)}/{MAX_DESCRIPTION_WORDS} words
+            </p>
+          </div>
         </Section>
 
         <Section title="Additional notes">
@@ -530,20 +555,23 @@ export function ActivityFormScreen({
           />
         </Section>
 
-        <Section title="Contact for this activity">
-          <ContactSection contact={form.contact} onChange={(c) => set("contact", c)} simple={postingAsMyself} />
-        </Section>
-
-        {owner && !postingAsMyself && (
-          <Section title="Co-organisers">
-            <CoOrganisersSection activityId={editing ? savedId : null} initial={coOrganisers} />
-          </Section>
-        )}
-
         <Section
           title="Updates & publishing"
-          hint="Save a draft to keep working, or publish when you’re ready. People who saved this activity are told about big changes, and you choose whether to notify them."
+          hint="Save a draft to keep working, or publish when you’re ready."
         >
+          <div className="space-y-1">
+            <label className="flex items-center gap-2 text-sm font-medium text-[#14383A]">
+              <input
+                type="checkbox"
+                role="switch"
+                className="size-4 accent-[#167C80]"
+                checked={form.notifySavers}
+                onChange={(e) => set("notifySavers", e.target.checked)}
+              />
+              Notify saved users of updates
+            </label>
+            <p className="pl-6 text-xs text-[#6B7C7D]">{NOTIFY_SAVERS_REMARK}</p>
+          </div>
           {owner &&
             (mode === "create" && !savedId ? (
               !postingAsMyself && (
@@ -566,6 +594,17 @@ export function ActivityFormScreen({
                 </p>
               )
             ))}
+          {needsConfirm && (
+            <label className="flex items-start gap-2 rounded-xl bg-[#F0F7F7] px-3 py-2 text-sm text-[#14383A]">
+              <input
+                type="checkbox"
+                className="mt-0.5 size-4 accent-[#167C80]"
+                checked={confirmed}
+                onChange={(e) => setConfirmed(e.target.checked)}
+              />
+              <span>💡 {CONFIRM_REAL_TEXT}</span>
+            </label>
+          )}
         </Section>
 
         {error && (
@@ -593,35 +632,6 @@ export function ActivityFormScreen({
           )}
         </div>
       </form>
-
-      <Dialog open={notifyPrompt !== null} onOpenChange={(open) => !open && setNotifyPrompt(null)}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>{notifyPrompt ? savedCountPrompt(notifyPrompt.count) : ""}</DialogTitle>
-            <DialogDescription>You changed {notifyPrompt?.what}.</DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => {
-                setNotifyPrompt(null);
-                void submit("save", false);
-              }}
-            >
-              Don’t notify
-            </Button>
-            <Button
-              className="bg-[#167C80] hover:bg-[#126568]"
-              onClick={() => {
-                setNotifyPrompt(null);
-                void submit("save", true);
-              }}
-            >
-              Notify them
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
 
       <Dialog open={cancelOpen} onOpenChange={setCancelOpen}>
         <DialogContent className="sm:max-w-md">
@@ -668,6 +678,7 @@ export function ActivityFormScreen({
                 {form.pins.map((p, i) => (
                   <li key={i}>
                     {p.label || "Unnamed point"}
+                    {i === 0 && form.locationDetail ? `, ${form.locationDetail}` : ""}
                     {i === 0 ? " (default destination)" : ""}
                   </li>
                 ))}
@@ -682,7 +693,7 @@ export function ActivityFormScreen({
               <ul className="space-y-0.5">
                 {Object.entries(preview.contact).map(([k, v]) => (
                   <li key={k}>
-                    <span className="capitalize text-[#5A6A6B]">{k}:</span> {v}
+                    <span className="capitalize text-[#5A6A6B]">{k}:</span> {Array.isArray(v) ? v.join(", ") : v}
                   </li>
                 ))}
               </ul>

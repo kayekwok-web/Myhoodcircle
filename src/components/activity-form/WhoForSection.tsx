@@ -7,6 +7,7 @@ import { Label } from "@/components/ui/label";
 import type { ActivityFormData } from "@/lib/activity-form";
 import {
   ACCESS_FACILITIES,
+  BOOKING_CONTACT_PLACEHOLDER,
   AGE_TAGS,
   FAMILY_FACILITIES,
   SENSORY_FACILITY,
@@ -272,17 +273,19 @@ export function WhoForSection({ form, set, showPrice, lockedPrice }: Props) {
                 </Chip>
               ))}
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="booking-url">Booking link (optional)</Label>
-              <Input
-                id="booking-url"
-                value={form.bookingUrl}
-                disabled={lockedPrice}
-                onChange={(e) => set("bookingUrl", e.target.value)}
-                placeholder="https://"
-                className="h-11 rounded-xl"
-              />
-            </div>
+            {form.bookingMode !== "drop_in" && (
+              <div className="space-y-2">
+                <Label htmlFor="booking-url">Booking link or contact number</Label>
+                <Input
+                  id="booking-url"
+                  value={form.bookingUrl}
+                  disabled={lockedPrice}
+                  onChange={(e) => set("bookingUrl", e.target.value)}
+                  placeholder={BOOKING_CONTACT_PLACEHOLDER}
+                  className="h-11 rounded-xl"
+                />
+              </div>
+            )}
           </fieldset>
           <p className="text-sm text-[#5A6A6B]" data-testid="price-preview">
             Shown on activity cards: <strong className="text-[#14383A]">{priceAndBookingLine(form.priceRows, form.bookingMode)}</strong>

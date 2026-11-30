@@ -72,12 +72,13 @@ export function OccurrenceManager({ form, set }: Props) {
   const occurrences = useMemo(() => {
     if (!startsAt) return [];
     const count = form.repeatCount ? Number(form.repeatCount) : null;
+    const yearEnd = defaultRecurrenceEndDate(new Date(startsAt));
     return expandSchedule({
       idPrefix: "preview",
       startsAt,
       endsAt,
       pattern: form.pattern,
-      endsOn: form.repeatUntil || (count ? null : defaultRecurrenceEndDate(new Date(startsAt))),
+      endsOn: form.repeatUntil && form.repeatUntil < yearEnd ? form.repeatUntil : yearEnd,
       count,
       skip: form.skipDates,
       changes: form.occurrenceChanges,
