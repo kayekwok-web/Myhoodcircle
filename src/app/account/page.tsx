@@ -175,6 +175,19 @@ export default function AccountPage() {
             <SavedPinsSection />
 
             <section
+              aria-label="Hidden"
+              className="space-y-3 rounded-2xl border border-[#E3EEEE] bg-white p-4"
+            >
+              <div>
+                <h2 className="font-semibold text-[#14383A]">Hidden</h2>
+                <p className="text-xs text-[#5A6A6B]">
+                  Things you&rsquo;ve hidden. Only you can see this list.
+                </p>
+              </div>
+              <HiddenList />
+            </section>
+
+            <section
               aria-label="Email"
               className="space-y-1 rounded-2xl border border-[#E3EEEE] bg-white p-4"
             >
@@ -232,19 +245,6 @@ export default function AccountPage() {
                   {passwordBusy ? "Saving…" : "Change password"}
                 </Button>
               </form>
-            </section>
-
-            <section
-              aria-label="Hidden"
-              className="space-y-3 rounded-2xl border border-[#E3EEEE] bg-white p-4"
-            >
-              <div>
-                <h2 className="font-semibold text-[#14383A]">Hidden</h2>
-                <p className="text-xs text-[#5A6A6B]">
-                  Things you&rsquo;ve hidden. Only you can see this list.
-                </p>
-              </div>
-              <HiddenList />
             </section>
 
             {message && (

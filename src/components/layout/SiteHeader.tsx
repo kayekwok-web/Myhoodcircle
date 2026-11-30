@@ -11,7 +11,6 @@ const primaryNav = [
   { href: "/", label: "Home" },
   { href: "/activities", label: "Activities" },
   { href: "/coupons", label: "Coupons" },
-  { href: "/local-buzz", label: "Local Buzz" },
 ] as const;
 
 const utilityNav = [
