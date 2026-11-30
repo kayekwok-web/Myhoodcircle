@@ -107,31 +107,23 @@ test("an item that is both own and saved shows once, as own", () => {
   assert.equal(rows[0].ownership, "own");
 });
 
-test("reuseTemplate clears the coupon link and moves dates forward by whole weeks", () => {
-  const now = new Date("2026-11-26T12:00:00Z");
+test("reuseTemplate keeps the content and dates but drops ids and the organiser", () => {
   const form = {
     ...EMPTY_ACTIVITY_FORM,
     name: "Lunch Club",
+    organiserProfileId: "profile-1",
     couponId: "coupon-1",
     repeatUntil: "2026-12-31",
+    notes: "Ramp at the side",
     startsAt: "2025-01-07T10:00:00.000Z",
     endsAt: "2025-01-07T11:30:00.000Z",
   };
-  const { form: out, shifted } = reuseTemplate(form, now);
-  assert.equal(shifted, true);
+  const { form: out } = reuseTemplate(form);
   assert.equal(out.couponId, "");
-  assert.equal(out.repeatUntil, "");
+  assert.equal(out.organiserProfileId, "");
+  assert.equal(out.repeatUntil, "2026-12-31");
   assert.equal(out.name, "Lunch Club");
-  const start = new Date(out.startsAt);
-  const end = new Date(out.endsAt);
-  assert.ok(start.getTime() > now.getTime());
-  assert.equal(start.getUTCDay(), new Date(form.startsAt).getUTCDay());
-  assert.equal(end.getTime() - start.getTime(), 90 * 60_000);
-});
-
-test("reuseTemplate with no dates leaves them empty", () => {
-  const { form, shifted } = reuseTemplate({ ...EMPTY_ACTIVITY_FORM, couponId: "c" });
-  assert.equal(shifted, false);
-  assert.equal(form.startsAt, "");
-  assert.equal(form.couponId, "");
+  assert.equal(out.notes, "Ramp at the side");
+  assert.equal(out.startsAt, form.startsAt);
+  assert.equal(out.endsAt, form.endsAt);
 });

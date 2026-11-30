@@ -1,8 +1,11 @@
-import { DEFAULT_SEND_ACCESS, isSendAccess, type SendAccess } from "@/lib/send-access";
+import { DEFAULT_SEND_ACCESS, isSendAccess } from "@/lib/send-access";
 import { createHash } from "node:crypto";
+import type { ParsedActivity } from "@/lib/activity-input";
+import { EMPTY_CONTACT, isPointType, publicContact, specialAgesFromTags, tagsFromForm, type ContactForm } from "@/lib/activity-spec";
 import { sql } from "@/lib/db";
 import { safeHttpUrl } from "@/lib/links";
 import type { ActivityFormData } from "@/lib/activity-form";
+import { publicDomain } from "@/lib/organiser-types";
 import { expandOccurrences, patternToRepeat } from "@/lib/recurrence";
 import type { Activity, Place, RecurrencePattern, UsefulLink } from "@/lib/types";
 
@@ -30,6 +33,28 @@ export type DbActivityRow = {
   recurrence_ends_on?: string | null;
   published: boolean;
   send_access?: string | null;
+  organiser_profile_id?: string | null;
+  category?: string | null;
+  notes?: string | null;
+  all_day?: boolean | null;
+  age_tags?: string[] | null;
+  wheelchair?: string | null;
+  facilities?: string[] | null;
+  price_kind?: string | null;
+  price_amount?: string | null;
+  price_from?: boolean | null;
+  booking_url?: string | null;
+  location_label?: string | null;
+  contact?: Partial<ContactForm> | null;
+  recurrence_count?: number | null;
+  recurrence_skip?: string[] | null;
+  notify_savers?: boolean | null;
+  cancelled_at?: string | null;
+  profile_kind?: string | null;
+  profile_status?: string | null;
+  profile_email?: string | null;
+  profile_show_domain?: boolean | null;
+  profile_verified_at?: string | null;
 };
 
 export type DbPinRow = {
@@ -40,6 +65,7 @@ export type DbPinRow = {
   lat: number;
   lng: number;
   sort_order: number;
+  point_type?: string | null;
 };
 
 export function slugify(name: string): string {
@@ -51,9 +77,19 @@ export function slugify(name: string): string {
   return `${base || "activity"}-${Date.now().toString(36)}`;
 }
 
+/** Activity rows plus the organiser profile that posted them. */
+const ACTIVITY_SELECT = `select a.*, p.kind as profile_kind, p.status as profile_status,
+       p.email as profile_email, p.show_domain as profile_show_domain,
+       p.verified_at as profile_verified_at
+     from user_activities a
+     left join organiser_profiles p on p.id = a.organiser_profile_id`;
+
+/** Public lists and pages never show activities of a hidden profile. */
+const PUBLIC_FILTER = `a.published = true and (a.organiser_profile_id is null or p.status = 'active')`;
+
 export async function listPublishedUserActivities(): Promise<Activity[]> {
   const rows = await sql<DbActivityRow>(
-    `select * from user_activities where published = true order by created_at desc`,
+    `${ACTIVITY_SELECT} where ${PUBLIC_FILTER} and a.cancelled_at is null order by a.created_at desc`,
   );
   const activities: Activity[] = [];
   for (const row of rows) {
@@ -62,13 +98,14 @@ export async function listPublishedUserActivities(): Promise<Activity[]> {
   return activities;
 }
 
+/** Detail page: a cancelled activity still opens (with a banner); a hidden profile's does not. */
 export async function getUserActivityBySlugOrId(
   idOrSlug: string,
   options: { includeUnpublished?: boolean } = {},
 ): Promise<Activity | undefined> {
   const rows = await sql<DbActivityRow>(
-    `select * from user_activities
-     where (id::text = $1 or slug = $1) and ($2::boolean or published = true)
+    `${ACTIVITY_SELECT}
+     where (a.id::text = $1 or a.slug = $1) and ($2::boolean or (${PUBLIC_FILTER}))
      limit 1`,
     [idOrSlug, Boolean(options.includeUnpublished)],
   );
@@ -76,17 +113,13 @@ export async function getUserActivityBySlugOrId(
   return hydrateActivity(rows[0]);
 }
 
-function sourceLinksFromUrl(url: string | null | undefined): UsefulLink[] {
+function sourceLinksFromUrl(url: string | null | undefined, bookingUrl: string | null | undefined): UsefulLink[] {
+  const links: UsefulLink[] = [];
   const safe = safeHttpUrl(url);
-  if (!safe) return [];
-  return [
-    {
-      id: "source",
-      type: "event_website",
-      label: "Source",
-      url: safe,
-    },
-  ];
+  if (safe) links.push({ id: "source", type: "event_website", label: "Source", url: safe });
+  const booking = safeHttpUrl(bookingUrl);
+  if (booking) links.push({ id: "booking", type: "booking", label: "Book", url: booking });
+  return links;
 }
 
 async function hydrateActivity(row: DbActivityRow): Promise<Activity> {
@@ -97,22 +130,35 @@ async function hydrateActivity(row: DbActivityRow): Promise<Activity> {
   const places: Place[] = pins.map((pin, index) => ({
     id: pin.id,
     name: pin.label,
-    type: "other",
+    type: isPointType(pin.point_type) ? pin.point_type : "other",
     lat: Number(pin.lat),
     lng: Number(pin.lng),
     note: pin.description || undefined,
     primary: index === 0,
   }));
 
-  const startsAt =
-    row.starts_at ?? new Date().toISOString();
-  const endsAt =
-    row.ends_at ??
-    new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString();
+  const startsAt = row.starts_at ?? new Date().toISOString();
+  const endsAt = row.ends_at ?? new Date(Date.parse(startsAt) + 2 * 60 * 60 * 1000).toISOString();
 
-  const repeats = Boolean(row.recurrence && row.starts_at && row.ends_at);
+  const repeats = Boolean(row.recurrence && row.starts_at);
   const description = row.description?.trim() || undefined;
   const priceText = row.price_text?.trim() || undefined;
+  const ageTags = row.age_tags ?? [];
+  const facilities = row.facilities ?? [];
+  const skip = row.recurrence_skip ?? [];
+  const priceKind = (row.price_kind ?? "") as "" | "free" | "paid" | "donation";
+
+  const organiser = row.organiser_profile_id
+    ? {
+        profileId: row.organiser_profile_id,
+        kind: row.profile_kind ?? "myself",
+        domain: publicDomain({
+          email: row.profile_email ?? "",
+          showDomain: Boolean(row.profile_show_domain),
+          verifiedAt: row.profile_verified_at ?? null,
+        }),
+      }
+    : undefined;
 
   return {
     id: row.id,
@@ -120,22 +166,24 @@ async function hydrateActivity(row: DbActivityRow): Promise<Activity> {
     name: row.name,
     organisationId: publicOrganisationId(row.owner_user_id),
     organisationName: row.organisation_name,
-    categoryIds: ["cat-community"],
+    categoryIds: [row.category || "cat-community"],
     keywords: row.keywords ?? [],
-    tags: [],
+    tags: tagsFromForm({ wheelchair: row.wheelchair ?? "", facilities, priceKind }),
     sendAccess: isSendAccess(row.send_access) ? row.send_access : DEFAULT_SEND_ACCESS,
     suitableForText: row.suitable_for_text ?? undefined,
     description,
     priceText,
     ageMin: row.age_min ?? undefined,
     ageMax: row.age_max ?? undefined,
+    ageSpecial: specialAgesFromTags(ageTags),
     ageRules: priceText
       ? [{ kind: "price", amount: 0, currency: "GBP", note: priceText }]
       : [],
     places,
-    links: sourceLinksFromUrl(row.source_url),
+    links: sourceLinksFromUrl(row.source_url, row.booking_url),
     recurrence: repeats ? row.recurrence ?? undefined : undefined,
     recurrenceEndsOn: repeats ? row.recurrence_ends_on ?? undefined : undefined,
+    recurrenceExceptions: repeats && skip.length > 0 ? skip : undefined,
     occurrences: repeats
       ? expandOccurrences({
           idPrefix: `occ-${row.id}`,
@@ -143,114 +191,114 @@ async function hydrateActivity(row: DbActivityRow): Promise<Activity> {
           endsAt,
           pattern: row.recurrence as RecurrencePattern,
           endsOn: row.recurrence_ends_on,
+          count: row.recurrence_count,
+          skip,
         })
-      : [
-          {
-            id: `occ-${row.id}`,
-            startsAt,
-            endsAt,
-          },
-        ],
+      : [{ id: `occ-${row.id}`, startsAt, endsAt }],
     published: row.published,
     status: row.published ? "published" : "draft",
+    organiser,
+    ageTags,
+    wheelchair: row.wheelchair || undefined,
+    facilities,
+    price: priceKind
+      ? { kind: priceKind, amount: row.price_amount || undefined, from: Boolean(row.price_from) }
+      : undefined,
+    bookingUrl: safeHttpUrl(row.booking_url) ?? undefined,
+    notes: row.notes?.trim() || undefined,
+    contact: publicContact(row.contact),
+    allDay: Boolean(row.all_day),
+    cancelledAt: row.cancelled_at ? new Date(row.cancelled_at).toISOString() : undefined,
   };
 }
 
-export async function createUserActivity(input: {
-  ownerUserId: string;
-  name: string;
+export type ActivityWrite = ParsedActivity & {
   organisationName: string;
-  keywords?: string[];
-  suitableForText?: string;
-  description?: string;
-  priceText?: string;
-  sourceUrl?: string;
-  ageMin?: number | null;
-  ageMax?: number | null;
-  startsAt?: string | null;
-  endsAt?: string | null;
-  recurrence?: RecurrencePattern | null;
-  recurrenceEndsOn?: string | null;
-  sendAccess?: SendAccess;
-  published?: boolean;
-  pins: Array<{ label: string; description?: string; lat: number; lng: number }>;
-}): Promise<Activity> {
-  const published = input.published ?? true;
-  if (published && !input.pins.length) {
-    throw new Error("Add at least one map pin.");
-  }
-  const slug = slugify(input.name);
-  const rows = await sql<DbActivityRow>(
-    `insert into user_activities
-      (slug, name, organisation_name, owner_user_id, keywords, suitable_for_text,
-       description, price_text, source_url, age_min, age_max, starts_at, ends_at,
-       recurrence, recurrence_ends_on, published, send_access)
-     values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)
-     returning *`,
-    [
-      slug,
-      input.name.trim(),
-      input.organisationName.trim(),
-      input.ownerUserId,
-      input.keywords ?? [],
-      input.suitableForText?.trim() || null,
-      input.description?.trim() || "",
-      input.priceText?.trim() || "",
-      safeHttpUrl(input.sourceUrl) ?? "",
-      input.ageMin ?? null,
-      input.ageMax ?? null,
-      input.startsAt || null,
-      input.endsAt || null,
-      input.recurrence ? JSON.stringify(input.recurrence) : null,
-      input.recurrence ? input.recurrenceEndsOn || null : null,
-      published,
-      isSendAccess(input.sendAccess) ? input.sendAccess : DEFAULT_SEND_ACCESS,
-    ],
-  );
-  const activity = rows[0];
-  let order = 0;
-  for (const pin of input.pins) {
-    await sql(
-      `insert into activity_pins (activity_id, label, description, lat, lng, sort_order)
-       values ($1,$2,$3,$4,$5,$6)`,
-      [
-        activity.id,
-        pin.label.trim() || "Pin",
-        pin.description?.trim() || "",
-        pin.lat,
-        pin.lng,
-        order++,
-      ],
-    );
-  }
-  return hydrateActivity(activity);
+  published: boolean;
+};
+
+const WRITE_COLUMNS = `name, organisation_name, organiser_profile_id, category, keywords, suitable_for_text,
+  description, notes, price_text, price_kind, price_amount, price_from, booking_url, source_url,
+  age_min, age_max, age_tags, send_access, wheelchair, facilities, starts_at, ends_at, all_day,
+  recurrence, recurrence_ends_on, recurrence_count, recurrence_skip, location_label, contact,
+  notify_savers, published`;
+
+function writeValues(input: ActivityWrite, profileId: string | null): unknown[] {
+  return [
+    input.name.trim(),
+    input.organisationName.trim(),
+    profileId,
+    input.categoryId,
+    input.keywords,
+    input.suitableForText || null,
+    input.description,
+    input.notes,
+    input.priceText,
+    input.priceKind,
+    input.priceAmount,
+    input.priceFrom,
+    input.bookingUrl,
+    safeHttpUrl(input.sourceUrl) ?? "",
+    input.ageMin,
+    input.ageMax,
+    input.ageTags,
+    isSendAccess(input.sendAccess) ? input.sendAccess : DEFAULT_SEND_ACCESS,
+    input.wheelchair,
+    input.facilities,
+    input.startsAt || null,
+    input.endsAt || null,
+    input.allDay,
+    input.recurrence ? JSON.stringify(input.recurrence) : null,
+    input.recurrence ? input.recurrenceEndsOn || null : null,
+    input.recurrence ? input.recurrenceCount : null,
+    input.recurrence ? input.recurrenceSkip : [],
+    input.locationLabel,
+    JSON.stringify(input.contact),
+    input.notifySavers,
+    input.published,
+  ];
 }
 
-async function insertPins(
-  activityId: string,
-  pins: Array<{ label: string; description?: string; lat: number; lng: number }>,
-) {
+async function insertPins(activityId: string, pins: ParsedActivity["pins"]) {
   let order = 0;
   for (const pin of pins) {
     await sql(
-      `insert into activity_pins (activity_id, label, description, lat, lng, sort_order)
-       values ($1,$2,$3,$4,$5,$6)`,
-      [
-        activityId,
-        pin.label.trim() || "Pin",
-        pin.description?.trim() || "",
-        pin.lat,
-        pin.lng,
-        order++,
-      ],
+      `insert into activity_pins (activity_id, label, description, lat, lng, sort_order, point_type)
+       values ($1,$2,$3,$4,$5,$6,$7)`,
+      [activityId, pin.label.trim() || "Point", pin.description?.trim() || "", pin.lat, pin.lng, order++, pin.type],
     );
   }
+}
+
+export async function createUserActivity(
+  input: ActivityWrite & { ownerUserId: string; organiserProfileId: string },
+): Promise<Activity> {
+  if (input.published && !input.pins.length) {
+    throw new Error("Please choose a location.");
+  }
+  const values = writeValues(input, input.organiserProfileId || null);
+  const placeholders = values.map((_, i) => `$${i + 3}`).join(",");
+  const rows = await sql<DbActivityRow>(
+    `insert into user_activities (slug, owner_user_id, ${WRITE_COLUMNS})
+     values ($1,$2,${placeholders})
+     returning *`,
+    [slugify(input.name), input.ownerUserId, ...values],
+  );
+  await insertPins(rows[0].id, input.pins);
+  return (await getUserActivityBySlugOrId(rows[0].id, { includeUnpublished: true })) as Activity;
 }
 
 export type OwnActivityRecord = {
   row: DbActivityRow;
   pins: DbPinRow[];
 };
+
+async function pinsFor(activityId: string): Promise<DbPinRow[]> {
+  return sql<DbPinRow>(
+    `select * from activity_pins where activity_id = $1 order by sort_order asc, created_at asc`,
+    [activityId],
+  );
+}
 
 /** Owner-scoped read (drafts included). Undefined unless the user owns it. */
 export async function getOwnActivityRecord(
@@ -263,26 +311,49 @@ export async function getOwnActivityRecord(
     [idOrSlug, ownerUserId],
   );
   if (!rows[0]) return undefined;
-  const pins = await sql<DbPinRow>(
-    `select * from activity_pins where activity_id = $1 order by sort_order asc, created_at asc`,
-    [rows[0].id],
-  );
-  return { row: rows[0], pins };
+  return { row: rows[0], pins: await pinsFor(rows[0].id) };
 }
 
-export async function listOwnActivities(
-  ownerUserId: string,
-): Promise<Activity[]> {
+/** Read for a co-organiser who has accepted an invitation. */
+export async function getCoOrganisedActivityRecord(
+  idOrSlug: string,
+  userId: string,
+): Promise<OwnActivityRecord | undefined> {
   const rows = await sql<DbActivityRow>(
-    `select * from user_activities where owner_user_id = $1 order by created_at desc`,
+    `select a.* from user_activities a
+     join activity_co_organisers c on c.activity_id = a.id and c.user_id = $2 and c.status = 'accepted'
+     where (a.id::text = $1 or a.slug = $1) limit 1`,
+    [idOrSlug, userId],
+  );
+  if (!rows[0]) return undefined;
+  return { row: rows[0], pins: await pinsFor(rows[0].id) };
+}
+
+function withoutDates(activity: Activity, row: DbActivityRow): Activity {
+  // A draft with no start time has no real date; don't show the placeholder one.
+  return row.starts_at ? activity : { ...activity, occurrences: [] };
+}
+
+/** The owner's activities, hidden-profile ones included (My Schedule shows them so they can be copied). */
+export async function listOwnActivities(ownerUserId: string): Promise<Activity[]> {
+  const rows = await sql<DbActivityRow>(
+    `${ACTIVITY_SELECT} where a.owner_user_id = $1 order by a.created_at desc`,
     [ownerUserId],
   );
   const out: Activity[] = [];
-  for (const row of rows) {
-    const activity = await hydrateActivity(row);
-    // A draft with no start time has no real date; don't show the placeholder one.
-    out.push(row.starts_at ? activity : { ...activity, occurrences: [] });
-  }
+  for (const row of rows) out.push(withoutDates(await hydrateActivity(row), row));
+  return out;
+}
+
+export async function listCoOrganisedActivities(userId: string): Promise<Activity[]> {
+  const rows = await sql<DbActivityRow>(
+    `${ACTIVITY_SELECT}
+     join activity_co_organisers c on c.activity_id = a.id and c.user_id = $1 and c.status = 'accepted'
+     order by a.created_at desc`,
+    [userId],
+  );
+  const out: Activity[] = [];
+  for (const row of rows) out.push(withoutDates(await hydrateActivity(row), row));
   return out;
 }
 
@@ -294,95 +365,127 @@ export async function countOwnActivities(ownerUserId: string): Promise<number> {
   return Number(rows[0]?.n ?? 0);
 }
 
-/** Updates the owner's activity and replaces its pins. Undefined if not theirs. */
+/** Owner edit: every field. Undefined if the activity is not theirs. */
 export async function updateUserActivity(
   id: string,
   ownerUserId: string,
-  input: {
-    name: string;
-    organisationName: string;
-    keywords: string[];
-    suitableForText: string;
-    description: string;
-    priceText: string;
-    sourceUrl: string;
-    ageMin: number | null;
-    ageMax: number | null;
-    startsAt: string | null;
-    endsAt: string | null;
-    recurrence: RecurrencePattern | null;
-    recurrenceEndsOn: string | null;
-    sendAccess: SendAccess;
-    published: boolean;
-    pins: Array<{ label: string; description?: string; lat: number; lng: number }>;
-  },
+  input: ActivityWrite,
 ): Promise<Activity | undefined> {
+  const values = writeValues(input, input.organiserProfileId || null);
+  const sets = WRITE_COLUMNS.split(",").map((c, i) => `${c.trim()} = $${i + 3}`).join(", ");
   const rows = await sql<DbActivityRow>(
-    `update user_activities set
-       name = $3, organisation_name = $4, keywords = $5, suitable_for_text = $6,
-       description = $7, price_text = $8, source_url = $9, age_min = $10, age_max = $11,
-       starts_at = $12, ends_at = $13, recurrence = $14, recurrence_ends_on = $15,
-       published = $16, send_access = $17
+    `update user_activities set ${sets}
      where id::text = $1 and owner_user_id = $2
      returning *`,
-    [
-      id,
-      ownerUserId,
-      input.name,
-      input.organisationName,
-      input.keywords,
-      input.suitableForText || null,
-      input.description,
-      input.priceText,
-      safeHttpUrl(input.sourceUrl) ?? "",
-      input.ageMin,
-      input.ageMax,
-      input.startsAt,
-      input.endsAt,
-      input.recurrence ? JSON.stringify(input.recurrence) : null,
-      input.recurrence ? input.recurrenceEndsOn : null,
-      input.published,
-      isSendAccess(input.sendAccess) ? input.sendAccess : DEFAULT_SEND_ACCESS,
-    ],
+    [id, ownerUserId, ...values],
   );
-  const row = rows[0];
-  if (!row) return undefined;
-  await sql(`delete from activity_pins where activity_id = $1`, [row.id]);
-  await insertPins(row.id, input.pins);
-  return hydrateActivity(row);
+  if (!rows[0]) return undefined;
+  await sql(`delete from activity_pins where activity_id = $1`, [rows[0].id]);
+  await insertPins(rows[0].id, input.pins);
+  return getUserActivityBySlugOrId(rows[0].id, { includeUnpublished: true });
 }
 
-/** Form prefill for the owner (also the template for "Reuse"). */
-export function activityFormFromRecord(
-  record: OwnActivityRecord,
-  user: { displayName: string; email: string },
-): ActivityFormData {
+/**
+ * Co-organiser edit: the SQL itself only touches content columns, so even a
+ * bug in the caller cannot change the title, price, organiser or publish state.
+ */
+export async function updateCoOrganisedActivity(
+  id: string,
+  userId: string,
+  input: ActivityWrite,
+): Promise<Activity | undefined> {
+  const rows = await sql<DbActivityRow>(
+    `update user_activities a set
+       description = $3, notes = $4, age_min = $5, age_max = $6, age_tags = $7, send_access = $8,
+       wheelchair = $9, facilities = $10, starts_at = $11, ends_at = $12, all_day = $13,
+       recurrence = $14, recurrence_ends_on = $15, recurrence_count = $16, recurrence_skip = $17,
+       location_label = $18, contact = $19, notify_savers = $20
+     where a.id::text = $1
+       and exists (select 1 from activity_co_organisers c
+                   where c.activity_id = a.id and c.user_id = $2 and c.status = 'accepted')
+     returning a.*`,
+    [
+      id,
+      userId,
+      input.description,
+      input.notes,
+      input.ageMin,
+      input.ageMax,
+      input.ageTags,
+      isSendAccess(input.sendAccess) ? input.sendAccess : DEFAULT_SEND_ACCESS,
+      input.wheelchair,
+      input.facilities,
+      input.startsAt || null,
+      input.endsAt || null,
+      input.allDay,
+      input.recurrence ? JSON.stringify(input.recurrence) : null,
+      input.recurrence ? input.recurrenceEndsOn || null : null,
+      input.recurrence ? input.recurrenceCount : null,
+      input.recurrence ? input.recurrenceSkip : [],
+      input.locationLabel,
+      JSON.stringify(input.contact),
+      input.notifySavers,
+    ],
+  );
+  if (!rows[0]) return undefined;
+  await sql(`delete from activity_pins where activity_id = $1`, [rows[0].id]);
+  await insertPins(rows[0].id, input.pins);
+  return getUserActivityBySlugOrId(rows[0].id, { includeUnpublished: true });
+}
+
+/** Marks the activity cancelled (owner or accepted co-organiser; the caller checked the role). */
+export async function cancelActivityRecord(id: string): Promise<DbActivityRow | undefined> {
+  const rows = await sql<DbActivityRow>(
+    `update user_activities set cancelled_at = now()
+     where id::text = $1 and published = true and cancelled_at is null returning *`,
+    [id],
+  );
+  return rows[0];
+}
+
+/** Form prefill for the owner or a co-organiser (also the template for "Copy"). */
+export function activityFormFromRecord(record: OwnActivityRecord): ActivityFormData {
   const { row, pins } = record;
-  const personal = user.displayName.trim() || user.email.split("@")[0] || "Neighbour";
-  const isPersonal = !row.organisation_name || row.organisation_name === personal;
   const recurrence = (row.recurrence ?? null) as RecurrencePattern | null;
+  const contact = { ...EMPTY_CONTACT, ...(row.contact ?? {}) };
   return {
-    name: row.name,
-    posterIdentity: isPersonal ? "personal" : "home_business",
-    businessName: isPersonal ? "" : row.organisation_name,
-    keywords: (row.keywords ?? []).join(", "),
-    suitableForText: row.suitable_for_text ?? "",
-    description: row.description ?? "",
-    priceText: row.price_text ?? "",
-    sourceUrl: safeHttpUrl(row.source_url) ?? "",
-    ageMin: row.age_min === null ? "" : String(row.age_min),
-    ageMax: row.age_max === null ? "" : String(row.age_max),
-    startsAt: row.starts_at ? new Date(row.starts_at).toISOString() : "",
-    endsAt: row.ends_at ? new Date(row.ends_at).toISOString() : "",
-    repeat: patternToRepeat(recurrence),
-    repeatUntil: row.recurrence_ends_on ?? "",
-    sendAccess: isSendAccess(row.send_access) ? row.send_access : DEFAULT_SEND_ACCESS,
-    couponId: "",
+    organiserProfileId: row.organiser_profile_id ?? "",
+    locationLabel: row.location_label ?? "",
     pins: pins.map((p) => ({
       label: p.label,
       description: p.description,
       lat: Number(p.lat),
       lng: Number(p.lng),
+      type: isPointType(p.point_type) ? p.point_type : "other",
     })),
+    name: row.name,
+    categoryId: row.category ?? "",
+    description: row.description ?? "",
+    startsAt: row.starts_at ? new Date(row.starts_at).toISOString() : "",
+    endsAt: row.ends_at ? new Date(row.ends_at).toISOString() : "",
+    allDay: Boolean(row.all_day),
+    repeat: patternToRepeat(recurrence),
+    repeatWeekdays: recurrence?.kind === "every" ? recurrence.weekdays ?? [] : [],
+    repeatUntil: row.recurrence_ends_on ?? "",
+    repeatCount: row.recurrence_count ? String(row.recurrence_count) : "",
+    skipDates: row.recurrence_skip ?? [],
+    ageTags: row.age_tags ?? [],
+    sendAccess: isSendAccess(row.send_access) ? row.send_access : DEFAULT_SEND_ACCESS,
+    wheelchair: row.wheelchair ?? "",
+    facilities: row.facilities ?? [],
+    priceKind: (row.price_kind ?? "") as ActivityFormData["priceKind"],
+    priceAmount: row.price_amount ?? "",
+    priceFrom: Boolean(row.price_from),
+    bookingUrl: safeHttpUrl(row.booking_url) ?? "",
+    notes: row.notes ?? "",
+    contact,
+    notifySavers: row.notify_savers ?? true,
+    couponId: "",
+    keywords: (row.keywords ?? []).join(", "),
+    suitableForText: row.suitable_for_text ?? "",
+    sourceUrl: safeHttpUrl(row.source_url) ?? "",
+    priceText: row.price_text ?? "",
+    ageMin: row.age_min === null ? "" : String(row.age_min),
+    ageMax: row.age_max === null ? "" : String(row.age_max),
   };
 }

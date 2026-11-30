@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { MAX_ACTIVITIES_PER_USER, parseActivityBody, type ActivityBody } from "@/lib/activity-input";
+import { resolvePostingProfile } from "@/lib/activity-service";
 import { requireSignedInUser } from "@/lib/auth";
 import { attachCouponToActivity, ownCouponIsFree } from "@/lib/coupon-links";
 import { requireCursorEmailMatch, requireCursorPerson } from "@/lib/cursor-viewer";
@@ -46,11 +47,22 @@ export async function POST(request: Request) {
     const body = (await request.json()) as ActivityBody;
     const draft = body.draft === true;
 
-    const parsed = parseActivityBody(body, user, { draft });
+    const parsed = parseActivityBody(body, { draft });
     if (!parsed.ok) {
       return NextResponse.json({ error: parsed.error }, { status: 400 });
     }
     const input = parsed.value;
+
+    const posting = await resolvePostingProfile(user, input.organiserProfileId);
+    if (!posting.ok) {
+      return NextResponse.json({ error: posting.error }, { status: 400 });
+    }
+    if (posting.profile.status === "hidden") {
+      return NextResponse.json(
+        { error: `Please verify ${posting.profile.organiserName} before posting as it.` },
+        { status: 400 },
+      );
+    }
 
     if ((await countOwnActivities(user.id)) >= MAX_ACTIVITIES_PER_USER) {
       return NextResponse.json(
@@ -69,6 +81,8 @@ export async function POST(request: Request) {
     const activity = await createUserActivity({
       ownerUserId: user.id,
       ...input,
+      organiserProfileId: posting.profile.id,
+      organisationName: posting.profile.organiserName,
       published: !draft,
     });
 

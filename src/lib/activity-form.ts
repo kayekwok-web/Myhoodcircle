@@ -1,55 +1,88 @@
-import type { SendAccess } from "@/lib/send-access";
-import type { RepeatOption } from "@/lib/recurrence";
-
-export type PosterIdentityKind = "personal" | "home_business" | "company";
+import { EMPTY_CONTACT, type ContactForm, type PriceKind } from "./activity-spec.ts";
+import type { RepeatOption } from "./recurrence.ts";
+import type { SendAccess } from "./send-access.ts";
+import type { PlaceType } from "./types.ts";
 
 export type FormPin = {
   label: string;
   description: string;
   lat: number;
   lng: number;
+  type: PlaceType;
 };
 
-/** Everything the activity form edits. Never holds ids of other records. */
+/** Everything the activity form edits. Never holds ids of other records, except the organiser profile. */
 export type ActivityFormData = {
+  /** "" means the account's own "Myself" profile. */
+  organiserProfileId: string;
+  locationLabel: string;
+  pins: FormPin[];
   name: string;
-  posterIdentity: PosterIdentityKind;
-  businessName: string;
-  keywords: string;
-  suitableForText: string;
+  categoryId: string;
   description: string;
-  priceText: string;
-  sourceUrl: string;
-  ageMin: string;
-  ageMax: string;
   /** ISO timestamps, or "" */
   startsAt: string;
   endsAt: string;
+  allDay: boolean;
   repeat: RepeatOption;
+  repeatWeekdays: number[];
   repeatUntil: string;
+  repeatCount: string;
+  skipDates: string[];
+  ageTags: string[];
   sendAccess: SendAccess;
+  wheelchair: string;
+  facilities: string[];
+  priceKind: PriceKind | "";
+  priceAmount: string;
+  priceFrom: boolean;
+  bookingUrl: string;
+  notes: string;
+  contact: ContactForm;
+  notifySavers: boolean;
   couponId: string;
-  pins: FormPin[];
+  /** Carried through unedited from activities made before this form. */
+  keywords: string;
+  suitableForText: string;
+  sourceUrl: string;
+  priceText: string;
+  ageMin: string;
+  ageMax: string;
 };
 
 export const EMPTY_ACTIVITY_FORM: ActivityFormData = {
+  organiserProfileId: "",
+  locationLabel: "",
+  pins: [],
   name: "",
-  posterIdentity: "personal",
-  businessName: "",
-  keywords: "",
-  suitableForText: "",
+  categoryId: "",
   description: "",
-  priceText: "",
-  sourceUrl: "",
-  ageMin: "",
-  ageMax: "",
   startsAt: "",
   endsAt: "",
+  allDay: false,
   repeat: "none",
+  repeatWeekdays: [],
   repeatUntil: "",
+  repeatCount: "",
+  skipDates: [],
+  ageTags: [],
   sendAccess: "none",
+  wheelchair: "",
+  facilities: [],
+  priceKind: "",
+  priceAmount: "",
+  priceFrom: false,
+  bookingUrl: "",
+  notes: "",
+  contact: { ...EMPTY_CONTACT },
+  notifySavers: true,
   couponId: "",
-  pins: [],
+  keywords: "",
+  suitableForText: "",
+  sourceUrl: "",
+  priceText: "",
+  ageMin: "",
+  ageMax: "",
 };
 
 export type CouponFormData = {
@@ -77,50 +110,67 @@ export function isoToLocalInput(iso: string): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
-const WEEK_DAYS = 7;
+/**
+ * Template for "Copy": every content field is carried over, dates included
+ * (the organiser edits them in the form). Nothing that identifies the old
+ * record is carried: no id, no slug, no coupon link, no co-organisers.
+ * `organiserProfileId` is cleared so the copier picks their own "Posting as".
+ */
+export function reuseTemplate(form: ActivityFormData): { form: ActivityFormData } {
+  return {
+    form: {
+      ...form,
+      organiserProfileId: "",
+      couponId: "",
+      pins: form.pins.map((p) => ({ ...p })),
+      contact: { ...form.contact },
+      repeatWeekdays: [...form.repeatWeekdays],
+      skipDates: [...form.skipDates],
+      ageTags: [...form.ageTags],
+      facilities: [...form.facilities],
+    },
+  };
+}
+
+/** Request body for POST/PATCH /api/activities from the form's state. */
+export type ActivityRequestBody = ReturnType<typeof activityFormToBody>;
+
+/** Body fields a co-organiser may change. Everything else keeps the owner's value. */
+const CO_ORGANISER_FIELDS = [
+  "description",
+  "startsAt",
+  "endsAt",
+  "allDay",
+  "repeat",
+  "repeatWeekdays",
+  "repeatUntil",
+  "repeatCount",
+  "skipDates",
+  "locationLabel",
+  "pins",
+  "ageTags",
+  "sendAccess",
+  "wheelchair",
+  "facilities",
+  "notes",
+  "contact",
+  "notifySavers",
+] as const satisfies ReadonlyArray<keyof ActivityRequestBody>;
 
 /**
- * Template for "Reuse": same details, but dates moved forward by whole weeks
- * so the weekday and time stay the same and the start is tomorrow or later.
- * Nothing that identifies the old record (id, slug, coupon link) is carried.
+ * Applies a co-organiser's request to the stored activity: only content fields
+ * are taken from `incoming`. Title, category, price, booking, organiser profile
+ * and coupon link stay as the owner set them, and the publish state is unchanged.
  */
-export function reuseTemplate(
-  form: ActivityFormData,
-  now: Date = new Date(),
-): { form: ActivityFormData; shifted: boolean } {
-  const base: ActivityFormData = {
-    ...form,
-    couponId: "",
-    repeatUntil: "",
-    pins: form.pins.map((p) => ({ ...p })),
-  };
-  if (!form.startsAt) return { form: { ...base, startsAt: "", endsAt: "" }, shifted: false };
-
-  const start = new Date(form.startsAt);
-  if (Number.isNaN(start.getTime())) {
-    return { form: { ...base, startsAt: "", endsAt: "" }, shifted: false };
+export function applyCoOrganiserEdit(
+  existing: ActivityRequestBody,
+  incoming: Partial<ActivityRequestBody>,
+): ActivityRequestBody {
+  const merged: Record<string, unknown> = { ...existing };
+  for (const key of CO_ORGANISER_FIELDS) {
+    if (key in incoming) merged[key] = incoming[key];
   }
-  const earliest = new Date(now);
-  earliest.setDate(earliest.getDate() + 1);
-  earliest.setHours(0, 0, 0, 0);
-
-  let weeks = 0;
-  const probe = new Date(start);
-  while (probe < earliest && weeks < 520) {
-    probe.setDate(probe.getDate() + WEEK_DAYS);
-    weeks += 1;
-  }
-  const move = (iso: string) => {
-    if (!iso) return "";
-    const d = new Date(iso);
-    if (Number.isNaN(d.getTime())) return "";
-    d.setDate(d.getDate() + weeks * WEEK_DAYS);
-    return d.toISOString();
-  };
-  return {
-    form: { ...base, startsAt: move(form.startsAt), endsAt: move(form.endsAt) },
-    shifted: true,
-  };
+  return merged as ActivityRequestBody;
 }
 
 /** Request body for POST/PATCH /api/activities from the form's state. */
@@ -129,29 +179,44 @@ export function activityFormToBody(
   options: { draft: boolean; includeCoupon: boolean },
 ) {
   return {
+    organiserProfileId: form.organiserProfileId || undefined,
     name: form.name,
-    posterIdentity: form.posterIdentity,
-    businessName:
-      form.posterIdentity === "personal" ? undefined : form.businessName.trim(),
-    keywords: form.keywords.split(",").map((k) => k.trim()).filter(Boolean),
-    suitableForText: form.suitableForText || undefined,
+    categoryId: form.categoryId || undefined,
     description: form.description || undefined,
-    priceText: form.priceText || undefined,
-    sourceUrl: form.sourceUrl.trim() || undefined,
-    ageMin: form.ageMin === "" ? null : Number(form.ageMin),
-    ageMax: form.ageMax === "" ? null : Number(form.ageMax),
+    notes: form.notes || undefined,
+    locationLabel: form.locationLabel || undefined,
     startsAt: form.startsAt || null,
     endsAt: form.endsAt || null,
+    allDay: form.allDay,
     repeat: form.repeat,
+    repeatWeekdays: form.repeatWeekdays,
     repeatUntil: form.repeatUntil || undefined,
+    repeatCount: form.repeatCount === "" ? null : Number(form.repeatCount),
+    skipDates: form.skipDates,
+    ageTags: form.ageTags,
     sendAccess: form.sendAccess,
+    wheelchair: form.wheelchair,
+    facilities: form.facilities,
+    priceKind: form.priceKind,
+    priceAmount: form.priceAmount,
+    priceFrom: form.priceFrom,
+    bookingUrl: form.bookingUrl.trim() || undefined,
+    contact: form.contact,
+    notifySavers: form.notifySavers,
     couponId: options.includeCoupon ? form.couponId || undefined : undefined,
     draft: options.draft,
+    keywords: form.keywords.split(",").map((k) => k.trim()).filter(Boolean),
+    suitableForText: form.suitableForText || undefined,
+    sourceUrl: form.sourceUrl.trim() || undefined,
+    priceText: form.priceKind ? undefined : form.priceText || undefined,
+    ageMin: form.ageMin === "" ? null : Number(form.ageMin),
+    ageMax: form.ageMax === "" ? null : Number(form.ageMax),
     pins: form.pins.map((p) => ({
       label: p.label,
       description: p.description,
       lat: p.lat,
       lng: p.lng,
+      type: p.type,
     })),
   };
 }

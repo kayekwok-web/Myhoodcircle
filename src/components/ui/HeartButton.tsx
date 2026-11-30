@@ -19,7 +19,9 @@ export function HeartButton({
   const toggle = useFavourites((s) => s.toggle);
 
   useEffect(() => {
-    void useFavourites.persist.rehydrate();
+    void Promise.resolve(useFavourites.persist.rehydrate()).then(() =>
+      useFavourites.getState().syncWithAccount(),
+    );
   }, []);
 
   if (variant === "card") {

@@ -14,8 +14,6 @@ alter table user_activities
   add column if not exists price_from boolean not null default false,
   add column if not exists booking_url text not null default '',
   add column if not exists location_label text not null default '',
-  add column if not exists location_lat double precision,
-  add column if not exists location_lng double precision,
   add column if not exists contact jsonb not null default '{}',
   add column if not exists recurrence_count int,
   add column if not exists recurrence_skip text[] not null default '{}',

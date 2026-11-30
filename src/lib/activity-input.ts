@@ -1,65 +1,118 @@
-import { DEFAULT_SEND_ACCESS, isSendAccess, type SendAccess } from "@/lib/send-access";
-import "server-only";
-import { safeHttpUrl } from "@/lib/links";
-import { isValidCoords } from "@/lib/places";
 import {
-  isRepeatOption,
-  repeatToPattern,
-  resolveRepeatInput,
-} from "@/lib/recurrence";
-import type { PosterIdentityKind } from "@/lib/activity-form";
-import type { RecurrencePattern } from "@/lib/types";
+  AGE_TAGS,
+  MAX_DESCRIPTION,
+  MAX_TITLE,
+  VALIDATION,
+  ageRangeFromTags,
+  isAgeTag,
+  isFacility,
+  isPointType,
+  isPriceKind,
+  isWheelchair,
+  priceLabel,
+  type ContactForm,
+  type PriceKind,
+} from "./activity-spec.ts";
+import { safeHttpUrl } from "./links.ts";
+import { isRepeatOption, repeatToPattern, resolveRepeatInput, normaliseWeekdays } from "./recurrence.ts";
+import { DEFAULT_SEND_ACCESS, isSendAccess, type SendAccess } from "./send-access.ts";
+import type { PlaceType, RecurrencePattern } from "./types.ts";
+import { isValidEmail, normaliseEmail } from "./webmail.ts";
 
 export const MAX_ACTIVITIES_PER_USER = 20;
-const MAX_PINS = 40;
-const MAX_NAME = 160;
 const MAX_KEYWORDS = 24;
 const MAX_KEYWORD_LEN = 48;
 const MAX_SUITABLE = 280;
-const MAX_DESCRIPTION = 2000;
-const MAX_PRICE = 120;
+const MAX_PRICE_TEXT = 120;
+const MAX_PRICE_AMOUNT = 40;
+const MAX_NOTES = 2000;
 const MAX_PIN_LABEL = 120;
-const MAX_PIN_DESC = 400;
-const MAX_BUSINESS = 120;
+const MAX_PIN_NOTE = 400;
+const MAX_LOCATION_LABEL = 240;
+const MAX_CONTACT_FIELD = 200;
+
+export const CATEGORY_IDS = [
+  "cat-sport",
+  "cat-music",
+  "cat-arts",
+  "cat-markets",
+  "cat-family",
+  "cat-nature",
+  "cat-community",
+  "cat-food",
+  "cat-education",
+  "cat-other",
+] as const;
 
 export type ActivityBody = {
+  organiserProfileId?: string;
   name?: string;
-  posterIdentity?: PosterIdentityKind;
-  businessName?: string;
-  keywords?: string[];
-  suitableForText?: string;
+  categoryId?: string;
   description?: string;
-  priceText?: string;
-  sourceUrl?: string;
-  ageMin?: number | string | null;
-  ageMax?: number | string | null;
+  notes?: string;
+  locationLabel?: string;
+  pins?: Array<{ label?: string; description?: string; lat: number; lng: number; type?: string }>;
   startsAt?: string | null;
   endsAt?: string | null;
+  allDay?: boolean;
   repeat?: string;
+  repeatWeekdays?: number[];
   repeatUntil?: string;
-  couponId?: string;
+  repeatCount?: number | string | null;
+  skipDates?: string[];
+  ageTags?: string[];
   sendAccess?: string;
+  wheelchair?: string;
+  facilities?: string[];
+  priceKind?: string;
+  priceAmount?: string;
+  priceFrom?: boolean;
+  bookingUrl?: string;
+  contact?: Partial<ContactForm>;
+  notifySavers?: boolean;
+  couponId?: string;
   draft?: boolean;
-  pins?: Array<{ label?: string; description?: string; lat: number; lng: number }>;
+  /** Carried through from activities made before the richer form; not shown in it. */
+  keywords?: string[];
+  suitableForText?: string;
+  sourceUrl?: string;
+  priceText?: string;
+  ageMin?: number | string | null;
+  ageMax?: number | string | null;
 };
 
 export type ParsedActivity = {
+  organiserProfileId: string;
   name: string;
-  organisationName: string;
-  keywords: string[];
-  suitableForText: string;
+  categoryId: string;
   description: string;
-  priceText: string;
-  sourceUrl: string;
-  ageMin: number | null;
-  ageMax: number | null;
+  notes: string;
+  locationLabel: string;
+  pins: Array<{ label: string; description: string; lat: number; lng: number; type: PlaceType }>;
   startsAt: string | null;
   endsAt: string | null;
+  allDay: boolean;
   recurrence: RecurrencePattern | null;
   recurrenceEndsOn: string | null;
-  couponId: string;
+  recurrenceCount: number | null;
+  recurrenceSkip: string[];
+  ageTags: string[];
+  ageMin: number | null;
+  ageMax: number | null;
   sendAccess: SendAccess;
-  pins: Array<{ label: string; description: string; lat: number; lng: number }>;
+  wheelchair: string;
+  facilities: string[];
+  priceKind: PriceKind | "";
+  priceAmount: string;
+  priceFrom: boolean;
+  priceText: string;
+  bookingUrl: string;
+  contact: ContactForm;
+  notifySavers: boolean;
+  couponId: string;
+  keywords: string[];
+  suitableForText: string;
+  sourceUrl: string;
 };
 
 type Result = { ok: true; value: ParsedActivity } | { ok: false; error: string };
@@ -77,162 +130,232 @@ function isoOrNull(value: string | null | undefined): string | null | "bad" {
   return Number.isFinite(t) ? new Date(t).toISOString() : "bad";
 }
 
-/**
- * One validator for create, edit, draft-save and publish. Drafts relax only
- * the "complete" rules (name, pin, repeat dates); every length cap, URL
- * scheme check and coordinate check applies to drafts too.
- */
-export function parseActivityBody(
-  body: ActivityBody,
-  user: { displayName: string; email: string },
-  options: { draft: boolean },
-): Result {
-  const draft = options.draft;
-  const name = (body.name ?? "").trim();
-  if (name.length > MAX_NAME) return { ok: false, error: "Activity name is too long." };
-  if (!draft && !name) return { ok: false, error: "Activity name is required." };
+function validCoords(lat: number, lng: number): boolean {
+  return Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180;
+}
 
-  const pinsIn = body.pins ?? [];
-  if (!draft && pinsIn.length === 0) {
-    return { ok: false, error: "Add at least one map pin." };
+function webLink(raw: string): string | null {
+  const text = raw.trim();
+  if (!text) return "";
+  const withScheme = /^[a-z][a-z0-9+.-]*:/i.test(text) ? text : `https://${text}`;
+  return safeHttpUrl(withScheme);
+}
+
+function parseContact(input: ActivityBody["contact"]): { ok: true; value: ContactForm } | { ok: false; error: string } {
+  const c = input ?? {};
+  const text = (v: unknown) => (typeof v === "string" ? v.trim() : "");
+  const name = text(c.name);
+  const email = text(c.email);
+  const phone = text(c.phone);
+  const website = text(c.website);
+  for (const v of [name, email, phone, website]) {
+    if (v.length > MAX_CONTACT_FIELD) return { ok: false, error: "A contact detail is too long." };
   }
-  if (pinsIn.length > MAX_PINS) {
-    return { ok: false, error: `At most ${MAX_PINS} pins per activity.` };
+  if (email && !isValidEmail(email)) return { ok: false, error: "The contact email does not look right." };
+  let site = "";
+  if (website) {
+    const safe = webLink(website);
+    if (!safe) return { ok: false, error: "The contact website must be a web address." };
+    site = safe;
   }
+  return {
+    ok: true,
+    value: {
+      name,
+      email: email ? normaliseEmail(email) : "",
+      phone,
+      website: site,
+      hideName: Boolean(c.hideName),
+      hideEmail: c.hideEmail === undefined ? true : Boolean(c.hideEmail),
+      hidePhone: Boolean(c.hidePhone),
+      hideWebsite: Boolean(c.hideWebsite),
+    },
+  };
+}
+
+/**
+ * One validator for create, edit, draft-save and publish. Drafts relax only the
+ * "complete" rules (title, location, start time); every length, URL and
+ * coordinate check applies to drafts too. Everything else is optional.
+ */
+export function parseActivityBody(body: ActivityBody, options: { draft: boolean }): Result {
+  const draft = options.draft;
+
+  const name = (body.name ?? "").trim();
+  if (name.length > MAX_TITLE) return { ok: false, error: `The title can be at most ${MAX_TITLE} characters.` };
+  if (!draft && !name) return { ok: false, error: VALIDATION.title };
+
+  const pinsIn = Array.isArray(body.pins) ? body.pins : [];
+  if (!draft && pinsIn.length === 0) return { ok: false, error: VALIDATION.location };
   const pins: ParsedActivity["pins"] = [];
-  for (const pin of pinsIn) {
+  for (const [index, pin] of pinsIn.entries()) {
     const lat = Number(pin.lat);
     const lng = Number(pin.lng);
-    if (!isValidCoords(lat, lng)) {
-      return { ok: false, error: "Each pin needs valid map coordinates." };
+    if (!validCoords(lat, lng)) return { ok: false, error: "Each point needs a place on the map." };
+    const label = (pin.label ?? "").trim().slice(0, MAX_PIN_LABEL);
+    if (!label && !draft) {
+      return { ok: false, error: `Please name map point ${index + 1}.` };
     }
     pins.push({
-      label: (pin.label ?? "").trim().slice(0, MAX_PIN_LABEL) || "Pin",
-      description: (pin.description ?? "").trim().slice(0, MAX_PIN_DESC),
+      label: label || "Point",
+      description: (pin.description ?? "").trim().slice(0, MAX_PIN_NOTE),
       lat,
       lng,
+      type: isPointType(pin.type) ? pin.type : "other",
     });
   }
 
-  if (body.sendAccess !== undefined && !isSendAccess(body.sendAccess)) {
-    return { ok: false, error: "Choose a valid SEND option." };
-  }
-  const sendAccess: SendAccess = isSendAccess(body.sendAccess)
-    ? body.sendAccess
-    : DEFAULT_SEND_ACCESS;
+  const locationLabel = (body.locationLabel ?? "").trim();
+  if (locationLabel.length > MAX_LOCATION_LABEL) return { ok: false, error: "The place name is too long." };
 
-  const keywordsIn = body.keywords ?? [];
-  if (!Array.isArray(keywordsIn) || keywordsIn.length > MAX_KEYWORDS) {
-    return { ok: false, error: "Too many keywords." };
+  const categoryId = (body.categoryId ?? "").trim();
+  if (categoryId && !(CATEGORY_IDS as readonly string[]).includes(categoryId)) {
+    return { ok: false, error: "Choose one of the listed categories." };
   }
-  const keywords = keywordsIn
-    .map((k) => String(k).trim().slice(0, MAX_KEYWORD_LEN))
-    .filter(Boolean);
 
-  const suitableForText = (body.suitableForText ?? "").trim();
-  if (suitableForText.length > MAX_SUITABLE) {
-    return { ok: false, error: "Suitable-for text is too long." };
-  }
   const description = (body.description ?? "").trim();
   if (description.length > MAX_DESCRIPTION) {
-    return { ok: false, error: "Description is too long." };
+    return { ok: false, error: `The description can be at most ${MAX_DESCRIPTION} characters.` };
   }
-  const priceText = (body.priceText ?? "").trim();
-  if (priceText.length > MAX_PRICE) return { ok: false, error: "Price text is too long." };
+  const notes = (body.notes ?? "").trim();
+  if (notes.length > MAX_NOTES) return { ok: false, error: "The additional notes are too long." };
 
-  const kind: PosterIdentityKind =
-    body.posterIdentity === "home_business" || body.posterIdentity === "company"
-      ? body.posterIdentity
-      : "personal";
-  const personal =
-    user.displayName.trim() || user.email.split("@")[0] || "Neighbour";
-  let organisationName = personal;
-  if (kind !== "personal") {
-    const business = (body.businessName ?? "").trim();
-    if (business.length > MAX_BUSINESS) {
-      return { ok: false, error: "Business name is too long." };
+  const tagsIn = Array.isArray(body.ageTags) ? body.ageTags : [];
+  if (tagsIn.some((t) => !isAgeTag(t))) return { ok: false, error: "Choose ages from the list." };
+  const ageTags = AGE_TAGS.map((t) => t.id as string).filter((id) => tagsIn.includes(id));
+
+  let ageMin: number | null;
+  let ageMax: number | null;
+  if (ageTags.length > 0) {
+    ({ min: ageMin, max: ageMax } = ageRangeFromTags(ageTags));
+  } else {
+    const a = age(body.ageMin);
+    const b = age(body.ageMax);
+    if (a === "bad" || b === "bad") return { ok: false, error: "Ages must be whole numbers from 0 to 120." };
+    if (a !== null && b !== null && b < a) {
+      return { ok: false, error: "Maximum age must not be below minimum age." };
     }
-    if (!business && !draft) {
-      return { ok: false, error: "Enter a business name for this identity." };
-    }
-    organisationName = business || personal;
+    ageMin = a;
+    ageMax = b;
   }
 
+  if (body.sendAccess !== undefined && !isSendAccess(body.sendAccess)) {
+    return { ok: false, error: "Choose a valid SEN option." };
+  }
+  const sendAccess: SendAccess = isSendAccess(body.sendAccess) ? body.sendAccess : DEFAULT_SEND_ACCESS;
+
+  const wheelchair = body.wheelchair ?? "";
+  if (!isWheelchair(wheelchair)) return { ok: false, error: "Choose a valid wheelchair access option." };
+
+  const facilitiesIn = Array.isArray(body.facilities) ? body.facilities : [];
+  if (facilitiesIn.some((f) => !isFacility(f))) return { ok: false, error: "Choose facilities from the list." };
+  const facilities = [...new Set(facilitiesIn)] as string[];
+
+  const priceKindIn = body.priceKind ?? "";
+  if (priceKindIn !== "" && !isPriceKind(priceKindIn)) return { ok: false, error: "Choose a valid price option." };
+  const priceKind = priceKindIn as PriceKind | "";
+  const priceAmount = priceKind === "paid" ? (body.priceAmount ?? "").trim() : "";
+  if (priceAmount.length > MAX_PRICE_AMOUNT) return { ok: false, error: "The price is too long." };
+  const priceFrom = priceKind === "paid" && Boolean(body.priceFrom);
+  const legacyPrice = (body.priceText ?? "").trim();
+  if (legacyPrice.length > MAX_PRICE_TEXT) return { ok: false, error: "Price text is too long." };
+  const priceText = priceKind ? priceLabel({ kind: priceKind, amount: priceAmount, from: priceFrom }) : legacyPrice;
+
+  const bookingRaw = (body.bookingUrl ?? "").trim();
+  let bookingUrl = "";
+  if (bookingRaw) {
+    const safe = webLink(bookingRaw);
+    if (!safe) return { ok: false, error: "The booking link must be a web address." };
+    bookingUrl = safe;
+  }
+
+  const contact = parseContact(body.contact);
+  if (!contact.ok) return contact;
+
+  const keywordsIn = body.keywords ?? [];
+  if (!Array.isArray(keywordsIn) || keywordsIn.length > MAX_KEYWORDS) return { ok: false, error: "Too many keywords." };
+  const keywords = keywordsIn.map((k) => String(k).trim().slice(0, MAX_KEYWORD_LEN)).filter(Boolean);
+  const suitableForText = (body.suitableForText ?? "").trim();
+  if (suitableForText.length > MAX_SUITABLE) return { ok: false, error: "Suitable-for text is too long." };
   const rawUrl = (body.sourceUrl ?? "").trim();
   let sourceUrl = "";
   if (rawUrl) {
     const safe = safeHttpUrl(rawUrl);
-    if (!safe) {
-      return { ok: false, error: "The link must start with http:// or https://." };
-    }
+    if (!safe) return { ok: false, error: "The link must start with http:// or https://." };
     sourceUrl = safe;
-  }
-
-  const ageMin = age(body.ageMin);
-  const ageMax = age(body.ageMax);
-  if (ageMin === "bad" || ageMax === "bad") {
-    return { ok: false, error: "Ages must be whole numbers from 0 to 120." };
-  }
-  if (ageMin !== null && ageMax !== null && ageMax < ageMin) {
-    return { ok: false, error: "Maximum age must not be below minimum age." };
   }
 
   const startsAt = isoOrNull(body.startsAt);
   const endsAt = isoOrNull(body.endsAt);
-  if (startsAt === "bad" || endsAt === "bad") {
-    return { ok: false, error: "Enter valid start and end times." };
-  }
-  if (startsAt && endsAt && Date.parse(endsAt) < Date.parse(startsAt)) {
-    return { ok: false, error: "End time must be after the start time." };
+  if (startsAt === "bad" || endsAt === "bad") return { ok: false, error: "Enter valid start and end times." };
+  if (!draft && !startsAt) return { ok: false, error: "Please choose a start date and time." };
+  if (startsAt && endsAt && Date.parse(endsAt) <= Date.parse(startsAt)) {
+    return { ok: false, error: VALIDATION.endBeforeStart };
   }
 
   let recurrence: RecurrencePattern | null = null;
   let recurrenceEndsOn: string | null = null;
-  const repeatChosen = isRepeatOption(body.repeat) ? body.repeat : "none";
-  if (draft && (!startsAt || !endsAt)) {
-    recurrence = repeatToPattern(repeatChosen);
-    const until = (body.repeatUntil ?? "").trim();
-    recurrenceEndsOn = recurrence && /^\d{4}-\d{2}-\d{2}$/.test(until) ? until : null;
+  let recurrenceCount: number | null = null;
+  let recurrenceSkip: string[] = [];
+  if (!startsAt) {
+    const chosen = isRepeatOption(body.repeat) ? body.repeat : "none";
+    recurrence = repeatToPattern(chosen, normaliseWeekdays(body.repeatWeekdays ?? []));
   } else {
     const rule = resolveRepeatInput({
       repeat: body.repeat,
       repeatUntil: body.repeatUntil,
+      repeatCount: body.repeatCount,
+      repeatWeekdays: body.repeatWeekdays,
+      skipDates: body.skipDates,
       startsAt,
       endsAt,
     });
     if (!rule.ok) return { ok: false, error: rule.error };
     recurrence = rule.pattern;
     recurrenceEndsOn = rule.endsOn;
+    recurrenceCount = rule.count;
+    recurrenceSkip = rule.skip;
   }
 
   if (draft) {
-    const hasContent = Boolean(
-      name || description || suitableForText || sourceUrl || keywords.length || pins.length,
-    );
-    if (!hasContent) {
-      return { ok: false, error: "Add something before saving a draft." };
-    }
+    const hasContent = Boolean(name || description || notes || pins.length || locationLabel || sourceUrl);
+    if (!hasContent) return { ok: false, error: "Add something before saving a draft." };
   }
 
   return {
     ok: true,
     value: {
+      organiserProfileId: (body.organiserProfileId ?? "").trim(),
       name,
-      organisationName,
-      keywords,
-      suitableForText,
+      categoryId,
       description,
-      priceText,
-      sourceUrl,
-      ageMin,
-      ageMax,
+      notes,
+      locationLabel,
+      pins,
       startsAt,
       endsAt,
+      allDay: Boolean(body.allDay),
       recurrence,
       recurrenceEndsOn,
-      couponId: (body.couponId ?? "").trim(),
+      recurrenceCount,
+      recurrenceSkip,
+      ageTags,
+      ageMin,
+      ageMax,
       sendAccess,
-      pins,
+      wheelchair,
+      facilities,
+      priceKind,
+      priceAmount,
+      priceFrom,
+      priceText,
+      bookingUrl,
+      contact: contact.value,
+      notifySavers: body.notifySavers === undefined ? true : Boolean(body.notifySavers),
+      couponId: (body.couponId ?? "").trim(),
+      keywords,
+      suitableForText,
+      sourceUrl,
     },
   };
 }
