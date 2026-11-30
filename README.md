@@ -14,7 +14,7 @@ MHC is not a social network, booking platform, or navigation app. Organiser sour
 - **PWA** — installable; an optional dismissible guide shows the right Add-to-Home-Screen steps for iPhone/iPad Safari, Android and desktop browsers
 - Share and Directions on activity cards; maps via Leaflet + OpenStreetMap
 
-Awards and voting (including the Christmas award), likes/Saved, notifications, reports, promo banners and surprise coupons are removed from the app for launch. Their database tables from earlier migrations are left in place and unused.
+Awards and voting (including the Christmas award), reports, promo banners and surprise coupons are removed from the app for launch; their database tables are left in place and unused. Saved hearts and in-app notifications are back, scoped to activities posted by people (see "Organiser profiles" and "Saved activities and notifications" below).
 
 ## Run locally
 
@@ -43,13 +43,47 @@ cp .env.example .env.local
 ## Drafts, My schedule and safety
 
 - Activities and coupons can be saved as drafts. Drafts never appear in public lists, and a draft's page returns 404 except for an authorised tester.
-- `/account/schedule` (My schedule) shows Drafts, Upcoming and Past (grouped by year). Past own activities have a Reuse button that opens a prefilled create form with dates moved forward and no coupon link.
+- `/account/schedule` (My schedule) shows Drafts, Upcoming and Past (grouped by year). Own and co-organised activities, and own coupons, have a Copy button that opens a prefilled create form (content only: no coupon link, no co-organisers, and for coupons no payment). Copies keep the original dates, so check them before saving.
 - User-supplied links must be `http://` or `https://`. They are checked on write and again when rendered.
 - Tester access: with `MHC_TESTER_SECRET` unset, production builds deny the simulated viewer and all draft access. A tester sends the secret in the `x-mhc-tester` header and their email must be in `MHC_TESTER_EMAILS`. Never enabled on a hosted app.
 
 ```bash
 npm test   # node --test, no extra dependencies
 ```
+
+## Organiser profiles
+
+- Every account has a built-in **Myself** profile (short form: no price, booking link, co-organisers or detailed contact; a safety reminder is shown). Up to 10 more profiles can be added (government, business, charity, community group, performer). Each needs an email verified with a 6-digit code.
+- A profile may show "✓ @domain" next to its name. Free webmail domains default to off.
+- Activities and coupons keep a link to the profile they were posted as. The create form's **Posting as** row picks the profile; it fills in the contact details and offers "Use <organiser>'s address".
+- Deleting a profile moves its activities back to drafts and pauses its coupons (`paused_at`). There is no payment system yet, so coupons also carry `payment_required`.
+
+### Yearly verification campaign
+
+Every year profiles are asked to confirm their organiser still works there. All numbers are configuration (`src/lib/campaign-config.ts`, `MHC_CAMPAIGN_*`): the campaign opens on 1 Dec by default, a first email goes to profiles last verified 6+ months ago, one reminder follows after 14 days, and a profile still unverified 14 days after that is hidden (not before 1 Jan). Hidden profiles and their activities and coupons disappear from public lists; their owner sees a blocking **Please verify** dialog with three buttons (send a verification link, use a different email, I no longer work here), and any co-organisers get one notice email per batch. Nothing depends on a single run finishing on a fixed date: each run does a bounded batch and the next picks up where it stopped.
+
+Emails are only ever queued inside request handlers; the worker sends them. Schedule it externally:
+
+```bash
+# every 5 minutes: send due emails
+curl -fsS -X POST -H "Authorization: Bearer $MHC_JOB_SECRET" https://<host>/api/jobs/mail
+# hourly: queue campaign batches (also: all | pause | resume)
+curl -fsS -X POST -H "Authorization: Bearer $MHC_JOB_SECRET" https://<host>/api/jobs/campaign
+```
+
+With no `DATABASE_URL` (local PGlite) `npm run dev` also starts an in-process worker (`src/instrumentation.ts`); set `MHC_INLINE_WORKER=1` or `0` to force it on or off. Resend delivery events post to `/api/webhooks/resend` (bounces and complaints stop further mail to that address). Every promotional email carries a one-click unsubscribe; unsubscribing never blocks sign-in codes, verification links or co-organiser invites.
+
+## Activities
+
+- **Where**: any number of points, each with a name, a type (entrance, accessible entrance, parking, meeting point, stage, stall, toilets, wheelchair viewing, other) and a note. The first point is the default destination. Drag, or use the arrows, to reorder.
+- **Date & time**: all day, optional end, repeat daily / weekly (pick weekdays) / every 2 weeks / monthly until a date or for a number of times, and skipped dates.
+- **Who it's for**: age bands, SEND, wheelchair access, family facilities, price and booking link. Every contact field has its own Hide toggle.
+- **Co-organisers**: the owner invites people by email. They can edit the description, dates, location, access details, notes and contact, and cancel; they cannot change the title, category, price, booking link, who posts it or coupons, and cannot delete.
+- **Cancel**: marks the activity cancelled (it still opens, with a banner) and tells everyone who saved it.
+
+## Saved activities and notifications
+
+Hearting a user-posted activity is stored on the account (`/api/likes`) and merged with hearts saved on the device. When a published activity changes date, time or place the owner is asked whether to notify the people who saved it; cancelling always notifies them, in the app and by email. The account page lists the notifications.
 
 ## Account page
 
