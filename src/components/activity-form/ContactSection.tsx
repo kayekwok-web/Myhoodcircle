@@ -49,11 +49,11 @@ export function ContactSection({
   const canInvite = Boolean(invite) && !simple && contact.email.trim().includes("@");
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-5">
       {fields.map((f) => (
         <div key={f.key} className="space-y-2">
           <Label htmlFor={`contact-${f.key}`}>{f.label} (optional)</Label>
-          <div className="grid items-center gap-2 sm:grid-cols-[1fr_auto_auto]">
+          <div className="grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-3 sm:grid-cols-[1fr_auto_auto]">
             <Input
               id={`contact-${f.key}`}
               type={f.type}
@@ -63,7 +63,7 @@ export function ContactSection({
               placeholder={f.placeholder}
               className="h-11 rounded-xl"
             />
-            <label className="flex h-11 items-center gap-2 text-sm">
+            <label className="flex h-11 items-center gap-2 px-1 text-sm">
               <input
                 type="checkbox"
                 className="size-4 accent-[#167C80]"
@@ -76,7 +76,7 @@ export function ContactSection({
               <Button
                 type="button"
                 variant="outline"
-                className="h-11"
+                className="col-span-2 h-11 sm:col-span-1"
                 aria-expanded={inviteOpen}
                 onClick={() => setInviteOpen((v) => !v)}
               >
@@ -92,9 +92,9 @@ export function ContactSection({
       ))}
 
       {!simple && (
-        <div className="space-y-2">
+        <div className="space-y-3">
           {links.map((link, i) => (
-            <div key={i} className="grid items-center gap-2 sm:grid-cols-[1fr_auto]">
+            <div key={i} className="grid grid-cols-[1fr_auto] items-center gap-3">
               <Input
                 aria-label={`More website or social link ${i + 1}`}
                 value={link}
@@ -118,7 +118,7 @@ export function ContactSection({
           </Button>
         </div>
       )}
-      <p className="text-xs text-[#6B7C7D]">Fields marked Hide are kept private and not shown on the activity.</p>
+      <p className="text-sm text-[#6B7C7D]">Fields marked Hide are kept private and not shown on the activity.</p>
     </div>
   );
 }
