@@ -3,21 +3,16 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { LinkedItemSelect } from "@/components/forms/LinkedItemSelect";
+import { CouponFields, couponFieldsError, type CouponActivityOption } from "@/components/forms/CouponFields";
 import { AppShell } from "@/components/layout/AppShell";
-import { PostingAsSelect } from "@/components/organiser/PostingAsSelect";
 import { Button } from "@/components/ui/button";
-import { EnglishDateInput } from "@/components/ui/english-date-time";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { EMPTY_COUPON_FORM, type CouponFormData } from "@/lib/activity-form";
-import { RECURRING_END_MAX } from "@/lib/activity-spec";
 import { couponPath } from "@/lib/data";
 import type { OrganiserProfile } from "@/lib/organiser-types";
 import type { Coupon } from "@/lib/types";
 
 type Me = { email: string; displayName: string };
-type ActivityOption = { id: string; name: string; organisationName: string };
+type ActivityOption = CouponActivityOption & { organisationName?: string };
 
 const card =
   "space-y-5 rounded-2xl border border-[#D7E4E5] bg-white/90 p-4 shadow-[0_8px_24px_rgba(22,124,128,0.06)] sm:p-5";
@@ -47,9 +42,6 @@ export function CouponFormScreen({
   const [busy, setBusy] = useState<null | "draft" | "publish">(null);
   const [error, setError] = useState<string | null>(null);
 
-  const set = <K extends keyof CouponFormData>(key: K, value: CouponFormData[K]) =>
-    setForm((f) => ({ ...f, [key]: value }));
-
   useEffect(() => {
     void fetch("/api/auth/me")
       .then((r) => r.json())
@@ -58,12 +50,12 @@ export function CouponFormScreen({
   }, []);
 
   useEffect(() => {
-    if (mode !== "create" || !me) return;
+    if (!me) return;
     void fetch("/api/organiser-profiles", { cache: "no-store" })
       .then((r) => r.json())
       .then((data: { profiles?: OrganiserProfile[] }) => setProfiles(data.profiles ?? []))
       .catch(() => setProfiles([]));
-  }, [mode, me]);
+  }, [me]);
 
   useEffect(() => {
     let cancelled = false;
@@ -92,6 +84,7 @@ export function CouponFormScreen({
             validUntil: c.validUntil ?? "",
             activityId: mode === "edit" ? c.activityId ?? "" : "",
           });
+          if (mode === "edit" && c.organiserProfileId) setProfileId(c.organiserProfileId);
           if (mode === "edit") {
             setIsDraft(Boolean(c.draft));
             current = data.activity ?? null;
@@ -126,15 +119,8 @@ export function CouponFormScreen({
   async function submit(kind: "draft" | "publish") {
     setError(null);
     const draft = kind === "draft";
-    if (!draft && (!form.title.trim() || !form.offer.trim())) {
-      return setError("Add a coupon title and the offer.");
-    }
-    if (!draft && !form.validUntil.trim()) {
-      return setError("Add an expiry date.");
-    }
-    if (form.validUntil && form.validUntil > RECURRING_END_MAX) {
-      return setError("The expiry date cannot be after 31 Dec 2027.");
-    }
+    const fieldError = couponFieldsError(form, draft);
+    if (fieldError) return setError(fieldError);
     setBusy(kind);
     try {
       const res = await fetch(savedId ? `/api/coupons/${encodeURIComponent(savedId)}` : "/api/coupons", {
@@ -241,89 +227,19 @@ export function CouponFormScreen({
           }}
           className={card}
         >
-          {mode === "create" && profiles && (
-            <PostingAsSelect
-              profiles={profiles}
-              selectedId={profileId || profiles.find((p) => p.isDefault)?.id || ""}
-              onSelect={(id) => {
-                const picked = profiles.find((p) => p.id === id);
-                setProfileId(picked?.isDefault ? "" : id);
-              }}
-              onCreated={(profile) => {
-                setProfiles((list) => [...(list ?? []), profile]);
-                setProfileId(profile.id);
-              }}
-            />
-          )}
-          <div className="space-y-2">
-            <div className="flex items-baseline justify-between gap-3">
-              <Label htmlFor="coupon-title">Coupon title</Label>
-              <span className="text-xs text-[#6B7C7D]">{form.title.length}/50</span>
-            </div>
-            <Input
-              id="coupon-title"
-              maxLength={50}
-              value={form.title}
-              onChange={(e) => set("title", e.target.value)}
-              className="h-11 rounded-xl"
-              placeholder="e.g. Free drinks, Mingos"
-            />
-          </div>
-
-          <div className="space-y-2">
-            <div className="flex items-baseline justify-between gap-3">
-              <Label htmlFor="coupon-offer">Terms</Label>
-              <span className="text-xs text-[#6B7C7D]">{form.offer.length}/100</span>
-            </div>
-            <Input
-              id="coupon-offer"
-              maxLength={100}
-              value={form.offer}
-              onChange={(e) => set("offer", e.target.value)}
-              className="h-11 rounded-xl"
-              placeholder="e.g. If you order a main at lunch, you get a free drink."
-            />
-          </div>
-
-          <div className="space-y-2">
-            <div className="flex items-baseline justify-between gap-3">
-              <Label htmlFor="coupon-other-terms">Other terms (optional)</Label>
-              <span className="text-xs text-[#6B7C7D]">{form.otherTerms.length}/2000</span>
-            </div>
-            <textarea
-              id="coupon-other-terms"
-              maxLength={2000}
-              rows={6}
-              value={form.otherTerms}
-              onChange={(e) => set("otherTerms", e.target.value)}
-              className="w-full rounded-xl border border-input bg-background px-3 py-2 text-base"
-            />
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="coupon-until">Valid until</Label>
-            <EnglishDateInput
-              id="coupon-until"
-              aria-label="Expiry date"
-              max={RECURRING_END_MAX}
-              value={form.validUntil}
-              onChange={(v) => set("validUntil", v)}
-            />
-          </div>
-
-          <LinkedItemSelect
-            id="coupon-activity"
-            label="Coupon for an activity (optional)"
-            hint="One coupon, one activity. Shown on the activity page."
-            noneLabel="No activity"
-            emptyText="Every activity already has a coupon."
-            options={activityOptions.map((a) => ({
-              id: a.id,
-              label: `${a.name} · ${a.organisationName}`,
-            }))}
-            value={form.activityId}
-            loading={optionsLoading}
-            onChange={(v) => set("activityId", v)}
+          <CouponFields
+            value={form}
+            onChange={(patch) => setForm((current) => ({ ...current, ...patch }))}
+            profiles={profiles}
+            profileId={profileId}
+            onProfileId={setProfileId}
+            onProfileCreated={(profile) => {
+              setProfiles((list) => [...(list ?? []), profile]);
+              setProfileId(profile.isDefault ? "" : profile.id);
+            }}
+            hidePostingAs={mode !== "create"}
+            activities={activityOptions}
+            activitiesLoading={optionsLoading}
           />
 
           {error && (

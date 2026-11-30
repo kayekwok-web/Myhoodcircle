@@ -240,6 +240,8 @@ export interface Coupon {
   distanceMiles?: number;
   /** The one activity this coupon belongs to (activity id). */
   activityId?: string;
+  /** Profile the coupon was posted as. Owner forms use this to filter activities. */
+  organiserProfileId?: string;
   /** True for an unpublished draft (owner and testers only). */
   draft?: boolean;
 }

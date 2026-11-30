@@ -7,6 +7,7 @@ import { ContactSection } from "@/components/activity-form/ContactSection";
 import { DateTimeSection } from "@/components/activity-form/DateTimeSection";
 import { PointsEditor } from "@/components/activity-form/PointsEditor";
 import { WhoForSection } from "@/components/activity-form/WhoForSection";
+import { CouponFields, couponFieldsError, couponHasContent } from "@/components/forms/CouponFields";
 import { LinkedItemSelect } from "@/components/forms/LinkedItemSelect";
 import { AppShell } from "@/components/layout/AppShell";
 import { lastPostingAs, PostingAsSelect, rememberPostingAs } from "@/components/organiser/PostingAsSelect";
@@ -17,8 +18,10 @@ import { Label } from "@/components/ui/label";
 import {
   activityFormToBody,
   EMPTY_ACTIVITY_FORM,
+  EMPTY_COUPON_FORM,
   reuseTemplate,
   type ActivityFormData,
+  type CouponFormData,
   isoToLocalInput,
 } from "@/lib/activity-form";
 import {
@@ -122,6 +125,9 @@ export function ActivityFormScreen({
   const [cancelOpen, setCancelOpen] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [showErrors, setShowErrors] = useState(false);
+  const [couponOpen, setCouponOpen] = useState(false);
+  const [couponForm, setCouponForm] = useState<CouponFormData>(EMPTY_COUPON_FORM);
+  const [couponSaved, setCouponSaved] = useState(false);
 
   const set = <K extends keyof ActivityFormData>(key: K, value: ActivityFormData[K]) =>
     setForm((f) => ({ ...f, [key]: value }));
@@ -238,6 +244,10 @@ export function ActivityFormScreen({
     if (countWords(form.description) > MAX_DESCRIPTION_WORDS) {
       return `The activity details can be at most ${MAX_DESCRIPTION_WORDS} words.`;
     }
+    if (couponOpen && !couponSaved && (!draft || couponHasContent(couponForm))) {
+      const couponError = couponFieldsError(couponForm, draft);
+      if (couponError) return couponError;
+    }
     if (needsConfirm && !confirmed) return VALIDATION.confirm;
     return null;
   }
@@ -248,7 +258,7 @@ export function ActivityFormScreen({
         ...form,
         organiserProfileId: selectedProfile && !selectedProfile.isDefault ? selectedProfile.id : "",
       },
-      { draft, includeCoupon: mode === "create" && !savedId },
+      { draft, includeCoupon: mode === "create" && !savedId && !couponOpen },
     );
     return base;
   }
@@ -280,6 +290,27 @@ export function ActivityFormScreen({
         return;
       }
       setSavedId(data.activity.id);
+      if (couponOpen && !couponSaved && (!draft || couponHasContent(couponForm))) {
+        const couponRes = await fetch("/api/coupons", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            title: couponForm.title,
+            offer: couponForm.offer,
+            otherTerms: couponForm.otherTerms,
+            validUntil: couponForm.validUntil || undefined,
+            activityId: data.activity.id,
+            organiserProfileId: selectedProfile && !selectedProfile.isDefault ? selectedProfile.id : undefined,
+            draft,
+          }),
+        });
+        const couponData = (await couponRes.json()) as { error?: string };
+        if (!couponRes.ok) {
+          setError(couponData.error ?? "The activity was saved, but the coupon was not.");
+          return;
+        }
+        setCouponSaved(true);
+      }
       router.push("/account/schedule");
     } catch {
       setError("Could not reach the server.");
@@ -591,6 +622,32 @@ export function ActivityFormScreen({
           </div>
         </Section>
 
+        {owner && !attachedCoupon && (
+          <Section title="Coupon">
+            <button
+              type="button"
+              aria-expanded={couponOpen}
+              onClick={() => setCouponOpen((open) => !open)}
+              className="inline-flex h-11 items-center rounded-xl border border-[#167C80] px-4 text-sm font-semibold text-[#167C80] hover:bg-[#E8F4F4]"
+            >
+              Add a coupon for this event
+            </button>
+            {couponOpen && (
+              <CouponFields
+                idPrefix="event-coupon"
+                value={couponForm}
+                onChange={(patch) => setCouponForm((current) => ({ ...current, ...patch }))}
+                profiles={profiles}
+                profileId={selectedProfile && !selectedProfile.isDefault ? selectedProfile.id : ""}
+                hidePostingAs
+                hideLinkedActivity
+                activities={[]}
+                activitiesLoading={false}
+              />
+            )}
+          </Section>
+        )}
+
         <Section title="Updates & publishing">
           <div className="space-y-1">
             <label className="flex items-center gap-2 text-sm font-medium text-[#14383A]">
@@ -605,7 +662,7 @@ export function ActivityFormScreen({
             </label>
             <p className="pl-6 text-xs text-[#6B7C7D]">{NOTIFY_SAVERS_REMARK}</p>
           </div>
-          {owner &&
+          {owner && !couponOpen &&
             (mode === "create" && !savedId ? (
               !postingAsMyself && (
                 <LinkedItemSelect

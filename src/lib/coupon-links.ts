@@ -8,6 +8,7 @@ import {
   type OrganiserProfile,
 } from "@/lib/organisers";
 import {
+  listOwnActivities,
   listPublishedUserActivities,
   publicOrganisationId,
   slugify,
@@ -52,6 +53,7 @@ function toCoupon(row: DbCouponRow): Coupon {
     otherTerms: row.other_terms || undefined,
     validUntil: row.valid_until ?? undefined,
     activityId: row.activity_id ?? undefined,
+    organiserProfileId: row.organiser_profile_id ?? undefined,
     draft: row.published ? undefined : true,
   };
 }
@@ -109,7 +111,12 @@ async function linkedActivityIds(): Promise<Set<string>> {
   return ids;
 }
 
-export type ActivityOption = { id: string; name: string; organisationName: string };
+export type ActivityOption = {
+  id: string;
+  name: string;
+  organisationName: string;
+  profileId: string | null;
+};
 export type CouponOption = { id: string; title: string; merchantName: string };
 
 /** Published activities that don't have a coupon yet. */
@@ -122,7 +129,51 @@ export async function listUnlinkedActivities(): Promise<ActivityOption[]> {
       id: a.id,
       name: a.name,
       organisationName: a.organisationName,
+      profileId: a.organiser?.profileId ?? null,
     }));
+}
+
+/** Published activities this person posted that do not already have a coupon. */
+export async function listOwnUnlinkedActivities(ownerUserId: string): Promise<ActivityOption[]> {
+  const linked = await linkedActivityIds();
+  const own = await listOwnActivities(ownerUserId);
+  return own
+    .filter((a) => a.published && !linked.has(a.id))
+    .map((a) => ({
+      id: a.id,
+      name: a.name,
+      organisationName: a.organisationName,
+      profileId: a.organiser?.profileId ?? null,
+    }));
+}
+
+/** The owner's activity, when it belongs to this posting profile. Draft coupons may link to a draft activity. */
+export async function resolveOwnActivityForProfile(
+  activityId: string,
+  ownerUserId: string,
+  profileId: string | null,
+  options?: { allowUnpublished?: boolean },
+): Promise<string> {
+  const rows = await sql<{ id: string; organiser_profile_id: string | null }>(
+    `select id::text as id, organiser_profile_id::text as organiser_profile_id
+     from user_activities
+     where (id::text = $1 or slug = $1) and owner_user_id = $2
+       and ($3::boolean or published = true)
+     limit 1`,
+    [activityId, ownerUserId, Boolean(options?.allowUnpublished)],
+  );
+  const activity = rows[0];
+  if (!activity) throw new LinkError("That activity was not found.");
+  if (profileId && activity.organiser_profile_id === profileId) return activity.id;
+  if (!profileId && !activity.organiser_profile_id) return activity.id;
+  if (profileId && !activity.organiser_profile_id) {
+    const defaults = await sql<{ is_default: boolean }>(
+      `select is_default from organiser_profiles where id = $1 and owner_user_id = $2`,
+      [profileId, ownerUserId],
+    );
+    if (defaults[0]?.is_default) return activity.id;
+  }
+  throw new LinkError("That activity belongs to a different profile.");
 }
 
 /** The signed-in user's own coupons that aren't attached to an activity yet. */
@@ -169,14 +220,16 @@ export async function createUserCoupon(input: {
 
   let activityId: string | null = null;
   if (input.activityId) {
-    const activity = await resolveActivity(input.activityId);
-    if (!activity || !activity.published) {
-      throw new LinkError("That activity was not found.");
-    }
-    if ((await linkedActivityIds()).has(activity.id)) {
+    const id = await resolveOwnActivityForProfile(
+      input.activityId,
+      input.ownerUserId,
+      input.organiserProfileId || null,
+      { allowUnpublished: input.published === false },
+    );
+    if ((await linkedActivityIds()).has(id)) {
       throw new LinkError("That activity already has a coupon.");
     }
-    activityId = activity.id;
+    activityId = id;
   }
 
   try {
@@ -330,15 +383,18 @@ export async function updateUserCoupon(
   let activityId: string | null = null;
   if (input.activityId) {
     if (input.activityId !== existing.activityId) {
-      const activity = await resolveActivity(input.activityId);
-      if (!activity || !activity.published) {
-        throw new LinkError("That activity was not found.");
-      }
-      if ((await linkedActivityIds()).has(activity.id)) {
+      const id = await resolveOwnActivityForProfile(
+        input.activityId,
+        ownerUserId,
+        existing.organiserProfileId ?? null,
+      );
+      if ((await linkedActivityIds()).has(id)) {
         throw new LinkError("That activity already has a coupon.");
       }
+      activityId = id;
+    } else {
+      activityId = input.activityId;
     }
-    activityId = input.activityId;
   }
 
   try {

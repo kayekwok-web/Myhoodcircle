@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/auth";
-import { listOwnUnlinkedCoupons, listUnlinkedActivities } from "@/lib/coupon-links";
+import { listOwnUnlinkedActivities, listOwnUnlinkedCoupons } from "@/lib/coupon-links";
 import { requireCursorPerson } from "@/lib/cursor-viewer";
 
 export async function GET(request: Request) {
@@ -11,7 +11,7 @@ export async function GET(request: Request) {
     const user = await getSessionUser();
     return NextResponse.json(
       {
-        activities: await listUnlinkedActivities(),
+        activities: user ? await listOwnUnlinkedActivities(user.id) : [],
         coupons: user ? await listOwnUnlinkedCoupons(user.id) : [],
       },
       { headers: { "cache-control": "private, no-store" } },

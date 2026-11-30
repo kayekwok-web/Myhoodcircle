@@ -25,7 +25,12 @@ export async function GET(request: Request, { params }: Ctx) {
       {
         coupon,
         activity: linked
-          ? { id: linked.id, name: linked.name, organisationName: linked.organisationName }
+          ? {
+              id: linked.id,
+              name: linked.name,
+              organisationName: linked.organisationName,
+              profileId: linked.organiser?.profileId ?? null,
+            }
           : null,
       },
       { headers: { "cache-control": "private, no-store" } },
