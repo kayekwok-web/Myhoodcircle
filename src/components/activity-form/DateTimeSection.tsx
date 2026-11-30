@@ -73,12 +73,18 @@ export function DateTimeSection({ form, set, showErrors = false }: Props) {
     set("pattern", next);
   }
 
+  function patternFor<K extends RecurrencePattern["kind"]>(kind: K): Extract<RecurrencePattern, { kind: K }> {
+    if (pattern.kind === kind) return pattern as Extract<RecurrencePattern, { kind: K }>;
+    if (kind === "every") return DEFAULT_PATTERN as Extract<RecurrencePattern, { kind: K }>;
+    if (kind === "day_of_month") {
+      return { kind: "day_of_month", day: startDate ? Number(startDate.slice(8)) : 1 } as Extract<RecurrencePattern, { kind: K }>;
+    }
+    return { kind: "nth_weekday", nth: "first", weekday: "saturday" } as Extract<RecurrencePattern, { kind: K }>;
+  }
+
   function chooseKind(kind: RecurrencePattern["kind"]) {
     if (kind === pattern.kind) return;
-    if (kind === "every") patchPattern(DEFAULT_PATTERN);
-    else if (kind === "day_of_month") {
-      patchPattern({ kind: "day_of_month", day: startDate ? Number(startDate.slice(8)) : 1 });
-    } else patchPattern({ kind: "nth_weekday", nth: "first", weekday: "saturday" });
+    patchPattern(patternFor(kind));
   }
 
   function toggleWeekday(n: number) {
@@ -184,7 +190,11 @@ export function DateTimeSection({ form, set, showErrors = false }: Props) {
           <fieldset className="space-y-3">
             <legend className="text-sm font-semibold text-[#14383A]">Master schedule</legend>
 
-            <label className="flex flex-wrap items-center gap-2 text-sm">
+            <label
+              className="flex flex-wrap items-center gap-2 rounded-lg text-sm"
+              onFocusCapture={() => chooseKind("every")}
+              onPointerDownCapture={() => chooseKind("every")}
+            >
               <input
                 type="radio"
                 name="pattern-kind"
@@ -198,23 +208,22 @@ export function DateTimeSection({ form, set, showErrors = false }: Props) {
                 min={1}
                 inputMode="numeric"
                 aria-label="Repeat every"
-                disabled={pattern.kind !== "every"}
                 value={pattern.kind === "every" ? pattern.interval : 1}
                 onChange={(e) =>
-                  pattern.kind === "every" &&
-                  patchPattern({ ...pattern, interval: Math.max(1, Number(e.target.value.replace(/\D/g, "")) || 1) })
+                  patchPattern({
+                    ...patternFor("every"),
+                    interval: Math.max(1, Number(e.target.value.replace(/\D/g, "")) || 1),
+                  })
                 }
                 className={numberClass}
               />
               <select
                 aria-label="Repeat unit"
-                disabled={pattern.kind !== "every"}
                 value={pattern.kind === "every" ? pattern.unit : "week"}
                 onChange={(e) =>
-                  pattern.kind === "every" &&
                   patchPattern({
                     kind: "every",
-                    interval: pattern.interval,
+                    interval: patternFor("every").interval,
                     unit: e.target.value as "day" | "week" | "month" | "year",
                   })
                 }
@@ -251,7 +260,11 @@ export function DateTimeSection({ form, set, showErrors = false }: Props) {
               </div>
             )}
 
-            <label className="flex flex-wrap items-center gap-2 text-sm">
+            <label
+              className="flex flex-wrap items-center gap-2 rounded-lg text-sm"
+              onFocusCapture={() => chooseKind("day_of_month")}
+              onPointerDownCapture={() => chooseKind("day_of_month")}
+            >
               <input
                 type="radio"
                 name="pattern-kind"
@@ -262,9 +275,8 @@ export function DateTimeSection({ form, set, showErrors = false }: Props) {
               On the
               <select
                 aria-label="Day of the month"
-                disabled={pattern.kind !== "day_of_month"}
                 value={pattern.kind === "day_of_month" ? pattern.day : 1}
-                onChange={(e) => pattern.kind === "day_of_month" && patchPattern({ ...pattern, day: Number(e.target.value) })}
+                onChange={(e) => patchPattern({ ...patternFor("day_of_month"), day: Number(e.target.value) })}
                 className={selectClass}
               >
                 {Array.from({ length: 31 }, (_, i) => i + 1).map((d) => (
@@ -276,16 +288,15 @@ export function DateTimeSection({ form, set, showErrors = false }: Props) {
               of every
               <select
                 aria-label="Month or year"
-                disabled={pattern.kind !== "day_of_month"}
                 value={pattern.kind === "day_of_month" && pattern.month ? "year" : "month"}
-                onChange={(e) =>
-                  pattern.kind === "day_of_month" &&
+                onChange={(e) => {
+                  const dom = patternFor("day_of_month");
                   patchPattern({
                     kind: "day_of_month",
-                    day: pattern.day,
-                    ...(e.target.value === "year" ? { month: pattern.month ?? Number(startDate?.slice(5, 7) ?? 1) } : {}),
-                  })
-                }
+                    day: dom.day,
+                    ...(e.target.value === "year" ? { month: dom.month ?? Number(startDate?.slice(5, 7) ?? 1) } : {}),
+                  });
+                }}
                 className={selectClass}
               >
                 <option value="month">month</option>
@@ -312,7 +323,11 @@ export function DateTimeSection({ form, set, showErrors = false }: Props) {
               </p>
             )}
 
-            <label className="flex flex-wrap items-center gap-2 text-sm">
+            <label
+              className="flex flex-wrap items-center gap-2 rounded-lg text-sm"
+              onFocusCapture={() => chooseKind("nth_weekday")}
+              onPointerDownCapture={() => chooseKind("nth_weekday")}
+            >
               <input
                 type="radio"
                 name="pattern-kind"
@@ -323,11 +338,9 @@ export function DateTimeSection({ form, set, showErrors = false }: Props) {
               On the
               <select
                 aria-label="Which week"
-                disabled={pattern.kind !== "nth_weekday"}
                 value={pattern.kind === "nth_weekday" ? pattern.nth : "first"}
                 onChange={(e) =>
-                  pattern.kind === "nth_weekday" &&
-                  patchPattern({ ...pattern, nth: e.target.value as (typeof NTH)[number]["id"] })
+                  patchPattern({ ...patternFor("nth_weekday"), nth: e.target.value as (typeof NTH)[number]["id"] })
                 }
                 className={selectClass}
               >
@@ -339,11 +352,9 @@ export function DateTimeSection({ form, set, showErrors = false }: Props) {
               </select>
               <select
                 aria-label="Weekday"
-                disabled={pattern.kind !== "nth_weekday"}
                 value={pattern.kind === "nth_weekday" ? pattern.weekday : "saturday"}
                 onChange={(e) =>
-                  pattern.kind === "nth_weekday" &&
-                  patchPattern({ ...pattern, weekday: e.target.value as (typeof WEEKDAY_IDS)[number] })
+                  patchPattern({ ...patternFor("nth_weekday"), weekday: e.target.value as (typeof WEEKDAY_IDS)[number] })
                 }
                 className={selectClass}
               >
