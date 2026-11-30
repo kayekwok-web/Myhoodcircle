@@ -185,7 +185,6 @@ export const NOTES_PLACEHOLDER =
   "Tell us about any other facilities or access arrangements, such as special wheelchair spaces, quiet times or sign language.";
 export const POINTS_HELPER =
   "The more detail, the better. Add entrances, parking, meeting points and wheelchair spaces.";
-export const MYSELF_SAFETY_NOTE = "Meet in a public place. Don't pin your home address.";
 export const MAX_HIGHLIGHTS = 100;
 export const TITLE_PLACEHOLDER = "e.g. Sunday morning basketball";
 export const HIGHLIGHTS_PLACEHOLDER =

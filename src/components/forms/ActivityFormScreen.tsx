@@ -32,7 +32,6 @@ import {
   MAX_CATEGORY_OTHER,
   MAX_HIGHLIGHTS,
   MAX_TITLE,
-  MYSELF_SAFETY_NOTE,
   NOTES_PLACEHOLDER,
   publicContact,
   TITLE_PLACEHOLDER,
@@ -436,7 +435,6 @@ export function ActivityFormScreen({
                 }}
               />
             )}
-            {postingAsMyself && <p className="text-sm text-[#5A6A6B]">{MYSELF_SAFETY_NOTE}</p>}
           </section>
         )}
 
