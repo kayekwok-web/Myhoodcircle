@@ -4,9 +4,11 @@ import { PlaceIcon, placeTypeLabel } from "@/lib/place-icons";
 import type { Place } from "@/lib/types";
 
 export function PlaceList({ places }: { places: Place[] }) {
+  // The shuttle bus entry is kept in the data but hidden at launch.
+  const shown = places.filter((place) => place.type !== "shuttle");
   return (
     <ul className="space-y-3">
-      {places.map((place) => (
+      {shown.map((place) => (
         <li
           key={place.id}
           className="flex items-start gap-3 rounded-xl border border-[#E3EEEE] bg-white p-3"
