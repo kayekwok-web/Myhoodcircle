@@ -152,7 +152,9 @@ export async function acceptInvite(db: Db, inviteId: string, userId: string, now
   const invite = rows[0];
   if (!invite) return { ok: false, error: "This invitation is no longer valid." };
   if (invite.owner_user_id === userId) return { ok: false, error: "You already own this activity." };
-  if (!(await isEmailVerifiedForUser(db, userId, invite.invited_email))) {
+  const own = await db.query<{ email: string }>(`select email from users where id = $1`, [userId]);
+  const isAccountEmail = own[0] !== undefined && normaliseEmail(own[0].email) === invite.invited_email;
+  if (!isAccountEmail && !(await isEmailVerifiedForUser(db, userId, invite.invited_email))) {
     return {
       ok: false,
       error: "This invitation was sent to a different email address.",
