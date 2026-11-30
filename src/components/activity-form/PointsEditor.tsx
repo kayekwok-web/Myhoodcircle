@@ -361,8 +361,8 @@ export function PointsEditor({
                     <Input
                       value={pin.label}
                       maxLength={120}
-                      placeholder="Name (required)"
-                      aria-label={`Name of point ${index + 1}`}
+                      placeholder="Pin name (required)"
+                      aria-label={`Pin name ${index + 1}`}
                       aria-invalid={nameMissing}
                       onChange={(e) => patch(index, { label: e.target.value })}
                       className="h-10 rounded-lg"

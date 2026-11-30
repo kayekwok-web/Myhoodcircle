@@ -5,7 +5,7 @@ import type { AccessibilityTag, PlaceType, PublicContact } from "./types.ts";
 export const POINT_TYPES: ReadonlyArray<{ id: PlaceType; label: string }> = [
   { id: "entrance", label: "Main entrance" },
   { id: "accessible_entrance", label: "Accessible entrance" },
-  { id: "parking", label: "Parking" },
+  { id: "parking", label: "Parking entrance" },
   { id: "meeting", label: "Meeting point" },
   { id: "stage", label: "Stage" },
   { id: "stall", label: "Stall" },
