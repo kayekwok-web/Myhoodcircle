@@ -33,6 +33,7 @@ export function ContactSection({
   disabledFields = [],
   simple = false,
   invite,
+  knownEmails = [],
 }: {
   contact: ContactForm;
   onChange: (next: ContactForm) => void;
@@ -41,11 +42,18 @@ export function ContactSection({
   simple?: boolean;
   /** Present only for the owner; hides the invite button when absent. */
   invite?: InviteConfig;
+  /** The owner's own addresses: typing one of these is not a new person to invite. */
+  knownEmails?: ReadonlyArray<string>;
 }) {
   const [inviteOpen, setInviteOpen] = useState(false);
   const fields = simple ? FIELDS.filter((f) => f.key === "name" || f.key === "phone") : FIELDS;
   const links = contact.links ?? [];
-  const canInvite = Boolean(invite) && !simple && contact.email.trim().includes("@");
+  const typedEmail = contact.email.trim().toLowerCase();
+  const canInvite =
+    Boolean(invite) &&
+    !simple &&
+    /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(typedEmail) &&
+    !knownEmails.some((e) => e.trim().toLowerCase() === typedEmail);
 
   return (
     <div className="space-y-5">
@@ -53,15 +61,27 @@ export function ContactSection({
         <div key={f.key} className="space-y-2">
           <Label htmlFor={`contact-${f.key}`}>{f.label} (optional)</Label>
           <div className={f.key === "email" && canInvite ? "grid items-center gap-3 sm:grid-cols-[1fr_auto]" : ""}>
-            <Input
-              id={`contact-${f.key}`}
-              type={f.type}
-              value={contact[f.key]}
-              disabled={disabledFields.includes(f.key)}
-              onChange={(e) => onChange({ ...contact, [f.key]: e.target.value })}
-              placeholder={f.placeholder}
-              className="h-11 w-full rounded-xl"
-            />
+            <div className="relative">
+              <Input
+                id={`contact-${f.key}`}
+                type={f.type}
+                value={contact[f.key]}
+                disabled={disabledFields.includes(f.key)}
+                onChange={(e) => onChange({ ...contact, [f.key]: e.target.value })}
+                placeholder={f.placeholder}
+                className="h-11 w-full rounded-xl pr-11"
+              />
+              {contact[f.key] && !disabledFields.includes(f.key) && (
+                <button
+                  type="button"
+                  aria-label={`Clear ${f.label.toLowerCase()}`}
+                  onClick={() => onChange({ ...contact, [f.key]: "" })}
+                  className="absolute right-2 top-1/2 flex size-8 -translate-y-1/2 items-center justify-center rounded-full text-[#6B7C7D] hover:bg-[#EEF5F5] hover:text-[#14383A]"
+                >
+                  <X className="size-4" />
+                </button>
+              )}
+            </div>
             {f.key === "email" && canInvite && (
               <Button
                 type="button"

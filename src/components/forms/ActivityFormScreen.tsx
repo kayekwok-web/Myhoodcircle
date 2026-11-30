@@ -542,6 +542,7 @@ export function ActivityFormScreen({
             contact={form.contact}
             onChange={(c) => set("contact", c)}
             simple={postingAsMyself}
+            knownEmails={[me?.email ?? "", selectedProfile?.email ?? ""]}
             invite={
               owner
                 ? { activityId: savedId, ensureSaved, initial: coOrganisers }
