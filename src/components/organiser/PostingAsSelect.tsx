@@ -67,7 +67,7 @@ export function PostingAsSelect({
           id="posting-as"
           value={selected?.id ?? ""}
           onChange={(e) => onSelect(e.target.value)}
-          className="h-11 min-w-0 flex-1 rounded-xl border border-input bg-background px-3 text-base sm:max-w-md"
+          className="mhc-select h-11 min-w-0 flex-1 rounded-xl border border-input bg-background px-3 text-base sm:max-w-md"
         >
           {ordered.map((p) => (
             <option key={p.id} value={p.id}>
