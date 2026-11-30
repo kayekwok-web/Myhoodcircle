@@ -37,8 +37,6 @@ export const MAX_ORGANISER_NAME = 120;
 export const PROFILE_LIMIT_MESSAGE = "You've reached the limit of 10 profiles.";
 export const ORGANISER_NAME_HELPER = "Use your organisation's name, e.g. Hackney Council.";
 export const WEBMAIL_HELPER = "A free email address won't add trust, so we hide it by default.";
-export const YEARLY_CHECK_HELPER =
-  "We'll ask you to confirm your email once a year, every December, so residents can trust who's posting.";
 
 export function isOrganiserKind(value: unknown): value is OrganiserKind {
   return typeof value === "string" && (ORGANISER_KINDS as readonly string[]).includes(value);

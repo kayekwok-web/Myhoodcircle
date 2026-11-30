@@ -8,7 +8,6 @@ import {
   MAX_CUSTOM_PROFILES,
   ORGANISER_KIND_LABELS,
   PROFILE_LIMIT_MESSAGE,
-  YEARLY_CHECK_HELPER,
   domainBadge,
   publicDomain,
   type OrganiserProfile,
@@ -88,7 +87,6 @@ export function OrganiserProfilesSection() {
           );
         })}
       </ul>
-      <p className="text-xs text-[#6B7C7D]">{YEARLY_CHECK_HELPER}</p>
       {removing && (
         <div className="space-y-2 rounded-xl bg-[#FFF4EC] p-3 text-sm" role="alertdialog" aria-label="Remove profile">
           <p>

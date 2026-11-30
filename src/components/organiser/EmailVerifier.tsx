@@ -16,8 +16,10 @@ export function EmailVerifier({
   organiserName,
   onVerified,
   idPrefix = "email",
+  label = "Email (private, never shown publicly)",
 }: {
   email: string;
+  label?: string;
   onEmailChange: (email: string) => void;
   organiserName?: string;
   onVerified: (email: string) => void;
@@ -91,7 +93,7 @@ export function EmailVerifier({
 
   return (
     <div className="space-y-2">
-      <Label htmlFor={`${idPrefix}-address`}>Email (private, never shown publicly)</Label>
+      <Label htmlFor={`${idPrefix}-address`}>{label}</Label>
       <div className="flex gap-2">
         <Input
           id={`${idPrefix}-address`}
