@@ -7,7 +7,7 @@ import {
 import type { Activity, Coupon } from "@/lib/types";
 
 export type ScheduleKind = "activity" | "coupon";
-export type ScheduleOwnership = "own" | "saved";
+export type ScheduleOwnership = "own" | "co" | "saved";
 
 export type ScheduleRow = {
   key: string;
@@ -22,7 +22,8 @@ export type ScheduleRow = {
   dateLabel: string;
   href: string | null;
   editHref: string | null;
-  reuseHref: string | null;
+  /** "Copy" opens the create form prefilled from this item. */
+  copyHref: string | null;
   favouriteKey: string | null;
   searchText: string;
   /** Activities only; coupons have no SEND setting. */
@@ -93,8 +94,8 @@ export function activityRow(
     dateKey: key,
     dateLabel: label,
     href: draft ? null : `/activities/${activity.slug}`,
-    editHref: ownership === "own" ? `/activities/${activity.id}/edit` : null,
-    reuseHref: ownership === "own" && !draft ? `/activities/new?reuse=${activity.id}` : null,
+    editHref: ownership !== "saved" ? `/activities/${activity.id}/edit` : null,
+    copyHref: ownership !== "saved" ? `/activities/new?reuse=${activity.id}` : null,
     sendAccess: activity.sendAccess ?? DEFAULT_SEND_ACCESS,
     favouriteKey: ownership === "saved" ? `activity:${activity.id}` : null,
     searchText: words([
@@ -133,7 +134,7 @@ export function couponRow(
     dateLabel: label,
     href: draft ? null : `/coupons/${coupon.slug}`,
     editHref: ownership === "own" ? `/coupons/${coupon.id}/edit` : null,
-    reuseHref: null,
+    copyHref: ownership === "own" ? `/coupons/new?copy=${coupon.id}` : null,
     sendAccess: null,
     favouriteKey: ownership === "saved" ? `coupon:${coupon.id}` : null,
     searchText: words([
@@ -149,12 +150,14 @@ export function couponRow(
   };
 }
 
-/** Own rows win over saved rows for the same item. */
+const RANK: Record<ScheduleOwnership, number> = { saved: 0, co: 1, own: 2 };
+
+/** Own rows win over co-organised rows, which win over saved rows, for the same item. */
 export function mergeRows(rows: ScheduleRow[]): ScheduleRow[] {
   const byKey = new Map<string, ScheduleRow>();
   for (const row of rows) {
     const existing = byKey.get(row.key);
-    if (!existing || (existing.ownership === "saved" && row.ownership === "own")) {
+    if (!existing || RANK[row.ownership] > RANK[existing.ownership]) {
       byKey.set(row.key, row);
     }
   }

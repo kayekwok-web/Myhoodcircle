@@ -1,5 +1,6 @@
 "use client";
 
+import { domainBadge } from "@/lib/organiser-types";
 import { ExternalLink, MapPinned } from "lucide-react";
 import Link from "next/link";
 import {
@@ -62,6 +63,11 @@ export function ActivityCard({
           ) : (
             <p className="mt-0.5 text-xs text-[#5A6A6B]">
               {activity.organisationName}
+            </p>
+          )}
+          {activity.organiser?.domain && (
+            <p className="text-xs text-[#167C80]" data-testid={`domain-${activity.id}`}>
+              {domainBadge(activity.organiser.domain)}
             </p>
           )}
           {when && (

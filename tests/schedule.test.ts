@@ -87,15 +87,19 @@ test("search covers all row text and the filters apply to every section", () => 
   assert.equal(buildSections(rows, { ...all, query: "zzz" }, TODAY).upcoming.length, 0);
 });
 
-test("Reuse only on past own activities; saved rows can be unsaved instead", () => {
+test("Copy is offered for own and co-organised rows, never for saved ones", () => {
   const own = activityRow(activity("mine", "2025-01-01T10:00:00Z"), "own", TODAY);
+  const co = activityRow(activity("shared", "2026-01-01T10:00:00Z"), "co", TODAY);
   const saved = activityRow(activity("theirs", "2025-01-01T10:00:00Z"), "saved", TODAY);
   const draft = activityRow(activity("dr", "2025-01-01T10:00:00Z", { published: false }), "own", TODAY);
-  assert.equal(own.reuseHref, "/activities/new?reuse=mine");
-  assert.equal(saved.reuseHref, null);
+  assert.equal(own.copyHref, "/activities/new?reuse=mine");
+  assert.equal(co.copyHref, "/activities/new?reuse=shared");
+  assert.equal(co.editHref, "/activities/shared/edit");
+  assert.equal(saved.copyHref, null);
   assert.equal(saved.favouriteKey, "activity:theirs");
-  assert.equal(draft.reuseHref, null);
-  assert.equal(couponRow(coupon("c", "2025-01-01"), "own").reuseHref, null);
+  assert.equal(draft.copyHref, "/activities/new?reuse=dr");
+  assert.equal(couponRow(coupon("c", "2025-01-01"), "own").copyHref, "/coupons/new?copy=c");
+  assert.equal(couponRow(coupon("c", "2025-01-01"), "saved").copyHref, null);
 });
 
 test("an item that is both own and saved shows once, as own", () => {

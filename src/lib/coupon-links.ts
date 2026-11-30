@@ -12,6 +12,7 @@ import {
   publicOrganisationId,
   slugify,
 } from "@/lib/user-activities";
+import { publicDomain } from "@/lib/organiser-types";
 import { getOrganiserProfileExtras } from "@/lib/profile";
 import type { Activity, Coupon } from "@/lib/types";
 
@@ -27,10 +28,15 @@ type DbCouponRow = {
   valid_until: string | null;
   activity_id: string | null;
   published: boolean;
+  organiser_profile_id?: string | null;
 };
 
 const COUPON_COLUMNS = `id, slug, owner_user_id, title, merchant_name, offer,
-  valid_until::text as valid_until, activity_id, published`;
+  valid_until::text as valid_until, activity_id, published, organiser_profile_id`;
+
+/** Public lists skip paused coupons and coupons of a profile waiting for its yearly check. */
+const PUBLIC_COUPON = `published = true and paused_at is null and (organiser_profile_id is null or exists (
+  select 1 from organiser_profiles p where p.id = user_coupons.organiser_profile_id and p.status = 'active'))`;
 
 function toCoupon(row: DbCouponRow): Coupon {
   const organiserId = publicOrganisationId(row.owner_user_id);
@@ -50,7 +56,7 @@ function toCoupon(row: DbCouponRow): Coupon {
 
 export async function listUserCoupons(): Promise<Coupon[]> {
   const rows = await sql<DbCouponRow>(
-    `select ${COUPON_COLUMNS} from user_coupons where published = true order by created_at desc`,
+    `select ${COUPON_COLUMNS} from user_coupons where ${PUBLIC_COUPON} order by created_at desc`,
   );
   return rows.map(toCoupon);
 }
@@ -58,7 +64,7 @@ export async function listUserCoupons(): Promise<Coupon[]> {
 async function getUserCoupon(idOrSlug: string): Promise<Coupon | undefined> {
   const rows = await sql<DbCouponRow>(
     `select ${COUPON_COLUMNS} from user_coupons
-     where published = true and (id::text = $1 or slug = $1) limit 1`,
+     where ${PUBLIC_COUPON} and (id::text = $1 or slug = $1) limit 1`,
     [idOrSlug],
   );
   return rows[0] ? toCoupon(rows[0]) : undefined;
@@ -151,6 +157,7 @@ export async function createUserCoupon(input: {
   offer: string;
   validUntil: string | null;
   activityId: string | null;
+  organiserProfileId?: string | null;
   published?: boolean;
 }): Promise<Coupon> {
   if ((await countUserCoupons(input.ownerUserId)) >= MAX_COUPONS_PER_USER) {
@@ -172,8 +179,9 @@ export async function createUserCoupon(input: {
   try {
     const rows = await sql<DbCouponRow>(
       `insert into user_coupons
-         (slug, owner_user_id, title, merchant_name, offer, valid_until, activity_id, published)
-       values ($1, $2, $3, $4, $5, $6, $7, $8)
+         (slug, owner_user_id, title, merchant_name, offer, valid_until, activity_id, published,
+          organiser_profile_id)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9)
        returning ${COUPON_COLUMNS}`,
       [
         slugify(input.title),
@@ -184,6 +192,7 @@ export async function createUserCoupon(input: {
         input.validUntil,
         activityId,
         input.published ?? true,
+        input.organiserProfileId || null,
       ],
     );
     return toCoupon(rows[0]);
@@ -237,15 +246,27 @@ export async function resolveOrganiser(
   if (seed) return { profile: seed, coupons: couponsByOrganiser(slug) };
   if (!/^org-[0-9a-f]{16}$/.test(slug)) return undefined;
   const rows = await sql<DbCouponRow>(
-    `select ${COUPON_COLUMNS} from user_coupons where published = true order by created_at desc`,
+    `select ${COUPON_COLUMNS} from user_coupons where ${PUBLIC_COUPON} order by created_at desc`,
   );
   const mine = rows.filter((r) => publicOrganisationId(r.owner_user_id) === slug);
   if (mine.length === 0) return undefined;
   const extras = await getOrganiserProfileExtras(mine[0].owner_user_id);
+  const profileId = mine.find((r) => r.organiser_profile_id)?.organiser_profile_id;
+  const badge = profileId
+    ? (
+        await sql<{ email: string; show_domain: boolean; verified_at: string | null }>(
+          `select email, show_domain, verified_at::text as verified_at from organiser_profiles where id = $1`,
+          [profileId],
+        )
+      )[0]
+    : undefined;
   return {
     profile: {
       slug,
       name: mine[0].merchant_name,
+      domain: badge
+        ? publicDomain({ email: badge.email, showDomain: badge.show_domain, verifiedAt: badge.verified_at })
+        : null,
       bio: extras.bio,
       links: [],
       avatarUrl: extras.avatarUrl,

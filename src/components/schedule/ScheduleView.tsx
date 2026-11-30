@@ -25,7 +25,12 @@ import { cn } from "@/lib/utils";
 import { useFavourites } from "@/store/favourites";
 import { useHiddenKeys } from "@/store/hides";
 
-type Mine = { signedIn: boolean; activities: Activity[]; coupons: Coupon[] };
+type Mine = {
+  signedIn: boolean;
+  activities: Activity[];
+  coOrganised?: Activity[];
+  coupons: Coupon[];
+};
 
 const KIND_OPTIONS: Array<{ id: KindFilter; label: string }> = [
   { id: "all", label: "All" },
@@ -35,6 +40,7 @@ const KIND_OPTIONS: Array<{ id: KindFilter; label: string }> = [
 const OWNERSHIP_OPTIONS: Array<{ id: OwnershipFilter; label: string }> = [
   { id: "all", label: "All" },
   { id: "own", label: "Own" },
+  { id: "co", label: "Co-organised" },
   { id: "saved", label: "Saved" },
 ];
 
@@ -88,14 +94,12 @@ function Chip({ children, tone }: { children: React.ReactNode; tone: "teal" | "o
 
 function Row({
   row,
-  past,
   publishing,
   problem,
   onPublish,
   onUnsave,
 }: {
   row: ScheduleRow;
-  past: boolean;
   publishing: boolean;
   problem: string | null;
   onPublish: (row: ScheduleRow) => void;
@@ -114,7 +118,9 @@ function Row({
             <Chip tone={row.kind === "activity" ? "teal" : "orange"}>
               {row.kind === "activity" ? "Activity" : "Coupon"}
             </Chip>
-            <Chip tone="grey">{row.ownership === "own" ? "Own" : "Saved"}</Chip>
+            <Chip tone="grey">
+              {row.ownership === "own" ? "Own" : row.ownership === "co" ? "Co-organiser" : "Saved"}
+            </Chip>
             {row.draft && <Chip tone="amber">Draft</Chip>}
             {sendBadgeLabel(row.sendAccess ?? undefined) && (
               <Chip tone="teal">{sendBadgeLabel(row.sendAccess ?? undefined)}</Chip>
@@ -157,9 +163,9 @@ function Row({
               Edit
             </Link>
           )}
-          {past && row.reuseHref && (
-            <Link href={row.reuseHref} aria-label="Reuse this activity" className={actionClass}>
-              Reuse
+          {row.copyHref && (
+            <Link href={row.copyHref} aria-label={`Copy ${row.title}`} className={actionClass}>
+              Copy
             </Link>
           )}
           {row.favouriteKey && (
@@ -264,6 +270,7 @@ export function ScheduleView() {
     if (!mine?.signedIn) return [];
     const all: ScheduleRow[] = [
       ...mine.activities.map((a) => activityRow(a, "own", today)),
+      ...(mine.coOrganised ?? []).map((a) => activityRow(a, "co", today)),
       ...mine.coupons.map((c) => couponRow(c, "own")),
     ];
     const activityPool = new Map<string, Activity>();
@@ -341,13 +348,12 @@ export function ScheduleView() {
     if (row.favouriteKey) toggleFavourite(row.favouriteKey);
   }
 
-  const renderRows = (list: ScheduleRow[], past: boolean) => (
+  const renderRows = (list: ScheduleRow[]) => (
     <ul className="space-y-2">
       {list.map((row) => (
         <Row
           key={row.key}
           row={row}
-          past={past}
           publishing={publishingKey === row.key}
           problem={problems[row.key] ?? null}
           onPublish={(r) => void publish(r)}
@@ -471,13 +477,13 @@ export function ScheduleView() {
 
         {sections.drafts.length > 0 && (
           <Section title="Drafts" count={sections.drafts.length}>
-            {renderRows(sections.drafts, false)}
+            {renderRows(sections.drafts)}
           </Section>
         )}
 
         {sections.upcoming.length > 0 && (
           <Section title="Upcoming" count={sections.upcoming.length}>
-            {renderRows(sections.upcoming, false)}
+            {renderRows(sections.upcoming)}
           </Section>
         )}
 
@@ -501,7 +507,7 @@ export function ScheduleView() {
                       </span>
                       <ChevronDown aria-hidden className={cn("size-4 transition-transform", open && "rotate-180")} />
                     </button>
-                    {open && <div id={`past-${group.year}`}>{renderRows(group.rows, true)}</div>}
+                    {open && <div id={`past-${group.year}`}>{renderRows(group.rows)}</div>}
                   </div>
                 );
               })}

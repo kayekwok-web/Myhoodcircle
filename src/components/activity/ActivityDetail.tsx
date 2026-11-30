@@ -1,4 +1,5 @@
 import { ActivityActions } from "@/components/activity/ActivityActions";
+import { ActivityExtras } from "@/components/activity/ActivityExtras";
 import { ActivityBackLink } from "@/components/activity/ActivityBackLink";
 import { ActivityQr } from "@/components/activity/ActivityQr";
 import { ActivitySourcePanel } from "@/components/activity/ActivitySourcePanel";
@@ -17,6 +18,7 @@ import {
   formatRepeatLabel,
 } from "@/lib/filters";
 import { primaryPlace } from "@/lib/geo";
+import { domainBadge } from "@/lib/organiser-types";
 import type { Activity } from "@/lib/types";
 
 export interface RelatedCoupon {
@@ -57,7 +59,21 @@ export function ActivityDetail({
       <header className="space-y-2">
         <p className="text-sm font-medium text-[#F28C5B]">
           {activity.organisationName}
+          {activity.organiser?.domain && (
+            <span className="ml-2 text-[#167C80]" data-testid="organiser-domain">
+              {domainBadge(activity.organiser.domain)}
+            </span>
+          )}
         </p>
+        {activity.cancelledAt && (
+          <p
+            role="status"
+            data-testid="cancelled-banner"
+            className="rounded-xl bg-red-50 px-3 py-2 text-sm font-semibold text-red-700"
+          >
+            This activity has been cancelled.
+          </p>
+        )}
         <h1 className="font-[family-name:var(--font-display)] text-3xl font-bold leading-tight text-[#14383A]">
           {activity.name}
         </h1>
@@ -119,6 +135,8 @@ export function ActivityDetail({
           <p className="text-sm leading-relaxed text-[#4A5C5D]">{description}</p>
         </section>
       )}
+
+      <ActivityExtras activity={activity} />
 
       {activity.keywords.length > 0 && (
         <section>

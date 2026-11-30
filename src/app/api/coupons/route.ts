@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { resolvePostingProfile } from "@/lib/activity-service";
 import { requireSignedInUser } from "@/lib/auth";
 import { parseCouponBody, type CouponBody } from "@/lib/coupon-input";
 import {
@@ -41,15 +42,31 @@ export async function POST(request: Request) {
       );
     }
 
-    const body = (await request.json()) as CouponBody;
+    const body = (await request.json()) as CouponBody & { organiserProfileId?: string };
     const draft = body.draft === true;
-    const parsed = parseCouponBody(body, user, { draft });
+    const posting = await resolvePostingProfile(user, body.organiserProfileId ?? "");
+    if (!posting.ok) return NextResponse.json({ error: posting.error }, { status: 400 });
+    if (posting.profile.status !== "active") {
+      return NextResponse.json(
+        { error: `Please verify ${posting.profile.organiserName} before posting as it.` },
+        { status: 400 },
+      );
+    }
+    const parsed = parseCouponBody(
+      {
+        ...body,
+        merchantName: body.merchantName?.trim() || (posting.profile.isDefault ? "" : posting.profile.organiserName),
+      },
+      user,
+      { draft },
+    );
     if (!parsed.ok) {
       return NextResponse.json({ error: parsed.error }, { status: 400 });
     }
     const coupon = await createUserCoupon({
       ownerUserId: user.id,
       ...parsed.value,
+      organiserProfileId: posting.profile.id,
       published: !draft,
     });
     return NextResponse.json({ coupon }, { status: 201 });

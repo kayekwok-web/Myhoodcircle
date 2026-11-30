@@ -5,11 +5,13 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { LinkedItemSelect } from "@/components/forms/LinkedItemSelect";
 import { AppShell } from "@/components/layout/AppShell";
+import { PostingAsChips } from "@/components/organiser/PostingAsChips";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { EMPTY_COUPON_FORM, type CouponFormData } from "@/lib/activity-form";
 import { couponPath } from "@/lib/data";
+import type { OrganiserProfile } from "@/lib/organiser-types";
 import type { Coupon } from "@/lib/types";
 
 type Me = { email: string; displayName: string };
@@ -22,16 +24,21 @@ const card =
 export function CouponFormScreen({
   mode,
   couponId,
+  copyId,
 }: {
   mode: "create" | "edit";
   couponId?: string;
+  /** "Copy": prefill a new coupon from one of the signed-in user's coupons. Content only. */
+  copyId?: string;
 }) {
   const router = useRouter();
   const [me, setMe] = useState<Me | null | undefined>(undefined);
   const [form, setForm] = useState<CouponFormData>(EMPTY_COUPON_FORM);
   const [isDraft, setIsDraft] = useState(true);
   const [savedId, setSavedId] = useState<string | null>(couponId ?? null);
-  const [loading, setLoading] = useState(mode === "edit");
+  const [loading, setLoading] = useState(mode === "edit" || Boolean(copyId));
+  const [profiles, setProfiles] = useState<OrganiserProfile[] | null>(null);
+  const [profileId, setProfileId] = useState("");
   const [loadError, setLoadError] = useState<string | null>(null);
   const [activityOptions, setActivityOptions] = useState<ActivityOption[]>([]);
   const [optionsLoading, setOptionsLoading] = useState(true);
@@ -49,12 +56,21 @@ export function CouponFormScreen({
   }, []);
 
   useEffect(() => {
+    if (mode !== "create" || !me) return;
+    void fetch("/api/organiser-profiles", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((data: { profiles?: OrganiserProfile[] }) => setProfiles(data.profiles ?? []))
+      .catch(() => setProfiles([]));
+  }, [mode, me]);
+
+  useEffect(() => {
     let cancelled = false;
     async function load() {
       let current: ActivityOption | null = null;
-      if (mode === "edit" && couponId) {
+      const sourceId = mode === "edit" ? couponId : copyId;
+      if (sourceId) {
         try {
-          const res = await fetch(`/api/coupons/${encodeURIComponent(couponId)}`);
+          const res = await fetch(`/api/coupons/${encodeURIComponent(sourceId)}`);
           const data = (await res.json()) as {
             coupon?: Coupon;
             activity?: ActivityOption | null;
@@ -72,10 +88,12 @@ export function CouponFormScreen({
             merchantName: c.merchantName,
             offer: c.offer,
             validUntil: c.validUntil ?? "",
-            activityId: c.activityId ?? "",
+            activityId: mode === "edit" ? c.activityId ?? "" : "",
           });
-          setIsDraft(Boolean(c.draft));
-          current = data.activity ?? null;
+          if (mode === "edit") {
+            setIsDraft(Boolean(c.draft));
+            current = data.activity ?? null;
+          }
         } catch {
           if (!cancelled) setLoadError("Could not reach the server.");
           setLoading(false);
@@ -101,7 +119,7 @@ export function CouponFormScreen({
     return () => {
       cancelled = true;
     };
-  }, [mode, couponId]);
+  }, [mode, couponId, copyId]);
 
   async function submit(kind: "draft" | "publish") {
     setError(null);
@@ -120,6 +138,7 @@ export function CouponFormScreen({
           offer: form.offer,
           validUntil: form.validUntil || undefined,
           activityId: form.activityId || undefined,
+          organiserProfileId: !savedId && profileId ? profileId : undefined,
           draft,
         }),
       });
@@ -186,7 +205,13 @@ export function CouponFormScreen({
   }
 
   const heading =
-    mode === "edit" ? (isDraft ? "Edit draft coupon" : "Edit coupon") : "Post a coupon";
+    mode === "edit"
+      ? isDraft
+        ? "Edit draft coupon"
+        : "Edit coupon"
+      : copyId
+        ? "Copy a coupon"
+        : "Post a coupon";
 
   return (
     <AppShell>
@@ -208,6 +233,18 @@ export function CouponFormScreen({
           }}
           className={card}
         >
+          {mode === "create" && profiles && (
+            <PostingAsChips
+              profiles={profiles}
+              selectedId={profileId || profiles.find((p) => p.isDefault)?.id || ""}
+              onSelect={(id) => {
+                const picked = profiles.find((p) => p.id === id);
+                setProfileId(picked?.isDefault ? "" : id);
+                if (picked && !picked.isDefault) set("merchantName", picked.organiserName);
+              }}
+              onCreated={(profile) => setProfiles((list) => [...(list ?? []), profile])}
+            />
+          )}
           <div className="space-y-2">
             <Label htmlFor="coupon-title">Coupon title</Label>
             <Input

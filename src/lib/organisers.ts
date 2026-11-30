@@ -14,6 +14,8 @@ export interface OrganiserProfile {
   bio: string;
   links: OrganiserLink[];
   avatarUrl?: string | null;
+  /** Verified email domain the organiser chose to show, e.g. "council.gov.uk". */
+  domain?: string | null;
 }
 
 /**

@@ -1,5 +1,6 @@
 "use client";
 
+import { domainBadge } from "@/lib/organiser-types";
 import { ExternalLink } from "lucide-react";
 import { ActivityBackLink } from "@/components/activity/ActivityBackLink";
 import { CouponCard } from "@/components/coupon/CouponCard";
@@ -48,6 +49,11 @@ export function OrganiserProfileView({
         <div className="min-w-0 space-y-2">
           <h1 className="break-words font-[family-name:var(--font-display)] text-3xl font-bold leading-tight text-[#14383A]">
             {profile.name}
+            {profile.domain && (
+              <span className="ml-2 align-middle text-base font-medium text-[#167C80]">
+                {domainBadge(profile.domain)}
+              </span>
+            )}
           </h1>
           {profile.bio && (
             <p className="whitespace-pre-line break-words text-base text-[#4A5C5D]">
