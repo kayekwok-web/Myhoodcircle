@@ -55,7 +55,7 @@ export async function POST(request: Request) {
     const parsed = parseCouponBody(
       {
         ...body,
-        merchantName: body.merchantName?.trim() || (posting.profile.isDefault ? "" : posting.profile.organiserName),
+        merchantName: posting.profile.organiserName,
       },
       user,
       { draft },

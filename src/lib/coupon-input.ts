@@ -41,7 +41,7 @@ export function parseCouponBody(
   if (!options.draft && (!title || !offer)) {
     return { ok: false, error: "Add a coupon title and the offer." };
   }
-  if (options.draft && !title && !offer && !typedMerchant) {
+  if (options.draft && !title && !offer) {
     return { ok: false, error: "Add something before saving a draft." };
   }
   if (

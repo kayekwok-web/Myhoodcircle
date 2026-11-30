@@ -62,7 +62,11 @@ export async function PATCH(request: Request, { params }: Ctx) {
         { status: 400 },
       );
     }
-    const parsed = parseCouponBody(body, user, { draft });
+    const parsed = parseCouponBody(
+      { ...body, merchantName: body.merchantName?.trim() || existing.merchantName },
+      user,
+      { draft },
+    );
     if (!parsed.ok) {
       return NextResponse.json({ error: parsed.error }, { status: 400 });
     }

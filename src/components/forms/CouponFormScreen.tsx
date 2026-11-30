@@ -86,7 +86,6 @@ export function CouponFormScreen({
           const c = data.coupon;
           setForm({
             title: c.title,
-            merchantName: c.merchantName,
             offer: c.offer,
             validUntil: c.validUntil ?? "",
             activityId: mode === "edit" ? c.activityId ?? "" : "",
@@ -135,7 +134,6 @@ export function CouponFormScreen({
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
           title: form.title,
-          merchantName: form.merchantName.trim() || undefined,
           offer: form.offer,
           validUntil: form.validUntil || undefined,
           activityId: form.activityId || undefined,
@@ -241,12 +239,10 @@ export function CouponFormScreen({
               onSelect={(id) => {
                 const picked = profiles.find((p) => p.id === id);
                 setProfileId(picked?.isDefault ? "" : id);
-                if (picked && !picked.isDefault) set("merchantName", picked.organiserName);
               }}
               onCreated={(profile) => {
                 setProfiles((list) => [...(list ?? []), profile]);
                 setProfileId(profile.id);
-                set("merchantName", profile.organiserName);
               }}
             />
           )}
@@ -259,18 +255,6 @@ export function CouponFormScreen({
               onChange={(e) => set("title", e.target.value)}
               className="h-11 rounded-xl"
               placeholder="e.g. Hot chocolate for £1"
-            />
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="coupon-merchant">Merchant name</Label>
-            <Input
-              id="coupon-merchant"
-              maxLength={120}
-              value={form.merchantName}
-              onChange={(e) => set("merchantName", e.target.value)}
-              className="h-11 rounded-xl"
-              placeholder={me.displayName.trim() || "Your business name"}
             />
           </div>
 
