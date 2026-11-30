@@ -10,7 +10,6 @@ import {
   BOOKING_MODES,
   PRICE_TAGS,
   emptyPriceRow,
-  bookingLabel,
   priceRowLines,
   priceTagLabel,
 } from "@/lib/price-rows";
@@ -190,6 +189,15 @@ export function WhoForSection({ form, set, lockedPrice }: Props) {
         <PriceRowsEditor rows={form.priceRows} onChange={(rows) => set("priceRows", rows)} disabled={lockedPrice} />
       </fieldset>
 
+      <div className="rounded-xl border border-[#E3EEEE] bg-[#FAFCFC] p-3 text-sm" data-testid="price-preview">
+        <p className="text-sm font-medium text-[#14383A]">Show on activity card</p>
+        <div className="mt-1 font-semibold text-[#14383A]">
+          {priceRowLines(form.priceRows).map((line, i) => (
+            <p key={i}>{line}</p>
+          ))}
+        </div>
+      </div>
+
       <fieldset className="space-y-2" disabled={lockedPrice}>
         <legend className="text-sm font-medium">Booking</legend>
         <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Booking">
@@ -213,15 +221,6 @@ export function WhoForSection({ form, set, lockedPrice }: Props) {
           </div>
         )}
       </fieldset>
-      <div className="text-sm text-[#5A6A6B]" data-testid="price-preview">
-        Shown on activity cards:
-        <div className="mt-1 font-semibold text-[#14383A]">
-          {priceRowLines(form.priceRows).map((line, i) => (
-            <p key={i}>{line}</p>
-          ))}
-          <p className="font-normal text-[#4A5C5D]">{bookingLabel(form.bookingMode)}</p>
-        </div>
-      </div>
     </div>
   );
 }
