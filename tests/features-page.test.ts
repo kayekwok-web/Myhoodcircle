@@ -20,7 +20,10 @@ test("the features page lists event co-management in order", () => {
     assert.ok(idx > at, `missing or out of order: ${point}`);
     at = idx;
   }
-  assert.match(header, /href: "\/features", label: "Features"/);
+  assert.equal(header.includes('label: "Features"'), false);
+  const schedule = header.indexOf('label: "My schedule"');
+  const saved = header.indexOf('label: "My saved"');
+  assert.ok(schedule >= 0 && saved > schedule, "My saved sits to the right of My schedule");
   assert.equal(page.includes("zh-HK"), false);
   assert.equal(page.includes("coManageCantonese"), false);
 });

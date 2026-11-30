@@ -7,7 +7,6 @@ import { PlaceSearchInput } from "@/components/places/PlaceSearchInput";
 import { Input } from "@/components/ui/input";
 import { categories } from "@/lib/data";
 import { createDefaultFilters } from "@/lib/filters";
-import { SEND_FILTER_OPTIONS, type SendChoice } from "@/lib/send-access";
 import type { AccessibilityTag, FilterState } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -58,7 +57,6 @@ export function FilterBar({
     filters.otherCategoryText,
   );
   const [draftMore, setDraftMore] = useState(filters.more);
-  const [draftSend, setDraftSend] = useState<SendChoice[]>(filters.send);
   // Prefill from homepage / current discovery location; type over for another place.
   const [whereText, setWhereText] = useState(filters.where?.label ?? "");
 
@@ -105,12 +103,11 @@ export function FilterBar({
   }
 
   function confirmMore() {
-    setFilters({ ...filters, more: draftMore, send: draftSend });
+    setFilters({ ...filters, more: draftMore, send: [] });
   }
 
   function resetMore() {
     setDraftMore([]);
-    setDraftSend([]);
     setFilters({ ...filters, more: [], send: [] });
   }
 
@@ -348,27 +345,6 @@ export function FilterBar({
                   checked
                     ? draftMore.filter((t) => t !== opt.id)
                     : [...draftMore, opt.id],
-                )
-              }
-              className={chipClass(checked)}
-            >
-              {opt.label}
-            </button>
-          );
-        })}
-        {SEND_FILTER_OPTIONS.map((opt) => {
-          const checked = draftSend.includes(opt.id);
-          return (
-            <button
-              key={opt.id}
-              type="button"
-              data-testid={`send-${opt.id}`}
-              aria-pressed={checked}
-              onClick={() =>
-                setDraftSend(
-                  checked
-                    ? draftSend.filter((t) => t !== opt.id)
-                    : [...draftSend, opt.id],
                 )
               }
               className={chipClass(checked)}

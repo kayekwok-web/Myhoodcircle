@@ -45,7 +45,9 @@ function Focus({ place }: { place: Place | null }) {
  * All of an activity's map points, numbered and coloured by type. The list and the markers
  * highlight each other. The first point is the default destination.
  */
-export function ActivityPinsMap({ places }: { places: Place[] }) {
+export function ActivityPinsMap({ places: allPlaces }: { places: Place[] }) {
+  // The shuttle bus entry stays in the data but is omitted from the map and its buttons at launch.
+  const places = allPlaces.filter((place) => place.type !== "shuttle");
   const [mounted, setMounted] = useState(false);
   const [activeId, setActiveId] = useState<string | null>(null);
   useEffect(() => setMounted(true), []);

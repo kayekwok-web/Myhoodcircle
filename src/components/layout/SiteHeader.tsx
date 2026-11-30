@@ -1,9 +1,9 @@
 "use client";
 
-import { CalendarDays, Menu, PenSquare, User, X } from "lucide-react";
+import { CalendarDays, Heart, Menu, PenSquare, User, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Logo } from "@/components/brand/Logo";
 import { cn } from "@/lib/utils";
 
@@ -12,11 +12,11 @@ const primaryNav = [
   { href: "/activities", label: "Activities" },
   { href: "/coupons", label: "Coupons" },
   { href: "/local-buzz", label: "Local Buzz" },
-  { href: "/features", label: "Features" },
 ] as const;
 
 const utilityNav = [
   { href: "/account/schedule", label: "My schedule", icon: CalendarDays },
+  { href: "/account/saved", label: "My saved", icon: Heart },
   { href: "/account", label: "Account", icon: User },
   { href: "/post", label: "Post", icon: PenSquare },
 ] as const;
@@ -24,7 +24,12 @@ const utilityNav = [
 function navActive(pathname: string, href: string) {
   if (href === "/") return pathname === "/";
   if (href === "/account") {
-    return pathname === href || (pathname.startsWith(`${href}/`) && !pathname.startsWith("/account/schedule"));
+    return (
+      pathname === href ||
+      (pathname.startsWith(`${href}/`) &&
+        !pathname.startsWith("/account/schedule") &&
+        !pathname.startsWith("/account/saved"))
+    );
   }
   return pathname === href || pathname.startsWith(`${href}/`);
 }
@@ -32,6 +37,28 @@ function navActive(pathname: string, href: string) {
 export function SiteHeader() {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
+  const [isOrganiser, setIsOrganiser] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    void fetch("/api/auth/me", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((data: { user?: { role?: string } | null }) => {
+        if (!cancelled) setIsOrganiser(data.user?.role === "organiser");
+      })
+      .catch(() => {
+        if (!cancelled) setIsOrganiser(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [pathname]);
+
+  const utility = utilityNav.filter((item) => {
+    if (item.href === "/account/schedule") return isOrganiser === true;
+    if (item.href === "/account/saved") return isOrganiser === false;
+    return true;
+  });
 
   return (
     <header className="sticky top-0 z-50 border-b border-[#D7E4E5]/80 bg-white/95 backdrop-blur-md">
@@ -59,7 +86,7 @@ export function SiteHeader() {
         </nav>
 
         <div className="ml-auto hidden items-center gap-1 md:flex">
-          {utilityNav.map(({ href, label, icon: Icon }) => (
+          {utility.map(({ href, label, icon: Icon }) => (
             <Link
               key={href}
               href={href}
@@ -99,7 +126,7 @@ export function SiteHeader() {
           <ul className="grid gap-1">
             {[
               ...primaryNav,
-              ...utilityNav,
+              ...utility,
             ].map((item) => (
               <li key={item.href}>
                 <Link

@@ -19,7 +19,7 @@ import {
   type OwnershipFilter,
   type ScheduleRow,
 } from "@/lib/schedule";
-import { SEND_FILTER_OPTIONS, sendBadgeLabel, type SendChoice } from "@/lib/send-access";
+import { sendBadgeLabel } from "@/lib/send-access";
 import type { Activity, Coupon } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { useFavourites } from "@/store/favourites";
@@ -214,7 +214,7 @@ function Section({
   );
 }
 
-export function ScheduleView() {
+export function ScheduleView({ savedOnly = false }: { savedOnly?: boolean }) {
   const favourites = useFavourites((s) => s.keys);
   const toggleFavourite = useFavourites((s) => s.toggle);
   const hidden = useHiddenKeys();
@@ -227,8 +227,7 @@ export function ScheduleView() {
   const [failed, setFailed] = useState(false);
   const [query, setQuery] = useState("");
   const [kind, setKind] = useState<KindFilter>("all");
-  const [ownership, setOwnership] = useState<OwnershipFilter>("all");
-  const [send, setSend] = useState<SendChoice[]>([]);
+  const [ownership, setOwnership] = useState<OwnershipFilter>(savedOnly ? "saved" : "all");
   const [yearToggles, setYearToggles] = useState<Record<number, boolean>>({});
   const [publishingKey, setPublishingKey] = useState<string | null>(null);
   const [problems, setProblems] = useState<Record<string, string>>({});
@@ -267,12 +266,13 @@ export function ScheduleView() {
   }, [loadMine]);
 
   const rows = useMemo(() => {
-    if (!mine?.signedIn) return [];
-    const all: ScheduleRow[] = [
-      ...mine.activities.map((a) => activityRow(a, "own", today)),
-      ...(mine.coOrganised ?? []).map((a) => activityRow(a, "co", today)),
-      ...mine.coupons.map((c) => couponRow(c, "own")),
-    ];
+    const all: ScheduleRow[] = mine?.signedIn
+      ? [
+          ...mine.activities.map((a) => activityRow(a, "own", today)),
+          ...(mine.coOrganised ?? []).map((a) => activityRow(a, "co", today)),
+          ...mine.coupons.map((c) => couponRow(c, "own")),
+        ]
+      : [];
     const activityPool = new Map<string, Activity>();
     for (const a of [...seedActivities, ...published.activities]) activityPool.set(a.id, a);
     const couponPool = new Map<string, Coupon>();
@@ -289,12 +289,12 @@ export function ScheduleView() {
         if (c && !isCouponHidden(hidden, c)) all.push(couponRow(c, "saved"));
       }
     }
-    return mergeRows(all);
-  }, [mine, published, favourites, hidden, today]);
+    return savedOnly ? mergeRows(all.filter((row) => row.ownership === "saved")) : mergeRows(all);
+  }, [mine, published, favourites, hidden, today, savedOnly]);
 
   const sections = useMemo(
-    () => buildSections(rows, { kind, ownership, query, send }, today),
-    [rows, kind, ownership, query, send, today],
+    () => buildSections(rows, { kind, ownership, query, send: [] }, today),
+    [rows, kind, ownership, query, today],
   );
 
   async function publish(row: ScheduleRow) {
@@ -376,12 +376,12 @@ export function ScheduleView() {
   if (!mine) {
     return (
       <AppShell>
-        <p className="text-sm text-[#5A6A6B]">Loading your schedule…</p>
+        <p className="text-sm text-[#5A6A6B]">{savedOnly ? "Loading your saved items…" : "Loading your schedule…"}</p>
       </AppShell>
     );
   }
 
-  if (!mine.signedIn) {
+  if (!savedOnly && !mine.signedIn) {
     return (
       <AppShell>
         <div className="mx-auto max-w-lg space-y-4 rounded-2xl border border-[#D7E4E5] bg-white/90 p-5">
@@ -405,7 +405,7 @@ export function ScheduleView() {
   const nothingMatches =
     sections.drafts.length + sections.upcoming.length + sections.past.length === 0;
   const filtering =
-    query.trim() !== "" || kind !== "all" || ownership !== "all" || send.length > 0;
+    query.trim() !== "" || kind !== "all" || (!savedOnly && ownership !== "all");
   const pastCount = sections.past.reduce((n, g) => n + g.rows.length, 0);
 
   return (
@@ -413,11 +413,8 @@ export function ScheduleView() {
       <div className="mx-auto max-w-3xl space-y-6">
         <header className="space-y-2">
           <h1 className="font-[family-name:var(--font-display)] text-3xl font-bold text-[#14383A]">
-            My schedule
+            {savedOnly ? "My saved" : "My schedule"}
           </h1>
-          <p className="text-sm text-[#5A6A6B]">
-            Your drafts, what is coming up, and what you saved on this device.
-          </p>
         </header>
 
         <div className="space-y-3">
@@ -434,36 +431,14 @@ export function ScheduleView() {
           </div>
           <div className="flex flex-col gap-2 sm:flex-row">
             <Segmented label="Type" value={kind} options={KIND_OPTIONS} onChange={setKind} />
-            <Segmented
-              label="Ownership"
-              value={ownership}
-              options={OWNERSHIP_OPTIONS}
-              onChange={setOwnership}
-            />
-          </div>
-          <div role="group" aria-label="SEND" className="flex flex-wrap gap-2">
-            {SEND_FILTER_OPTIONS.map((o) => {
-              const on = send.includes(o.id);
-              return (
-                <button
-                  key={o.id}
-                  type="button"
-                  data-testid={`send-${o.id}`}
-                  aria-pressed={on}
-                  onClick={() =>
-                    setSend(on ? send.filter((s) => s !== o.id) : [...send, o.id])
-                  }
-                  className={cn(
-                    "min-h-10 rounded-full border px-4 text-sm font-medium",
-                    on
-                      ? "border-[#167C80] bg-[#167C80] text-white"
-                      : "border-[#D7E4E5] bg-white text-[#4A5C5D] hover:bg-[#E8F4F4]",
-                  )}
-                >
-                  {o.label}
-                </button>
-              );
-            })}
+            {!savedOnly && (
+              <Segmented
+                label="Ownership"
+                value={ownership}
+                options={OWNERSHIP_OPTIONS}
+                onChange={setOwnership}
+              />
+            )}
           </div>
         </div>
 
@@ -471,7 +446,9 @@ export function ScheduleView() {
           <p className="rounded-2xl border border-dashed border-[#D7E4E5] bg-white/70 p-4 text-sm text-[#5A6A6B]">
             {filtering
               ? "Nothing matches your search and filters."
-              : "Nothing here yet. Create an activity or coupon, or tap the heart on ones you like."}
+              : savedOnly
+                ? "Nothing saved yet. Tap the heart on an activity or coupon to keep it here."
+                : "Nothing here yet. Create an activity or coupon, or tap the heart on ones you like."}
           </p>
         )}
 
