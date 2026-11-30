@@ -275,7 +275,7 @@ export function CouponFormScreen({
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="coupon-offer">The offer</Label>
+            <Label htmlFor="coupon-offer">Terms</Label>
             <Input
               id="coupon-offer"
               maxLength={300}
