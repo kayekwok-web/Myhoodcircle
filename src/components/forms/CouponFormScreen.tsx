@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { LinkedItemSelect } from "@/components/forms/LinkedItemSelect";
 import { AppShell } from "@/components/layout/AppShell";
-import { PostingAsChips } from "@/components/organiser/PostingAsChips";
+import { PostingAsSelect } from "@/components/organiser/PostingAsSelect";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -234,7 +234,7 @@ export function CouponFormScreen({
           className={card}
         >
           {mode === "create" && profiles && (
-            <PostingAsChips
+            <PostingAsSelect
               profiles={profiles}
               selectedId={profileId || profiles.find((p) => p.isDefault)?.id || ""}
               onSelect={(id) => {
@@ -242,7 +242,11 @@ export function CouponFormScreen({
                 setProfileId(picked?.isDefault ? "" : id);
                 if (picked && !picked.isDefault) set("merchantName", picked.organiserName);
               }}
-              onCreated={(profile) => setProfiles((list) => [...(list ?? []), profile])}
+              onCreated={(profile) => {
+                setProfiles((list) => [...(list ?? []), profile]);
+                setProfileId(profile.id);
+                set("merchantName", profile.organiserName);
+              }}
             />
           )}
           <div className="space-y-2">

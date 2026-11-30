@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils";
 
 const moreOptions: { id: AccessibilityTag; label: string }[] = [
   { id: "free", label: "Free" },
+  { id: "drop_in", label: "Drop in" },
   { id: "family", label: "Family" },
   { id: "walking_independently", label: "Walking independently" },
   { id: "wheelchair", label: "Wheelchair accessible" },
@@ -22,6 +23,7 @@ const moreOptions: { id: AccessibilityTag; label: string }[] = [
   { id: "quiet", label: "Quiet / low sensory" },
   { id: "baby_friendly", label: "Baby friendly" },
   { id: "parking", label: "Parking" },
+  { id: "free_parking", label: "Free parking" },
   { id: "changing", label: "Changing facilities" },
   { id: "dogs_welcome", label: "Dogs welcome" },
 ];

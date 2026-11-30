@@ -82,14 +82,18 @@ export function ActivityDetail({
         )}
         {place && (
           <p className="text-sm text-[#4A5C5D]">
-            {[place.name, place.address, place.postcode]
+            {[
+              place.address?.toLowerCase().startsWith(place.name.toLowerCase()) ? "" : place.name,
+              place.address,
+              place.address?.includes(place.postcode ?? "\u0000") ? "" : place.postcode,
+            ]
               .filter(Boolean)
               .join(" · ")}
           </p>
         )}
         <div className="flex flex-wrap gap-2 text-sm text-[#4A5C5D]">
           {age && <span>{age}</span>}
-          {repeat && <span>· {repeat}</span>}
+          {repeat && <span>{age ? "· " : ""}{repeat}</span>}
         </div>
         <div className="flex flex-wrap gap-1.5 pt-1">
           {sendBadgeLabel(activity.sendAccess) && (
@@ -138,12 +142,37 @@ export function ActivityDetail({
 
       <ActivityExtras activity={activity} />
 
-      {activity.keywords.length > 0 && (
+      {(activity.highlights || activity.keywords.length > 0) && (
         <section>
           <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-[#6B7C7D]">
             Highlights
           </h2>
-          <p className="text-[#14383A]">{activity.keywords.join(" · ")}</p>
+          {activity.highlights && <p className="text-[#14383A]">{activity.highlights}</p>}
+          {activity.keywords.length > 0 && <p className="text-[#14383A]">{activity.keywords.join(" · ")}</p>}
+        </section>
+      )}
+
+      {activity.recurrence && activity.occurrences.length > 0 && (
+        <section data-testid="upcoming-dates">
+          <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-[#6B7C7D]">Upcoming dates</h2>
+          <ul className="space-y-1 text-sm text-[#4A5C5D]">
+            {activity.occurrences.map((o) => (
+              <li key={o.id}>
+                <span className="font-medium text-[#14383A]">
+                  {new Date(o.startsAt).toLocaleString("en-GB", {
+                    dateStyle: "full",
+                    timeStyle: "short",
+                    timeZone: "Europe/London",
+                  })}
+                </span>
+                {o.added && <span className="ml-2 rounded-full bg-[#E8F4F4] px-2 py-0.5 text-xs text-[#167C80]">Extra date</span>}
+                {o.changed && !o.added && (
+                  <span className="ml-2 rounded-full bg-[#FFF4EC] px-2 py-0.5 text-xs text-[#B5532A]">Changed</span>
+                )}
+                {o.locationLabel ? ` · ${o.locationLabel}` : ""}
+              </li>
+            ))}
+          </ul>
         </section>
       )}
 

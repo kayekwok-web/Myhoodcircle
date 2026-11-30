@@ -53,7 +53,7 @@ npm test   # node --test, no extra dependencies
 
 ## Organiser profiles
 
-- Every account has a built-in **Myself** profile (short form: no price, booking link, co-organisers or detailed contact; a safety reminder is shown). Up to 10 more profiles can be added (government, business, charity, community group, performer). Each needs an email verified with a 6-digit code.
+- Every account has a built-in **Myself** profile (short form: no price, booking link, co-organisers or detailed contact; a safety reminder is shown). Up to 10 more profiles can be added (government, business, charity, community group, performer). Only a **government / public sector** profile is verified: it needs a work email confirmed with a 6-digit code, then shows "Verified" with its domain (the personal part of the address can be hidden). Other types show "Not verified" and need no email. A profile can carry a logo or photo and default phone, email, address and website.
 - A profile may show "✓ @domain" next to its name. Free webmail domains default to off.
 - Activities and coupons keep a link to the profile they were posted as. The create form's **Posting as** row picks the profile; it fills in the contact details and offers "Use <organiser>'s address".
 - Deleting a profile moves its activities back to drafts and pauses its coupons (`paused_at`). There is no payment system yet, so coupons also carry `payment_required`.
@@ -75,11 +75,17 @@ With no `DATABASE_URL` (local PGlite) `npm run dev` also starts an in-process wo
 
 ## Activities
 
-- **Where**: any number of points, each with a name, a type (entrance, accessible entrance, parking, meeting point, stage, stall, toilets, wheelchair viewing, other) and a note. The first point is the default destination. Drag, or use the arrows, to reorder.
-- **Date & time**: all day, optional end, repeat daily / weekly (pick weekdays) / every 2 weeks / monthly until a date or for a number of times, and skipped dates.
-- **Who it's for**: age bands, SEND, wheelchair access, family facilities, price and booking link. Every contact field has its own Hide toggle.
+- **Page order**: Posting as, Basic info (title, category, highlights), Date & time, Who it's for, Where, Additional notes, Contact, Co-organisers, Updates & publishing. The last profile used is remembered; **Myself** uses the short page.
+- **Where**: the main location is searched in our own database first (names, partial addresses, postcodes, case-insensitive); only if nothing matches, or someone asks for more, OpenStreetMap is queried. Then any number of named points (type, address, note, coordinates) on a Leaflet map: click to place, drag to adjust, reorder, focus. A point is shared with all organisers, saved for its owner, or kept on this activity only; nudging a point never moves the shared place. Location tags (wheelchair accessible, parking, free parking, ...) plus an "Others" box.
+- **Date & time**: single (one day or a continuous multi-day run) or recurring, with three master patterns: every N days/weeks/months/years; the Nth date of every month or year (a date that does not exist, such as the 31st, is skipped, never moved); or the first/second/third/fourth/last weekday of every month. Individual dates can be edited (this one, this and future, or all), cancelled (and restored) or added, without touching the master rule.
+- **Who it's for**: age bands, SEN, wheelchair access, family facilities, price rows (age range, price, remarks) with quick tags, and booking (drop in / required / recommended, optional link). Cards show e.g. "Free", "Free, Booking recommended" or "£10 Booking required". Search filters include "Drop in" and "Free parking". Every contact field has its own Hide toggle.
 - **Co-organisers**: the owner invites people by email. They can edit the description, dates, location, access details, notes and contact, and cancel; they cannot change the title, category, price, booking link, who posts it or coupons, and cannot delete.
 - **Cancel**: marks the activity cancelled (it still opens, with a banner) and tells everyone who saved it.
+
+### Place search, maps and licensing
+
+- Tiles and the outside place lookup come from OpenStreetMap. The data is ODbL: keep the "© OpenStreetMap contributors" attribution that the map and search show.
+- Outside lookups use the public Nominatim service (`nominatim.openstreetmap.org`) under its usage policy: at most about 1 request a second, a real User-Agent, no bulk or as-you-type use. The form waits 400 ms and 3 characters before looking outside, the route is rate limited, and chosen results are stored in `saved_places` so the same place is never looked up twice. For heavier traffic use your own Nominatim or a paid geocoder. `MHC_GEOCODER_COUNTRIES` (default `gb`) and `MHC_GEOCODER_CONTACT` tune it. No API keys are used or sent to the browser.
 
 ## Saved activities and notifications
 

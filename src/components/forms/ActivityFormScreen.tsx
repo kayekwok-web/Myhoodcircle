@@ -10,7 +10,7 @@ import { PointsEditor } from "@/components/activity-form/PointsEditor";
 import { WhoForSection } from "@/components/activity-form/WhoForSection";
 import { LinkedItemSelect } from "@/components/forms/LinkedItemSelect";
 import { AppShell } from "@/components/layout/AppShell";
-import { PostingAsChips } from "@/components/organiser/PostingAsChips";
+import { lastPostingAs, PostingAsSelect, rememberPostingAs } from "@/components/organiser/PostingAsSelect";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -24,18 +24,20 @@ import {
 } from "@/lib/activity-form";
 import {
   AGE_TAGS,
+  HIGHLIGHTS_PLACEHOLDER,
   MAX_DESCRIPTION,
+  MAX_HIGHLIGHTS,
   MAX_TITLE,
   MYSELF_SAFETY_NOTE,
   NOTES_PLACEHOLDER,
-  priceLabel,
   publicContact,
+  TITLE_PLACEHOLDER,
   VALIDATION,
 } from "@/lib/activity-spec";
+import { priceAndBookingLine } from "@/lib/price-rows";
 import type { ActivityRole, CoOrganiser } from "@/lib/co-organisers";
 import { categories } from "@/lib/data";
 import { domainBadge, publicDomain, type OrganiserProfile } from "@/lib/organiser-types";
-import { repeatToPattern } from "@/lib/recurrence";
 
 type Me = { email: string; displayName: string };
 
@@ -71,12 +73,13 @@ function snapshot(form: ActivityFormData): ChangeSnapshot {
     startsAt: form.startsAt || null,
     endsAt: form.endsAt || null,
     allDay: form.allDay,
-    recurrence: repeatToPattern(form.repeat, form.repeatWeekdays),
+    recurrence: form.schedule === "recurring" ? form.pattern : null,
     recurrenceEndsOn: form.repeatUntil || null,
     recurrenceCount: form.repeatCount === "" ? null : Number(form.repeatCount),
     recurrenceSkip: form.skipDates,
     locationLabel: form.locationLabel,
     pins: form.pins.map((p) => ({ label: p.label, lat: p.lat, lng: p.lng, type: p.type })),
+    occurrenceChanges: form.occurrenceChanges,
   };
 }
 
@@ -116,6 +119,7 @@ export function ActivityFormScreen({
   const [notifyPrompt, setNotifyPrompt] = useState<null | { count: number; what: string }>(null);
   const [cancelOpen, setCancelOpen] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
+  const [showErrors, setShowErrors] = useState(false);
 
   const set = <K extends keyof ActivityFormData>(key: K, value: ActivityFormData[K]) =>
     setForm((f) => ({ ...f, [key]: value }));
@@ -142,6 +146,14 @@ export function ActivityFormScreen({
       .then((data: { profiles?: OrganiserProfile[] }) => setProfiles(data.profiles ?? []))
       .catch(() => setProfiles([]));
   }, [me]);
+
+  useEffect(() => {
+    if (mode !== "create" || reuseId || !profiles) return;
+    const last = lastPostingAs();
+    const profile = last ? profiles.find((p) => p.id === last && p.status === "active") : undefined;
+    if (profile && !profile.isDefault) chooseProfile(profile);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [profiles]);
 
   useEffect(() => {
     if (mode !== "create") return;
@@ -188,6 +200,7 @@ export function ActivityFormScreen({
 
   function chooseProfile(profile: OrganiserProfile) {
     const previous = selectedProfile;
+    rememberPostingAs(profile.id);
     setForm((f) => {
       const c = f.contact;
       const fill = (current: string, before: string | undefined, next: string) =>
@@ -197,8 +210,9 @@ export function ActivityFormScreen({
         organiserProfileId: profile.id,
         contact: {
           ...c,
-          email: fill(c.email, previous?.email, profile.isDefault ? me?.email ?? "" : profile.email),
           phone: fill(c.phone, previous?.defaultPhone, profile.defaultPhone),
+          email: fill(c.email, previous?.email, profile.isDefault ? me?.email ?? "" : profile.email),
+          address: fill(c.address, previous?.defaultAddress, profile.defaultAddress),
           website: fill(c.website, previous?.defaultWebsite, profile.defaultWebsite),
         },
       };
@@ -209,9 +223,10 @@ export function ActivityFormScreen({
     if (draft) return null;
     if (!form.name.trim()) return VALIDATION.title;
     if (form.pins.length === 0) return VALIDATION.location;
-    const unnamed = form.pins.findIndex((p) => !p.label.trim());
-    if (unnamed >= 0) return `Please name map point ${unnamed + 1}.`;
+    if (form.pins.some((p) => !Number.isFinite(p.lat) || !Number.isFinite(p.lng))) return VALIDATION.pinOnMap;
+    if (form.pins.some((p) => !p.label.trim())) return VALIDATION.pinName;
     if (!form.startsAt) return "Please choose a start date and time.";
+    if (form.schedule === "single" && !form.endsAt) return VALIDATION.endRequired;
     if (form.endsAt && Date.parse(form.endsAt) <= Date.parse(form.startsAt)) return VALIDATION.endBeforeStart;
     return null;
   }
@@ -233,6 +248,7 @@ export function ActivityFormScreen({
     setError(null);
     const draft = kind === "draft";
     const problem = validate(draft);
+    setShowErrors(!draft && problem !== null);
     if (problem) return setError(problem);
 
     if (kind === "save" && published && savedCount > 0 && original.current && notifyChoice === undefined) {
@@ -308,7 +324,7 @@ export function ActivityFormScreen({
     return {
       organiser: selectedProfile ? (selectedProfile.isDefault ? me?.displayName || "Myself" : selectedProfile.organiserName) : "",
       badge,
-      price: form.priceKind ? priceLabel({ kind: form.priceKind, amount: form.priceAmount, from: form.priceFrom }) : "",
+      price: priceAndBookingLine(form.priceRows, form.bookingMode),
       ages: AGE_TAGS.filter((t) => form.ageTags.includes(t.id)).map((t) => t.label),
       contact: publicContact(form.contact),
     };
@@ -396,38 +412,34 @@ export function ActivityFormScreen({
             {profiles === null ? (
               <p className="text-sm text-[#5A6A6B]">Loading your profiles…</p>
             ) : (
-              <PostingAsChips
+              <PostingAsSelect
                 profiles={profiles}
                 selectedId={selectedProfile?.id ?? ""}
                 onSelect={(id) => {
                   const profile = profiles.find((p) => p.id === id);
                   if (profile) chooseProfile(profile);
                 }}
-                onCreated={(profile) => setProfiles((list) => [...(list ?? []), profile])}
+                onCreated={(profile) => {
+                  setProfiles((list) => [...(list ?? []), profile]);
+                  chooseProfile(profile);
+                }}
               />
             )}
             {postingAsMyself && <p className="text-sm text-[#5A6A6B]">{MYSELF_SAFETY_NOTE}</p>}
           </section>
         )}
 
-        <Section title="Where">
-          <PointsEditor
-            pins={form.pins}
-            locationLabel={form.locationLabel}
-            onChange={(next) => setForm((f) => ({ ...f, pins: next.pins, locationLabel: next.locationLabel }))}
-            organiserName={selectedProfile && !selectedProfile.isDefault ? selectedProfile.organiserName : undefined}
-            organiserAddress={selectedProfile && !selectedProfile.isDefault ? selectedProfile.defaultAddress : undefined}
-          />
-        </Section>
-
         <Section title="Basic info">
           <div className="space-y-2">
-            <Label htmlFor="activity-title">Title</Label>
+            <Label htmlFor="activity-title">
+              Title <span className="text-[#B5532A]">★</span>
+            </Label>
             <Input
               id="activity-title"
               value={form.name}
               maxLength={MAX_TITLE}
               disabled={!owner}
+              placeholder={TITLE_PLACEHOLDER}
               onChange={(e) => set("name", e.target.value)}
               className="h-11 rounded-xl"
             />
@@ -436,7 +448,9 @@ export function ActivityFormScreen({
             </p>
           </div>
           <div className="space-y-2">
-            <Label htmlFor="activity-category">Category</Label>
+            <Label htmlFor="activity-category">
+              Category <span className="text-[#B5532A]">★</span>
+            </Label>
             <select
               id="activity-category"
               value={form.categoryId}
@@ -451,6 +465,20 @@ export function ActivityFormScreen({
                 </option>
               ))}
             </select>
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="activity-highlights">Highlights</Label>
+            <Input
+              id="activity-highlights"
+              value={form.highlights}
+              maxLength={MAX_HIGHLIGHTS}
+              placeholder={HIGHLIGHTS_PLACEHOLDER}
+              onChange={(e) => set("highlights", e.target.value)}
+              className="h-11 rounded-xl"
+            />
+            <p className="text-xs text-[#6B7C7D]">
+              {form.highlights.length}/{MAX_HIGHLIGHTS}
+            </p>
           </div>
           <div className="space-y-2">
             <Label htmlFor="activity-description">Description</Label>
@@ -469,11 +497,26 @@ export function ActivityFormScreen({
         </Section>
 
         <Section title="Date & time">
-          <DateTimeSection form={form} set={set} />
+          <DateTimeSection form={form} set={set} showErrors={showErrors} />
         </Section>
 
         <Section title="Who it’s for">
           <WhoForSection form={form} set={set} showPrice={owner && !postingAsMyself} lockedPrice={!owner} />
+        </Section>
+
+        <Section title="Where">
+          <PointsEditor
+            value={{
+              pins: form.pins,
+              locationLabel: form.locationLabel,
+              locationTags: form.locationTags,
+              locationTagsOther: form.locationTagsOther,
+            }}
+            onChange={(next) => setForm((f) => ({ ...f, ...next }))}
+            organiserName={selectedProfile && !selectedProfile.isDefault ? selectedProfile.organiserName : undefined}
+            organiserAddress={selectedProfile && !selectedProfile.isDefault ? selectedProfile.defaultAddress : undefined}
+            showErrors={showErrors}
+          />
         </Section>
 
         <Section title="Additional notes">
@@ -487,7 +530,7 @@ export function ActivityFormScreen({
           />
         </Section>
 
-        <Section title="Contact">
+        <Section title="Contact for this activity">
           <ContactSection contact={form.contact} onChange={(c) => set("contact", c)} simple={postingAsMyself} />
         </Section>
 
@@ -497,10 +540,13 @@ export function ActivityFormScreen({
           </Section>
         )}
 
-        {owner &&
-          (mode === "create" && !savedId ? (
-            !postingAsMyself && (
-              <section className={card}>
+        <Section
+          title="Updates & publishing"
+          hint="Save a draft to keep working, or publish when you’re ready. People who saved this activity are told about big changes, and you choose whether to notify them."
+        >
+          {owner &&
+            (mode === "create" && !savedId ? (
+              !postingAsMyself && (
                 <LinkedItemSelect
                   id="activity-coupon"
                   label="Attach a coupon (optional)"
@@ -512,15 +558,15 @@ export function ActivityFormScreen({
                   loading={optionsLoading}
                   onChange={(v) => set("couponId", v)}
                 />
-              </section>
-            )
-          ) : (
-            attachedCoupon && (
-              <p className="rounded-xl bg-[#F0F7F7] px-3 py-2 text-sm text-[#14383A]">
-                Coupon attached: <strong>{attachedCoupon}</strong>
-              </p>
-            )
-          ))}
+              )
+            ) : (
+              attachedCoupon && (
+                <p className="rounded-xl bg-[#F0F7F7] px-3 py-2 text-sm text-[#14383A]">
+                  Coupon attached: <strong>{attachedCoupon}</strong>
+                </p>
+              )
+            ))}
+        </Section>
 
         {error && (
           <p className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">
@@ -615,7 +661,7 @@ export function ActivityFormScreen({
                     timeStyle: form.allDay ? undefined : "short",
                   })
                 : "No date chosen yet"}
-              {form.repeat !== "none" ? " · repeats" : ""}
+              {form.schedule === "recurring" ? " · repeats" : ""}
             </p>
             {form.pins.length > 0 && (
               <ol className="list-decimal space-y-1 pl-5">

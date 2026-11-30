@@ -57,7 +57,7 @@ export function OrganiserProfilesSection() {
       <ul className="divide-y divide-[#E3EEEE]">
         {profiles.map((p) => {
           const badge = domainBadge(
-            publicDomain({ email: p.email, showDomain: p.showDomain, verifiedAt: p.verifiedAt }),
+            publicDomain({ email: p.email, showDomain: p.showDomain, hidePersonalPart: p.hidePersonalPart, verifiedAt: p.verifiedAt }),
           );
           return (
             <li key={p.id} className="flex items-center gap-3 py-2">

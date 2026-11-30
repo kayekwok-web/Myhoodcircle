@@ -1,13 +1,19 @@
 import { ExternalLink } from "lucide-react";
 import { AGE_TAGS, FAMILY_FACILITIES, WHEELCHAIR_OPTIONS, priceLabel } from "@/lib/activity-spec";
 import { safeHttpUrl } from "@/lib/links";
+import { priceAndBookingLine, priceTagLabel } from "@/lib/price-rows";
 import type { Activity } from "@/lib/types";
 
 const heading = "mb-2 text-sm font-semibold uppercase tracking-wide text-[#6B7C7D]";
 
 /** Price, booking, access, notes and the contact details the organiser chose to show. */
 export function ActivityExtras({ activity }: { activity: Activity }) {
-  const price = activity.price ? priceLabel(activity.price) : "";
+  const rows = activity.priceRows ?? [];
+  const price = activity.priceRows || activity.bookingMode
+    ? priceAndBookingLine(rows, activity.bookingMode ?? "drop_in")
+    : activity.price
+      ? priceLabel(activity.price)
+      : "";
   const ages = AGE_TAGS.filter((t) => activity.ageTags?.includes(t.id)).map((t) => t.label);
   const wheelchair = WHEELCHAIR_OPTIONS.find((o) => o.id === activity.wheelchair && o.id !== "")?.label;
   const facilities = FAMILY_FACILITIES.filter((f) => activity.facilities?.includes(f.id)).map((f) => f.label);
@@ -18,12 +24,15 @@ export function ActivityExtras({ activity }: { activity: Activity }) {
         contact.name && ["Contact", contact.name],
         contact.phone && ["Phone", contact.phone],
         contact.email && ["Email", contact.email],
+        contact.address && ["Address", contact.address],
         contact.website && ["Website", contact.website],
       ].filter(Boolean) as Array<[string, string]>)
     : [];
   const quick = [price, ...ages, wheelchair, ...facilities].filter(Boolean) as string[];
 
-  if (quick.length === 0 && !booking && !activity.notes && contactLines.length === 0) return null;
+  if (quick.length === 0 && !booking && !activity.notes && contactLines.length === 0 && rows.length === 0 && !activity.placeNotes) {
+    return null;
+  }
 
   return (
     <>
@@ -39,6 +48,31 @@ export function ActivityExtras({ activity }: { activity: Activity }) {
               ))}
             </ul>
           )}
+          {rows.length > 0 && (
+            <ul className="mt-3 space-y-1 text-sm text-[#4A5C5D]" data-testid="price-rows">
+              {rows.map((r, i) => {
+                const who =
+                  r.kind === "tag"
+                    ? priceTagLabel(r.tag, r.otherLabel)
+                    : r.ageMin === null && r.ageMax === null
+                      ? "All ages"
+                      : r.ageMax === null
+                        ? `Age ${r.ageMin}+`
+                        : r.ageMin === null
+                          ? `Up to age ${r.ageMax}`
+                          : r.ageMin === r.ageMax
+                            ? `Age ${r.ageMin}`
+                            : `Ages ${r.ageMin}–${r.ageMax}`;
+                const amount = Number(r.price) > 0 ? `£${r.price}` : "Free";
+                return (
+                  <li key={i}>
+                    <span className="font-medium text-[#14383A]">{who}:</span> {amount}
+                    {r.remarks ? ` · ${r.remarks}` : ""}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
           {booking && (
             <a
               href={booking}
@@ -49,6 +83,12 @@ export function ActivityExtras({ activity }: { activity: Activity }) {
               Book <ExternalLink className="size-4" />
             </a>
           )}
+        </section>
+      )}
+      {activity.placeNotes && (
+        <section>
+          <h2 className={heading}>About the place</h2>
+          <p className="text-sm text-[#4A5C5D]">{activity.placeNotes}</p>
         </section>
       )}
       {activity.notes && (

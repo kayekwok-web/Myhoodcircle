@@ -6,8 +6,9 @@ import type { ContactForm } from "@/lib/activity-spec";
 
 const FIELDS = [
   { key: "name", hide: "hideName", label: "Contact name", type: "text" },
-  { key: "email", hide: "hideEmail", label: "Email", type: "email" },
   { key: "phone", hide: "hidePhone", label: "Phone", type: "tel" },
+  { key: "email", hide: "hideEmail", label: "Email", type: "email" },
+  { key: "address", hide: "hideAddress", label: "Address", type: "text" },
   { key: "website", hide: "hideWebsite", label: "Website", type: "text" },
 ] as const;
 
