@@ -114,7 +114,7 @@ export function ProfileSection() {
                 id="profile-language"
                 value={language}
                 onChange={(e) => setLanguage(e.target.value)}
-                className="h-11 w-full rounded-xl border border-input bg-background px-3 text-base"
+                className="mhc-select h-11 w-full rounded-xl border border-input bg-background px-3 text-base"
               >
                 {SUPPORTED_LANGUAGES.map((l) => (
                   <option key={l.code} value={l.code}>
