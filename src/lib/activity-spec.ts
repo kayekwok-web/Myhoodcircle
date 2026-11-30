@@ -152,7 +152,7 @@ export const EMPTY_CONTACT: ContactForm = {
   website: "",
   links: [],
   hideName: false,
-  hideEmail: true,
+  hideEmail: false,
   hidePhone: false,
   hideAddress: false,
   hideWebsite: false,
