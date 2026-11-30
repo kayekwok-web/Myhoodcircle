@@ -313,7 +313,7 @@ export function CouponFormScreen({
 
           <LinkedItemSelect
             id="coupon-activity"
-            label="Link to an activity (optional)"
+            label="Coupon for an activity (optional)"
             hint="One coupon, one activity. Shown on the activity page."
             noneLabel="No activity"
             emptyText="Every activity already has a coupon."
