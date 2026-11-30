@@ -60,17 +60,27 @@ export function defaultRecurrenceEndDate(from: Date = new Date()): string {
   return `${year}-12-31`;
 }
 
-export type RepeatOption = "none" | "weekly" | "fortnightly" | "monthly";
+export type RepeatOption = "none" | "daily" | "weekly" | "fortnightly" | "monthly";
 
 export const REPEAT_LABELS: Record<RepeatOption, string> = {
   none: "Does not repeat",
+  daily: "Every day",
   weekly: "Every week",
   fortnightly: "Every 2 weeks",
   monthly: "Every month",
 };
 
-export function repeatToPattern(option: RepeatOption): RecurrencePattern | null {
-  if (option === "weekly") return { kind: "every", interval: 1, unit: "week" };
+export function repeatToPattern(
+  option: RepeatOption,
+  weekdays: readonly number[] = [],
+): RecurrencePattern | null {
+  if (option === "daily") return { kind: "every", interval: 1, unit: "day" };
+  if (option === "weekly") {
+    const days = normaliseWeekdays(weekdays);
+    return days.length > 0
+      ? { kind: "every", interval: 1, unit: "week", weekdays: days }
+      : { kind: "every", interval: 1, unit: "week" };
+  }
   if (option === "fortnightly") {
     return { kind: "every", interval: 2, unit: "week" };
   }
@@ -82,6 +92,7 @@ export function patternToRepeat(
   pattern: RecurrencePattern | undefined | null,
 ): RepeatOption {
   if (pattern?.kind !== "every") return "none";
+  if (pattern.unit === "day" && pattern.interval === 1) return "daily";
   if (pattern.unit === "week" && pattern.interval === 1) return "weekly";
   if (pattern.unit === "week" && pattern.interval === 2) return "fortnightly";
   if (pattern.unit === "month" && pattern.interval === 1) return "monthly";
@@ -91,15 +102,24 @@ export function patternToRepeat(
 export function isRepeatOption(value: unknown): value is RepeatOption {
   return (
     value === "none" ||
+    value === "daily" ||
     value === "weekly" ||
     value === "fortnightly" ||
     value === "monthly"
   );
 }
 
+/** ISO weekdays 1 (Monday) to 7 (Sunday), sorted, without duplicates or invalid values. */
+export function normaliseWeekdays(days: readonly unknown[]): number[] {
+  const valid = days.filter((d): d is number => Number.isInteger(d) && (d as number) >= 1 && (d as number) <= 7);
+  return [...new Set(valid)].sort((a, b) => a - b);
+}
+
 const LONDON = "Europe/London";
 const MAX_EXPANDED = 8;
 const MAX_STEPS = 400;
+/** Safety bound on days scanned when looking for the next few occurrences. */
+const MAX_DAY_SCAN = 4000;
 
 type WallParts = {
   year: number;
@@ -147,9 +167,51 @@ function dateKey(w: WallParts): string {
   return `${w.year}-${pad(w.month)}-${pad(w.day)}`;
 }
 
+function isoWeekday(year: number, month: number, day: number): number {
+  const w = new Date(Date.UTC(year, month - 1, day)).getUTCDay();
+  return w === 0 ? 7 : w;
+}
+
+type YMD = { y: number; m: number; d: number };
+
+/** The series' calendar dates in order, forever; callers stop it. */
+function* seriesDates(base: WallParts, pattern: Extract<RecurrencePattern, { kind: "every" }>): Generator<YMD> {
+  if (pattern.unit === "day" || (pattern.unit === "week" && (pattern.weekdays?.length ?? 0) > 0)) {
+    const days = pattern.unit === "week" ? pattern.weekdays ?? [] : [];
+    const startMonday = Date.UTC(base.year, base.month - 1, base.day) -
+      (isoWeekday(base.year, base.month, base.day) - 1) * 86_400_000;
+    for (let i = 0; i < MAX_DAY_SCAN; i++) {
+      const dt = new Date(Date.UTC(base.year, base.month - 1, base.day + i));
+      const y = dt.getUTCFullYear();
+      const m = dt.getUTCMonth() + 1;
+      const d = dt.getUTCDate();
+      if (pattern.unit === "day") {
+        if (i % pattern.interval === 0) yield { y, m, d };
+        continue;
+      }
+      const week = Math.floor((dt.getTime() - startMonday) / (7 * 86_400_000));
+      if (week % pattern.interval === 0 && days.includes(isoWeekday(y, m, d))) yield { y, m, d };
+    }
+    return;
+  }
+  for (let k = 0; k < MAX_STEPS; k++) {
+    if (pattern.unit === "week") {
+      const dt = new Date(Date.UTC(base.year, base.month - 1, base.day + 7 * pattern.interval * k));
+      yield { y: dt.getUTCFullYear(), m: dt.getUTCMonth() + 1, d: dt.getUTCDate() };
+    } else {
+      const total = base.month - 1 + pattern.interval * k * (pattern.unit === "year" ? 12 : 1);
+      const y = base.year + Math.floor(total / 12);
+      const m = (total % 12) + 1;
+      yield { y, m, d: Math.min(base.day, new Date(Date.UTC(y, m, 0)).getUTCDate()) };
+    }
+  }
+}
+
 /**
- * Upcoming occurrences for a weekly / fortnightly / monthly rule, stepped in UK
+ * Upcoming occurrences for a daily / weekly / fortnightly / monthly rule, stepped in UK
  * wall-clock time so a 10:00 class stays at 10:00 across the clock change.
+ * `count` is the number of dates in the series (skipped dates still use up a slot);
+ * `skip` lists YYYY-MM-DD dates that do not happen.
  */
 export function expandOccurrences(input: {
   idPrefix: string;
@@ -157,6 +219,8 @@ export function expandOccurrences(input: {
   endsAt: string;
   pattern: RecurrencePattern;
   endsOn?: string | null;
+  count?: number | null;
+  skip?: readonly string[];
   now?: Date;
 }): Occurrence[] {
   const { pattern } = input;
@@ -167,29 +231,21 @@ export function expandOccurrences(input: {
   const duration = Math.max(endMs - startMs, 0);
   const now = (input.now ?? new Date()).getTime();
   const base = londonParts(startMs);
+  const skip = new Set(input.skip ?? []);
   const out: Occurrence[] = [];
 
-  for (let k = 0; k < MAX_STEPS && out.length < MAX_EXPANDED; k++) {
-    let y = base.year;
-    let m = base.month;
-    let d = base.day;
-    if (pattern.unit === "week" || pattern.unit === "day") {
-      const step = pattern.unit === "week" ? 7 : 1;
-      const dt = new Date(Date.UTC(y, m - 1, d + step * pattern.interval * k));
-      y = dt.getUTCFullYear();
-      m = dt.getUTCMonth() + 1;
-      d = dt.getUTCDate();
-    } else {
-      const total = base.month - 1 + pattern.interval * k * (pattern.unit === "year" ? 12 : 1);
-      y = base.year + Math.floor(total / 12);
-      m = (total % 12) + 1;
-      d = Math.min(base.day, new Date(Date.UTC(y, m, 0)).getUTCDate());
-    }
-    const occStart = londonWallToUtc(y, m, d, base.hour, base.minute);
-    if (input.endsOn && dateKey(londonParts(occStart)) > input.endsOn) break;
+  let k = 0;
+  for (const date of seriesDates(base, pattern)) {
+    if (out.length >= MAX_EXPANDED) break;
+    if (input.count && k >= input.count) break;
+    const index = k++;
+    const occStart = londonWallToUtc(date.y, date.m, date.d, base.hour, base.minute);
+    const key = dateKey(londonParts(occStart));
+    if (input.endsOn && key > input.endsOn) break;
+    if (skip.has(key)) continue;
     if (occStart + duration < now) continue;
     out.push({
-      id: `${input.idPrefix}-${k}`,
+      id: `${input.idPrefix}-${index}`,
       startsAt: new Date(occStart).toISOString(),
       endsAt: new Date(occStart + duration).toISOString(),
     });
@@ -197,41 +253,62 @@ export function expandOccurrences(input: {
   return out;
 }
 
-/** Validates the organiser's repeat choice; returns the rule to store (or null). */
+export type RepeatRule =
+  | { ok: true; pattern: RecurrencePattern | null; endsOn: string | null; count: number | null; skip: string[] }
+  | { ok: false; error: string };
+
+/**
+ * Validates the organiser's repeat choice. An end time is optional (a repeating
+ * activity without one just has no end time). Either "until" or "number of
+ * times" may be given; with neither, the default end date applies.
+ */
 export function resolveRepeatInput(input: {
   repeat?: unknown;
   repeatUntil?: unknown;
+  repeatCount?: unknown;
+  repeatWeekdays?: unknown;
+  skipDates?: unknown;
   startsAt?: string | null;
   endsAt?: string | null;
-}):
-  | { ok: true; pattern: RecurrencePattern | null; endsOn: string | null }
-  | { ok: false; error: string } {
+}): RepeatRule {
   const option = isRepeatOption(input.repeat) ? input.repeat : "none";
-  const pattern = repeatToPattern(option);
-  if (!pattern) return { ok: true, pattern: null, endsOn: null };
-  if (!input.startsAt || !input.endsAt) {
-    return { ok: false, error: "Add a start and end time to repeat an activity." };
+  const weekdays = Array.isArray(input.repeatWeekdays) ? normaliseWeekdays(input.repeatWeekdays) : [];
+  const pattern = repeatToPattern(option, weekdays);
+  if (!pattern) return { ok: true, pattern: null, endsOn: null, count: null, skip: [] };
+  if (!input.startsAt) {
+    return { ok: false, error: "Add a start time to repeat an activity." };
   }
   const start = Date.parse(input.startsAt);
-  const end = Date.parse(input.endsAt);
-  if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) {
-    return { ok: false, error: "End time must be after the start time." };
+  if (!Number.isFinite(start)) return { ok: false, error: "Enter a valid start time." };
+  if (input.endsAt && Date.parse(input.endsAt) < start) {
+    return { ok: false, error: "The end time must be after the start time." };
   }
   const startKey = dateKey(londonParts(start));
-  let endsOn = defaultRecurrenceEndDate(new Date(start));
+
+  let count: number | null = null;
+  if (input.repeatCount !== undefined && input.repeatCount !== null && input.repeatCount !== "") {
+    const n = Number(input.repeatCount);
+    if (!Number.isInteger(n) || n < 1) {
+      return { ok: false, error: "Number of times must be a whole number, 1 or more." };
+    }
+    count = n;
+  }
+
+  let endsOn: string | null = null;
   if (typeof input.repeatUntil === "string" && input.repeatUntil.trim()) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(input.repeatUntil)) {
       return { ok: false, error: "Repeat-until date is not valid." };
     }
     endsOn = input.repeatUntil;
+    if (endsOn < startKey) {
+      return { ok: false, error: "Repeat-until date must be after the first date." };
+    }
+  } else if (count === null) {
+    endsOn = defaultRecurrenceEndDate(new Date(start));
   }
-  if (endsOn < startKey) {
-    return { ok: false, error: "Repeat-until date must be after the first date." };
-  }
-  const limit = new Date(start);
-  limit.setUTCFullYear(limit.getUTCFullYear() + 2);
-  if (endsOn > dateKey(londonParts(limit.getTime()))) {
-    return { ok: false, error: "Repeat for at most 2 years." };
-  }
-  return { ok: true, pattern, endsOn };
+
+  const skip = Array.isArray(input.skipDates)
+    ? [...new Set(input.skipDates.filter((d): d is string => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d)))].sort()
+    : [];
+  return { ok: true, pattern, endsOn, count, skip };
 }

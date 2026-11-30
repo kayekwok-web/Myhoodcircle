@@ -9,6 +9,10 @@ export type PlaceType =
   | "toilet"
   | "trail"
   | "artwork"
+  | "accessible_entrance"
+  | "stage"
+  | "stall"
+  | "wheelchair_viewing"
   | "other";
 
 export type LinkType =
@@ -23,6 +27,8 @@ export type RecurrencePattern =
       kind: "every";
       interval: number;
       unit: "day" | "week" | "month" | "year";
+      /** Weekly only: days of the week, 1 (Monday) to 7 (Sunday). Empty means the start date's weekday. */
+      weekdays?: number[];
     }
   | {
       kind: "nth_weekday";
@@ -129,6 +135,34 @@ export interface Activity {
   couponId?: string;
   published: boolean;
   status: "draft" | "published" | "archived";
+  /** Who posted it, as shown publicly. Absent for seed activities. */
+  organiser?: ActivityOrganiser;
+  /** Extra detail from the create form. All optional. */
+  ageTags?: string[];
+  wheelchair?: string;
+  facilities?: string[];
+  price?: { kind: "free" | "paid" | "donation"; amount?: string; from?: boolean };
+  bookingUrl?: string;
+  notes?: string;
+  contact?: PublicContact;
+  allDay?: boolean;
+  /** Set when the organiser cancelled the whole activity. */
+  cancelledAt?: string;
+}
+
+export interface ActivityOrganiser {
+  profileId: string;
+  kind: string;
+  /** Domain after the @, only when the owner chose to show it and the email is verified. */
+  domain: string | null;
+}
+
+/** Contact details for one activity. Fields the organiser hid are never present. */
+export interface PublicContact {
+  name?: string;
+  email?: string;
+  phone?: string;
+  website?: string;
 }
 
 export interface Organisation {

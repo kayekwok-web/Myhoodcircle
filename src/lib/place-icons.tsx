@@ -1,10 +1,13 @@
 import {
+  Accessibility,
   Bus,
   DoorOpen,
   Flag,
   MapPin,
+  Mic,
   Palette,
   ParkingCircle,
+  Store,
   Toilet,
   TreePine,
 } from "lucide-react";
@@ -59,6 +62,26 @@ const meta: Record<
     label: "Artwork",
     className: "bg-[#805AD5] text-white",
     Icon: Palette,
+  },
+  accessible_entrance: {
+    label: "Accessible entrance",
+    className: "bg-[#167C80] text-white",
+    Icon: Accessibility,
+  },
+  stage: {
+    label: "Stage",
+    className: "bg-[#B83280] text-white",
+    Icon: Mic,
+  },
+  stall: {
+    label: "Stall",
+    className: "bg-[#B7791F] text-white",
+    Icon: Store,
+  },
+  wheelchair_viewing: {
+    label: "Wheelchair viewing area",
+    className: "bg-[#2B6CB0] text-white",
+    Icon: Accessibility,
   },
   other: {
     label: "Location",

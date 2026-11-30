@@ -315,7 +315,7 @@ export async function removeProfile(
   db: Db,
   userId: string,
   profileId: string,
-): Promise<{ ok: boolean; error?: string }> {
+): Promise<{ ok: true } | { ok: false; error: string }> {
   const existing = await getOwnProfile(db, userId, profileId);
   if (!existing) return { ok: false, error: "We couldn't find that profile." };
   if (existing.isDefault) return { ok: false, error: "Myself can't be removed." };

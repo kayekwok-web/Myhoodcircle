@@ -173,7 +173,7 @@ async function queueYearlyEmail(
         now,
         deps.cfg.linkValidDays,
       ),
-      scheduleUrl: `${deps.ctx.baseUrl}/schedule`,
+      scheduleUrl: `${deps.ctx.baseUrl}/account/schedule`,
       reminder: step === "reminder",
       includePromotional: row.address_status !== "unsubscribed",
       unsubscribeUrl: unsubscribeUrl(deps, row.email),
@@ -422,7 +422,7 @@ export async function queueHiddenProfileNotices(
     const mail = hiddenProfileCopyEmail(
       {
         organiserNames: profileIds.map((id) => names.get(id) ?? "An organiser"),
-        scheduleUrl: `${deps.ctx.baseUrl}/schedule`,
+        scheduleUrl: `${deps.ctx.baseUrl}/account/schedule`,
       },
       deps.ctx,
     );

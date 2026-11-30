@@ -2,15 +2,15 @@ import { defaultRecurrenceEndDate } from "@/lib/recurrence";
 import type { Activity, Category, Coupon, Organisation } from "@/lib/types";
 
 export const categories: Category[] = [
-  { id: "cat-family", name: "Family", slug: "family" },
-  { id: "cat-sport", name: "Sport", slug: "sport" },
-  { id: "cat-arts", name: "Arts & Crafts", slug: "arts-crafts" },
-  { id: "cat-music", name: "Music", slug: "music" },
-  { id: "cat-nature", name: "Nature", slug: "nature" },
-  { id: "cat-education", name: "Education", slug: "education" },
-  { id: "cat-community", name: "Community", slug: "community" },
-  { id: "cat-food", name: "Food", slug: "food" },
-  { id: "cat-markets", name: "Markets", slug: "markets" },
+  { id: "cat-sport", name: "Sports & games", slug: "sports-games" },
+  { id: "cat-music", name: "Music & performance", slug: "music-performance" },
+  { id: "cat-arts", name: "Arts & crafts", slug: "arts-crafts" },
+  { id: "cat-markets", name: "Markets & festivals", slug: "markets-festivals" },
+  { id: "cat-family", name: "Kids & family", slug: "kids-family" },
+  { id: "cat-nature", name: "Walks & outdoors", slug: "walks-outdoors" },
+  { id: "cat-community", name: "Community & volunteering", slug: "community-volunteering" },
+  { id: "cat-food", name: "Food & drink", slug: "food-drink" },
+  { id: "cat-education", name: "Workshops & learning", slug: "workshops-learning" },
   { id: "cat-other", name: "Other", slug: "other" },
 ];
 
