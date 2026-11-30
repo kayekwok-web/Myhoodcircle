@@ -83,6 +83,9 @@ export function CouponDetail({
         </span>
         <div className="space-y-2">
           <p className="text-base text-[#14383A]">{coupon.offer}</p>
+          {coupon.otherTerms && (
+            <p className="whitespace-pre-wrap text-sm text-[#14383A]">{coupon.otherTerms}</p>
+          )}
           {coupon.validUntil && (
             <p
               className={

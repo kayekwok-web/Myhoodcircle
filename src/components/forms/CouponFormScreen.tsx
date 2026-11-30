@@ -11,6 +11,7 @@ import { EnglishDateInput } from "@/components/ui/english-date-time";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { EMPTY_COUPON_FORM, type CouponFormData } from "@/lib/activity-form";
+import { RECURRING_END_MAX } from "@/lib/activity-spec";
 import { couponPath } from "@/lib/data";
 import type { OrganiserProfile } from "@/lib/organiser-types";
 import type { Coupon } from "@/lib/types";
@@ -87,6 +88,7 @@ export function CouponFormScreen({
           setForm({
             title: c.title,
             offer: c.offer,
+            otherTerms: c.otherTerms ?? "",
             validUntil: c.validUntil ?? "",
             activityId: mode === "edit" ? c.activityId ?? "" : "",
           });
@@ -127,6 +129,12 @@ export function CouponFormScreen({
     if (!draft && (!form.title.trim() || !form.offer.trim())) {
       return setError("Add a coupon title and the offer.");
     }
+    if (!draft && !form.validUntil.trim()) {
+      return setError("Add an expiry date.");
+    }
+    if (form.validUntil && form.validUntil > RECURRING_END_MAX) {
+      return setError("The expiry date cannot be after 31 Dec 2027.");
+    }
     setBusy(kind);
     try {
       const res = await fetch(savedId ? `/api/coupons/${encodeURIComponent(savedId)}` : "/api/coupons", {
@@ -135,6 +143,7 @@ export function CouponFormScreen({
         body: JSON.stringify({
           title: form.title,
           offer: form.offer,
+          otherTerms: form.otherTerms,
           validUntil: form.validUntil || undefined,
           activityId: form.activityId || undefined,
           organiserProfileId: !savedId && profileId ? profileId : undefined,
@@ -247,10 +256,13 @@ export function CouponFormScreen({
             />
           )}
           <div className="space-y-2">
-            <Label htmlFor="coupon-title">Coupon title</Label>
+            <div className="flex items-baseline justify-between gap-3">
+              <Label htmlFor="coupon-title">Coupon title</Label>
+              <span className="text-xs text-[#6B7C7D]">{form.title.length}/50</span>
+            </div>
             <Input
               id="coupon-title"
-              maxLength={120}
+              maxLength={50}
               value={form.title}
               onChange={(e) => set("title", e.target.value)}
               className="h-11 rounded-xl"
@@ -259,10 +271,13 @@ export function CouponFormScreen({
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="coupon-offer">Terms</Label>
+            <div className="flex items-baseline justify-between gap-3">
+              <Label htmlFor="coupon-offer">Terms</Label>
+              <span className="text-xs text-[#6B7C7D]">{form.offer.length}/100</span>
+            </div>
             <Input
               id="coupon-offer"
-              maxLength={300}
+              maxLength={100}
               value={form.offer}
               onChange={(e) => set("offer", e.target.value)}
               className="h-11 rounded-xl"
@@ -271,10 +286,26 @@ export function CouponFormScreen({
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="coupon-until">Valid until (optional)</Label>
+            <div className="flex items-baseline justify-between gap-3">
+              <Label htmlFor="coupon-other-terms">Other terms (optional)</Label>
+              <span className="text-xs text-[#6B7C7D]">{form.otherTerms.length}/2000</span>
+            </div>
+            <textarea
+              id="coupon-other-terms"
+              maxLength={2000}
+              rows={6}
+              value={form.otherTerms}
+              onChange={(e) => set("otherTerms", e.target.value)}
+              className="w-full rounded-xl border border-input bg-background px-3 py-2 text-base"
+            />
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="coupon-until">Valid until</Label>
             <EnglishDateInput
               id="coupon-until"
-              aria-label="Valid until"
+              aria-label="Expiry date"
+              max={RECURRING_END_MAX}
               value={form.validUntil}
               onChange={(v) => set("validUntil", v)}
             />

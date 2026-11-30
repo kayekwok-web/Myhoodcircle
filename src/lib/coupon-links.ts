@@ -25,13 +25,14 @@ type DbCouponRow = {
   title: string;
   merchant_name: string;
   offer: string;
+  other_terms: string;
   valid_until: string | null;
   activity_id: string | null;
   published: boolean;
   organiser_profile_id?: string | null;
 };
 
-const COUPON_COLUMNS = `id, slug, owner_user_id, title, merchant_name, offer,
+const COUPON_COLUMNS = `id, slug, owner_user_id, title, merchant_name, offer, other_terms,
   valid_until::text as valid_until, activity_id, published, organiser_profile_id`;
 
 /** Public lists skip paused coupons and coupons of a profile waiting for its yearly check. */
@@ -48,6 +49,7 @@ function toCoupon(row: DbCouponRow): Coupon {
     title: row.title,
     merchantName: row.merchant_name,
     offer: row.offer,
+    otherTerms: row.other_terms || undefined,
     validUntil: row.valid_until ?? undefined,
     activityId: row.activity_id ?? undefined,
     draft: row.published ? undefined : true,
@@ -155,6 +157,7 @@ export async function createUserCoupon(input: {
   title: string;
   merchantName: string;
   offer: string;
+  otherTerms: string;
   validUntil: string | null;
   activityId: string | null;
   organiserProfileId?: string | null;
@@ -179,9 +182,9 @@ export async function createUserCoupon(input: {
   try {
     const rows = await sql<DbCouponRow>(
       `insert into user_coupons
-         (slug, owner_user_id, title, merchant_name, offer, valid_until, activity_id, published,
+         (slug, owner_user_id, title, merchant_name, offer, other_terms, valid_until, activity_id, published,
           organiser_profile_id)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
        returning ${COUPON_COLUMNS}`,
       [
         slugify(input.title),
@@ -189,6 +192,7 @@ export async function createUserCoupon(input: {
         input.title,
         input.merchantName,
         input.offer,
+        input.otherTerms,
         input.validUntil,
         activityId,
         input.published ?? true,
@@ -314,6 +318,7 @@ export async function updateUserCoupon(
     title: string;
     merchantName: string;
     offer: string;
+    otherTerms: string;
     validUntil: string | null;
     activityId: string | null;
     published: boolean;
@@ -338,8 +343,8 @@ export async function updateUserCoupon(
 
   try {
     const rows = await sql<DbCouponRow>(
-      `update user_coupons set title = $3, merchant_name = $4, offer = $5,
-         valid_until = $6, activity_id = $7, published = $8
+      `update user_coupons set title = $3, merchant_name = $4, offer = $5, other_terms = $6,
+         valid_until = $7, activity_id = $8, published = $9
        where id::text = $1 and owner_user_id = $2
        returning ${COUPON_COLUMNS}`,
       [
@@ -348,6 +353,7 @@ export async function updateUserCoupon(
         input.title,
         input.merchantName,
         input.offer,
+        input.otherTerms,
         input.validUntil,
         activityId,
         input.published,

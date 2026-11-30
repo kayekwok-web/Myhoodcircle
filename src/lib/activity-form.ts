@@ -108,6 +108,7 @@ export const EMPTY_ACTIVITY_FORM: ActivityFormData = {
 export type CouponFormData = {
   title: string;
   offer: string;
+  otherTerms: string;
   validUntil: string;
   activityId: string;
 };
@@ -115,6 +116,7 @@ export type CouponFormData = {
 export const EMPTY_COUPON_FORM: CouponFormData = {
   title: "",
   offer: "",
+  otherTerms: "",
   validUntil: "",
   activityId: "",
 };

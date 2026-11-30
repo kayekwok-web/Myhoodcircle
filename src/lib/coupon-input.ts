@@ -1,13 +1,16 @@
 import "server-only";
+import { RECURRING_END_MAX } from "@/lib/activity-spec";
 
-const MAX_TITLE = 120;
+const MAX_TITLE = 50;
 const MAX_MERCHANT = 120;
-const MAX_OFFER = 300;
+const MAX_OFFER = 100;
+const MAX_OTHER_TERMS = 2000;
 
 export type CouponBody = {
   title?: string;
   merchantName?: string;
   offer?: string;
+  otherTerms?: string;
   validUntil?: string;
   activityId?: string;
   draft?: boolean;
@@ -17,6 +20,7 @@ export type ParsedCoupon = {
   title: string;
   merchantName: string;
   offer: string;
+  otherTerms: string;
   validUntil: string | null;
   activityId: string | null;
 };
@@ -34,6 +38,7 @@ export function parseCouponBody(
 ): { ok: true; value: ParsedCoupon } | { ok: false; error: string } {
   const title = (body.title ?? "").trim();
   const offer = (body.offer ?? "").trim();
+  const otherTerms = (body.otherTerms ?? "").trim();
   const typedMerchant = (body.merchantName ?? "").trim();
   const merchantName =
     typedMerchant || user.displayName.trim() || user.email.split("@")[0];
@@ -47,6 +52,7 @@ export function parseCouponBody(
   if (
     title.length > MAX_TITLE ||
     offer.length > MAX_OFFER ||
+    otherTerms.length > MAX_OTHER_TERMS ||
     merchantName.length > MAX_MERCHANT
   ) {
     return { ok: false, error: "Text is too long." };
@@ -55,12 +61,19 @@ export function parseCouponBody(
   if (validUntil && !isRealDate(validUntil)) {
     return { ok: false, error: "Enter a valid expiry date." };
   }
+  if (validUntil && validUntil > RECURRING_END_MAX) {
+    return { ok: false, error: "The expiry date cannot be after 31 Dec 2027." };
+  }
+  if (!options.draft && !validUntil) {
+    return { ok: false, error: "Add an expiry date." };
+  }
   return {
     ok: true,
     value: {
       title,
       merchantName,
       offer,
+      otherTerms,
       validUntil,
       activityId: (body.activityId ?? "").trim() || null,
     },

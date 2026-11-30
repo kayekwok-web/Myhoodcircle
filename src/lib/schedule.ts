@@ -141,6 +141,7 @@ export function couponRow(
       coupon.title,
       coupon.merchantName,
       coupon.offer,
+      coupon.otherTerms,
       coupon.validUntil,
       label,
       "coupon",

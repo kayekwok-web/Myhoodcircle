@@ -35,6 +35,7 @@ export function filterCoupons<
     title: string;
     merchantName: string;
     offer: string;
+    otherTerms?: string;
     validUntil?: string;
   },
 >(items: T[], filters: CouponFilterState): T[] {
@@ -43,7 +44,7 @@ export function filterCoupons<
   return items.filter((c) => {
     if (c.validUntil && c.validUntil < today) return false;
     if (!q) return true;
-    const hay = `${c.title} ${c.merchantName} ${c.offer}`.toLowerCase();
+    const hay = `${c.title} ${c.merchantName} ${c.offer} ${c.otherTerms ?? ""}`.toLowerCase();
     return hay.includes(q);
   });
 }

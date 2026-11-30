@@ -234,6 +234,8 @@ export interface Coupon {
   title: string;
   merchantName: string;
   offer: string;
+  /** Longer extra terms. Empty when the organiser left them out. */
+  otherTerms?: string;
   validUntil?: string;
   distanceMiles?: number;
   /** The one activity this coupon belongs to (activity id). */

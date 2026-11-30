@@ -327,6 +327,7 @@ export function ScheduleView({ savedOnly = false }: { savedOnly?: boolean }) {
             title: c.title,
             merchantName: c.merchantName,
             offer: c.offer,
+            otherTerms: c.otherTerms,
             validUntil: c.validUntil || undefined,
             activityId: c.activityId || undefined,
             draft: false,
