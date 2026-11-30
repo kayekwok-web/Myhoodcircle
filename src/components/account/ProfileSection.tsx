@@ -103,7 +103,6 @@ export function ProfileSection() {
                 rows={4}
                 onChange={(e) => setBio(e.target.value)}
                 className="w-full rounded-xl border border-input bg-background px-3 py-2 text-base"
-                placeholder="A line or two about you or your group."
               />
               <p className="text-xs text-[#5A6A6B]">
                 {bio.length}/{MAX_BIO}. Plain text only.
