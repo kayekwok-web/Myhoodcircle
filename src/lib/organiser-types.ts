@@ -6,6 +6,7 @@ export const ORGANISER_KINDS = [
   "charity",
   "community",
   "performer",
+  "other",
   "myself",
 ] as const;
 export type OrganiserKind = (typeof ORGANISER_KINDS)[number];
@@ -16,6 +17,7 @@ export const ORGANISER_KIND_LABELS: Record<OrganiserKind, string> = {
   charity: "Charity",
   community: "Community group",
   performer: "Performer / band / artist",
+  other: "Others",
   myself: "Myself",
 };
 
@@ -26,6 +28,7 @@ export const ORGANISER_KIND_ICONS: Record<OrganiserKind, string> = {
   charity: "HeartHandshake",
   community: "Users",
   performer: "Music",
+  other: "Building2",
   myself: "User",
 };
 

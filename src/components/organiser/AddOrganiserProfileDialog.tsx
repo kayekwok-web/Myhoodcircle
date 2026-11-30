@@ -16,7 +16,6 @@ import { emailDomainOf, isFreeWebmail } from "@/lib/webmail";
 import {
   ORGANISER_KINDS,
   ORGANISER_KIND_LABELS,
-  ORGANISER_NAME_HELPER,
   WEBMAIL_HELPER,
   YEARLY_CHECK_HELPER,
   type OrganiserProfile,
@@ -50,8 +49,6 @@ export function AddOrganiserProfileDialog({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const [logoFile, setLogoFile] = useState<File | null>(null);
-  const logoUrl = profile?.logoUrl ?? null;
   const [hidePersonal, setHidePersonal] = useState(profile?.hidePersonalPart ?? true);
 
   const trimmed = email.trim().toLowerCase();
@@ -59,15 +56,6 @@ export function AddOrganiserProfileDialog({
   const verified = verifiedEmail !== "" && verifiedEmail === trimmed;
   const webmail = trimmed.includes("@") && isFreeWebmail(trimmed);
   const alreadyVerified = Boolean(profile?.verifiedAt) && trimmed === profile?.email;
-
-  async function uploadLogo(profileId: string): Promise<string | null> {
-    if (!logoFile) return null;
-    const form = new FormData();
-    form.append("file", logoFile);
-    const res = await fetch(`/api/organiser-profiles/${profileId}/logo`, { method: "POST", body: form });
-    const data = (await res.json().catch(() => ({}))) as { logoUrl?: string; error?: string };
-    return res.ok ? (data.logoUrl ?? null) : (data.error ?? "The logo could not be uploaded.");
-  }
 
   async function save() {
     setBusy(true);
@@ -91,13 +79,7 @@ export function AddOrganiserProfileDialog({
         setError(data.error ?? "Could not add the profile.");
         return;
       }
-      let saved = data.profile;
-      if (logoFile) {
-        const outcome = await uploadLogo(saved.id);
-        if (outcome && outcome.startsWith("/api/logo/")) saved = { ...saved, logoUrl: outcome };
-        else if (outcome) setError(`The profile was saved, but ${outcome.toLowerCase()}`);
-      }
-      onCreated(saved);
+      onCreated(data.profile);
       if (!editing) {
         setName("");
         setEmail("");
@@ -105,7 +87,6 @@ export function AddOrganiserProfileDialog({
         setAddress("");
         setPhone("");
         setWebsite("");
-        setLogoFile(null);
       }
       onOpenChange(false);
     } catch {
@@ -121,7 +102,7 @@ export function AddOrganiserProfileDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>
+          <DialogTitle className="text-xl font-semibold leading-tight text-[#14383A]">
             {editing
               ? `Edit ${profile?.organiserName}`
               : "Add an organiser profile"}
@@ -135,14 +116,12 @@ export function AddOrganiserProfileDialog({
         <div className="space-y-4">
           {!isMyself && (
             <div className="space-y-2">
-              <Label htmlFor="org-kind">
-                Type <span className="text-[#B5532A]">★</span>
-              </Label>
+              <Label htmlFor="org-kind">Type</Label>
               <select
                 id="org-kind"
                 value={kind}
                 onChange={(e) => setKind(e.target.value as (typeof KINDS)[number])}
-                className="h-11 w-full rounded-xl border border-input bg-background px-3 text-base"
+                className="mhc-select h-11 w-full rounded-xl border border-input bg-background px-3 text-base"
               >
                 {KINDS.map((k) => (
                   <option key={k} value={k}>
@@ -153,9 +132,7 @@ export function AddOrganiserProfileDialog({
             </div>
           )}
           <div className="space-y-2">
-            <Label htmlFor="org-name">
-              Profile name <span className="text-[#B5532A]">★</span>
-            </Label>
+            <Label htmlFor="org-name">Organisation name</Label>
             <Input
               id="org-name"
               value={name}
@@ -163,33 +140,9 @@ export function AddOrganiserProfileDialog({
               onChange={(e) => setName(e.target.value)}
               className="h-11 rounded-xl"
             />
-            <p className="text-xs text-[#5A6A6B]">{ORGANISER_NAME_HELPER}</p>
           </div>
-          {!isMyself && (
-            <div className="space-y-2">
-              <Label htmlFor="org-logo">Logo or photo (optional)</Label>
-              <div className="flex items-center gap-3">
-                {(logoFile || logoUrl) && (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={logoFile ? URL.createObjectURL(logoFile) : (logoUrl ?? "")}
-                    alt=""
-                    className="size-12 rounded-lg border border-[#E3EEEE] object-cover"
-                  />
-                )}
-                <input
-                  id="org-logo"
-                  type="file"
-                  accept="image/png,image/jpeg,image/webp"
-                  onChange={(e) => setLogoFile(e.target.files?.[0] ?? null)}
-                  className="text-sm"
-                />
-              </div>
-            </div>
-          )}
-
           <fieldset className="space-y-3 rounded-xl border border-[#E3EEEE] p-3">
-            <legend className="px-1 text-sm font-medium">Default contact (you can change it for each activity)</legend>
+            <legend className="px-1 text-sm font-medium">Organisation contact</legend>
             <div className="space-y-2">
               <Label htmlFor="org-phone">Phone</Label>
               <Input id="org-phone" type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} className="h-11 rounded-xl" />

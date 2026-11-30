@@ -1,4 +1,4 @@
-import { Briefcase, HeartHandshake, Landmark, Music, User, Users, type LucideIcon } from "lucide-react";
+import { Briefcase, Building2, HeartHandshake, Landmark, Music, User, Users, type LucideIcon } from "lucide-react";
 import { ORGANISER_KIND_LABELS, type OrganiserKind } from "@/lib/organiser-types";
 
 const ICONS: Record<OrganiserKind, LucideIcon> = {
@@ -7,6 +7,7 @@ const ICONS: Record<OrganiserKind, LucideIcon> = {
   charity: HeartHandshake,
   community: Users,
   performer: Music,
+  other: Building2,
   myself: User,
 };
 
