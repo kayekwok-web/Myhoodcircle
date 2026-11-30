@@ -4,6 +4,7 @@ import bcrypt from "bcryptjs";
 import { SignJWT, jwtVerify } from "jose";
 import { sql } from "@/lib/db";
 import { MAX_DISPLAY_NAME, cleanName } from "@/lib/profile-input";
+import { isFreeWebmail } from "@/lib/webmail";
 
 const SESSION_COOKIE = "mhc_session";
 const SESSION_DAYS = 30;
@@ -65,22 +66,7 @@ export function emailDomain(email: string): string {
 export function isLikelyWorkEmail(email: string): boolean {
   const domain = emailDomain(email);
   if (!domain || !domain.includes(".")) return false;
-  const consumer = new Set([
-    "gmail.com",
-    "googlemail.com",
-    "yahoo.com",
-    "yahoo.co.uk",
-    "hotmail.com",
-    "outlook.com",
-    "live.com",
-    "icloud.com",
-    "me.com",
-    "aol.com",
-    "proton.me",
-    "protonmail.com",
-    "mail.com",
-  ]);
-  return !consumer.has(domain);
+  return !isFreeWebmail(domain);
 }
 
 /**
