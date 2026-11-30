@@ -79,88 +79,96 @@ function PriceRowsEditor({
       <ul className="space-y-2">
         {rows.map((row, index) => (
           <li key={index} className="rounded-xl border border-[#E3EEEE] bg-white p-3" data-testid="price-row">
-            <div className="grid gap-3 sm:grid-cols-[auto_8rem_1fr_auto] sm:items-end">
-              {row.kind === "age" ? (
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+              <div
+                className={cn(
+                  "grid gap-2 sm:flex sm:items-end",
+                  row.kind === "age" ? "grid-cols-[minmax(0,2fr)_minmax(0,1fr)]" : "grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]",
+                )}
+              >
+                {row.kind === "age" ? (
+                  <div className="space-y-1.5">
+                    <Label className="text-xs">Age (leave blank for no limit)</Label>
+                    <div className="grid grid-cols-2 gap-2 sm:flex">
+                      <Input
+                        value={ageInput(row.ageMin)}
+                        inputMode="numeric"
+                        placeholder="Youngest"
+                        aria-label={`Youngest age, row ${index + 1}`}
+                        disabled={disabled}
+                        onChange={(e) => patch(index, { ageMin: toAge(e.target.value) })}
+                        className="h-10 rounded-lg sm:w-24"
+                      />
+                      <Input
+                        value={ageInput(row.ageMax)}
+                        inputMode="numeric"
+                        placeholder="Oldest"
+                        aria-label={`Oldest age, row ${index + 1}`}
+                        disabled={disabled}
+                        onChange={(e) => patch(index, { ageMax: toAge(e.target.value) })}
+                        className="h-10 rounded-lg sm:w-24"
+                      />
+                    </div>
+                  </div>
+                ) : (
+                  <div className="space-y-1.5">
+                    <Label className="text-xs">Tag</Label>
+                    {row.tag === "other" ? (
+                      <Input
+                        value={row.otherLabel ?? ""}
+                        maxLength={40}
+                        placeholder="What is this for? (required)"
+                        aria-label={`Other tag, row ${index + 1}`}
+                        disabled={disabled}
+                        onChange={(e) => patch(index, { otherLabel: e.target.value })}
+                        className="h-10 rounded-lg sm:w-52"
+                      />
+                    ) : (
+                      <span className="inline-flex h-10 max-w-full items-center rounded-lg bg-[#E8F4F4] px-3 text-sm font-medium text-[#14383A]">
+                        {priceTagLabel(row.tag)}
+                      </span>
+                    )}
+                  </div>
+                )}
                 <div className="space-y-1.5">
-                  <Label className="text-xs">Age (leave blank for no limit)</Label>
-                  <div className="flex items-center gap-2">
+                  <Label className="text-xs">Price (leave blank for free)</Label>
+                  <div className="relative sm:w-32">
+                    <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-[#5A6A6B]">£</span>
                     <Input
-                      value={ageInput(row.ageMin)}
-                      inputMode="numeric"
-                      placeholder="Youngest"
-                      aria-label={`Youngest age, row ${index + 1}`}
+                      value={row.price}
+                      inputMode="decimal"
+                      aria-label={`Price in pounds, row ${index + 1}`}
                       disabled={disabled}
-                      onChange={(e) => patch(index, { ageMin: toAge(e.target.value) })}
-                      className="h-10 w-24 rounded-lg"
-                    />
-                    <span className="text-sm text-[#5A6A6B]">to</span>
-                    <Input
-                      value={ageInput(row.ageMax)}
-                      inputMode="numeric"
-                      placeholder="Oldest"
-                      aria-label={`Oldest age, row ${index + 1}`}
-                      disabled={disabled}
-                      onChange={(e) => patch(index, { ageMax: toAge(e.target.value) })}
-                      className="h-10 w-24 rounded-lg"
+                      onChange={(e) => patch(index, { price: e.target.value.replace(/[^\d.]/g, "") })}
+                      className="h-10 rounded-lg pl-6"
                     />
                   </div>
                 </div>
-              ) : (
-                <div className="space-y-1.5">
-                  <Label className="text-xs">Tag</Label>
-                  {row.tag === "other" ? (
-                    <Input
-                      value={row.otherLabel ?? ""}
-                      maxLength={40}
-                      placeholder="What is this for? (required)"
-                      aria-label={`Other tag, row ${index + 1}`}
-                      disabled={disabled}
-                      onChange={(e) => patch(index, { otherLabel: e.target.value })}
-                      className="h-10 w-52 rounded-lg"
-                    />
-                  ) : (
-                    <span className="inline-flex h-10 items-center rounded-lg bg-[#E8F4F4] px-3 text-sm font-medium text-[#14383A]">
-                      {priceTagLabel(row.tag)}
-                    </span>
-                  )}
-                </div>
-              )}
-              <div className="space-y-1.5">
-                <Label className="text-xs">Price (blank = free)</Label>
-                <div className="relative">
-                  <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-[#5A6A6B]">£</span>
+              </div>
+              <div className="flex items-end gap-2 sm:flex-1">
+                <div className="min-w-0 flex-1 space-y-1.5">
+                  <Label className="text-xs">Remarks</Label>
                   <Input
-                    value={row.price}
-                    inputMode="decimal"
-                    aria-label={`Price in pounds, row ${index + 1}`}
+                    value={row.remarks}
+                    maxLength={120}
+                    placeholder="e.g. Includes 1 drink / parents free"
+                    aria-label={`Remarks, row ${index + 1}`}
                     disabled={disabled}
-                    onChange={(e) => patch(index, { price: e.target.value.replace(/[^\d.]/g, "") })}
-                    className="h-10 rounded-lg pl-6"
+                    onChange={(e) => patch(index, { remarks: e.target.value })}
+                    className="h-10 rounded-lg"
                   />
                 </div>
-              </div>
-              <div className="space-y-1.5">
-                <Label className="text-xs">Remarks</Label>
-                <Input
-                  value={row.remarks}
-                  maxLength={120}
-                  placeholder="e.g. Includes 1 drink / parents free"
-                  aria-label={`Remarks, row ${index + 1}`}
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  aria-label={`Remove price row ${index + 1}`}
                   disabled={disabled}
-                  onChange={(e) => patch(index, { remarks: e.target.value })}
-                  className="h-10 rounded-lg"
-                />
+                  onClick={() => onChange(rows.filter((_, i) => i !== index))}
+                >
+                  <Trash2 className="text-red-600" />
+                </Button>
               </div>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                aria-label={`Remove price row ${index + 1}`}
-                disabled={disabled}
-                onClick={() => onChange(rows.filter((_, i) => i !== index))}
-              >
-                <Trash2 className="text-red-600" />
-              </Button>
             </div>
           </li>
         ))}

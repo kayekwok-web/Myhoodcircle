@@ -1,6 +1,6 @@
 import { EMPTY_CONTACT, type ContactForm, type PinScope } from "./activity-spec.ts";
 import type { OccurrenceChange } from "./occurrence-overrides.ts";
-import type { BookingMode } from "./price-rows.ts";
+import { emptyPriceRow, type BookingMode } from "./price-rows.ts";
 import type { SendAccess } from "./send-access.ts";
 import type { PlaceType, PriceRow, RecurrencePattern } from "./types.ts";
 
@@ -89,7 +89,7 @@ export const EMPTY_ACTIVITY_FORM: ActivityFormData = {
   sendAccess: "none",
   wheelchair: "",
   facilities: [],
-  priceRows: [],
+  priceRows: [emptyPriceRow("age")],
   bookingMode: "drop_in",
   bookingUrl: "",
   locationTags: [],
@@ -227,7 +227,9 @@ export function activityFormToBody(
     sendAccess: form.sendAccess,
     wheelchair: form.wheelchair,
     facilities: form.facilities,
-    priceRows: form.priceRows,
+    priceRows: form.priceRows.filter(
+      (r) => r.kind === "tag" || r.ageMin !== null || r.ageMax !== null || r.price.trim() !== "" || r.remarks.trim() !== "",
+    ),
     bookingMode: form.bookingMode,
     bookingUrl: form.bookingUrl.trim() || undefined,
     locationTags: form.locationTags,
