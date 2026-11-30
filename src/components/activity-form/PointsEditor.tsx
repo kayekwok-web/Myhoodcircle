@@ -241,7 +241,7 @@ export function PointsEditor({
             <MapPin className="size-4 text-[#167C80]" />{" "}
             {pins[0].address && pins[0].label && pins[0].address.toLowerCase().startsWith(pins[0].label.toLowerCase())
               ? pins[0].address
-              : [pins[0].label || "Main location", pins[0].address].filter(Boolean).join(", ")}
+              : [pins[0].label, pins[0].address].filter(Boolean).join(", ")}
           </p>
         )}
         {hasMain && (
@@ -350,7 +350,7 @@ export function PointsEditor({
                     </span>
                     {index === 0 && (
                       <span className="rounded-full bg-[#FFF4EC] px-2 py-0.5 text-xs font-medium text-[#B5532A]">
-                        Main location · default destination
+                        Default destination
                       </span>
                     )}
                     <span className="text-xs text-[#6B7C7D]">
