@@ -33,6 +33,7 @@ function input(email: string, name = "Acme Ltd"): ProfileInput {
     email,
     showDomain: true,
     hidePersonalPart: true,
+    hideEmailFromPublic: false,
     defaultAddress: "",
     defaultPhone: "",
     defaultWebsite: "",

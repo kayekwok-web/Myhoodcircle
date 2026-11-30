@@ -170,7 +170,7 @@ test("the form copy keeps the activity details placeholders and messages from th
     HIGHLIGHTS_PLACEHOLDER,
     "e.g. Live Jazz, beginners welcome or any important updates",
   );
-  assert.equal(DETAILS_PLACEHOLDER, "Tell us more about your activity. (max 2000 words)");
+  assert.equal(DETAILS_PLACEHOLDER, "Tell us more about your activity.");
   assert.equal(VALIDATION.title, "Please add a title.");
   assert.equal(VALIDATION.endBeforeStart, "The end time must be after the start time.");
   assert.equal(VALIDATION.location, "Please choose a location.");

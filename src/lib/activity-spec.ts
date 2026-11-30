@@ -181,15 +181,13 @@ export function countWords(text: string): number {
   const trimmed = text.trim();
   return trimmed ? trimmed.split(/\s+/).length : 0;
 }
-export const NOTES_PLACEHOLDER =
-  "Tell us about any other facilities or access arrangements, such as special wheelchair spaces, quiet times or sign language.";
 export const POINTS_HELPER =
   "The more detail, the better. Add entrances, parking, meeting points and wheelchair spaces.";
 export const MAX_HIGHLIGHTS = 100;
 export const TITLE_PLACEHOLDER = "e.g. Sunday morning basketball";
 export const HIGHLIGHTS_PLACEHOLDER =
   "e.g. Live Jazz, beginners welcome or any important updates";
-export const DETAILS_PLACEHOLDER = "Tell us more about your activity. (max 2000 words)";
+export const DETAILS_PLACEHOLDER = "Tell us more about your activity.";
 export const LOCATION_DETAIL_PLACEHOLDER = "e.g. Football Pitch A, Room 201";
 export const BOOKING_CONTACT_PLACEHOLDER = "Booking link or contact number";
 export const INVITE_REMARK = "Invite a co-organiser by email to edit this activity and post updates.";

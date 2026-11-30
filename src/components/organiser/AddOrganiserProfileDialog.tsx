@@ -49,6 +49,7 @@ export function AddOrganiserProfileDialog({
   const [error, setError] = useState<string | null>(null);
 
   const [hidePersonal, setHidePersonal] = useState(profile?.hidePersonalPart ?? true);
+  const [hideEmail, setHideEmail] = useState(profile?.hideEmailFromPublic ?? false);
 
   const trimmed = email.trim().toLowerCase();
   const isGov = kind === "government" && !isMyself;
@@ -68,6 +69,7 @@ export function AddOrganiserProfileDialog({
           organiserName: name,
           email: trimmed,
           hidePersonalPart: hidePersonal,
+          hideEmailFromPublic: hideEmail,
           defaultAddress: address,
           defaultPhone: phone,
           defaultWebsite: website,
@@ -186,6 +188,17 @@ export function AddOrganiserProfileDialog({
                   <p className="text-sm text-[#5A6A6B]">Not verified</p>
                 </div>
               )
+            )}
+            {!isMyself && (
+              <label className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  className="size-4 accent-[#167C80]"
+                  checked={hideEmail}
+                  onChange={(e) => setHideEmail(e.target.checked)}
+                />
+                Hide from public
+              </label>
             )}
             <div className="space-y-2">
               <Label htmlFor="org-address">Address</Label>

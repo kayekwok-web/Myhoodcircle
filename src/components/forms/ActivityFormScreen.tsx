@@ -33,7 +33,6 @@ import {
   MAX_CATEGORY_OTHER,
   MAX_HIGHLIGHTS,
   MAX_TITLE,
-  NOTES_PLACEHOLDER,
   publicContact,
   TITLE_PLACEHOLDER,
   RECURRING_END_MAX,
@@ -61,11 +60,24 @@ type Loaded = {
 const card =
   "space-y-4 rounded-2xl border border-[#D7E4E5] bg-white/90 p-4 shadow-[0_8px_24px_rgba(22,124,128,0.06)] sm:p-5";
 
-function Section({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
+function Section({
+  title,
+  hint,
+  aside,
+  children,
+}: {
+  title: string;
+  hint?: string;
+  aside?: React.ReactNode;
+  children: React.ReactNode;
+}) {
   return (
     <section className={card}>
       <div>
-        <h2 className="font-[family-name:var(--font-display)] text-lg font-bold text-[#14383A]">{title}</h2>
+        <div className="flex items-baseline justify-between gap-3">
+          <h2 className="font-[family-name:var(--font-display)] text-lg font-bold text-[#14383A]">{title}</h2>
+          {aside}
+        </div>
         {hint && <p className="mt-1 text-sm text-[#5A6A6B]">{hint}</p>}
       </div>
       {children}
@@ -201,6 +213,7 @@ export function ActivityFormScreen({
         organiserProfileId: profile.id,
         contact: {
           ...c,
+          hideEmail: !profile.isDefault && profile.hideEmailFromPublic,
           phone: fill(c.phone, previous?.defaultPhone, profile.defaultPhone),
           email: fill(c.email, previous && !previous.isDefault ? previous.email : undefined, profile.isDefault ? "" : profile.email),
           website: fill(c.website, previous?.defaultWebsite, profile.defaultWebsite),
@@ -552,19 +565,21 @@ export function ActivityFormScreen({
           />
         </Section>
 
-        <Section title="Activity Details">
+        <Section
+          title="Activity Details"
+          aside={
+            <span
+              className={`shrink-0 whitespace-nowrap text-xs ${countWords(form.description) > MAX_DESCRIPTION_WORDS ? "text-red-600" : "text-[#6B7C7D]"}`}
+              data-testid="details-word-count"
+            >
+              {countWords(form.description)}/{MAX_DESCRIPTION_WORDS} words
+            </span>
+          }
+        >
           <div className="space-y-2">
-            <div className="flex items-baseline justify-between gap-2">
-              <Label htmlFor="activity-description" className="sr-only">
-                Activity details
-              </Label>
-              <span
-                className={`ml-auto text-xs ${countWords(form.description) > MAX_DESCRIPTION_WORDS ? "text-red-600" : "text-[#6B7C7D]"}`}
-                data-testid="details-word-count"
-              >
-                {countWords(form.description)}/{MAX_DESCRIPTION_WORDS} words
-              </span>
-            </div>
+            <Label htmlFor="activity-description" className="sr-only">
+              Activity details
+            </Label>
             <textarea
               id="activity-description"
               value={form.description}
@@ -576,21 +591,7 @@ export function ActivityFormScreen({
           </div>
         </Section>
 
-        <Section title="Additional notes">
-          <textarea
-            value={form.notes}
-            rows={4}
-            aria-label="Additional notes"
-            placeholder={NOTES_PLACEHOLDER}
-            onChange={(e) => set("notes", e.target.value)}
-            className="w-full rounded-xl border border-input bg-background px-3 py-2 text-base"
-          />
-        </Section>
-
-        <Section
-          title="Updates & publishing"
-          hint="Save a draft to keep working, or publish when you’re ready."
-        >
+        <Section title="Updates & publishing">
           <div className="space-y-1">
             <label className="flex items-center gap-2 text-sm font-medium text-[#14383A]">
               <input

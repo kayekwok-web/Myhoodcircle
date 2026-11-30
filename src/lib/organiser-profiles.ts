@@ -25,6 +25,7 @@ type Row = {
   email: string;
   show_domain: boolean;
   hide_personal_part: boolean;
+  hide_email_from_public: boolean;
   default_address: string;
   default_phone: string;
   default_website: string;
@@ -35,7 +36,7 @@ type Row = {
   last_verified_at: Date | string | null;
 };
 
-export const PROFILE_COLUMNS = `id, kind, organiser_name, email, show_domain, hide_personal_part, default_address,
+export const PROFILE_COLUMNS = `id, kind, organiser_name, email, show_domain, hide_personal_part, hide_email_from_public, default_address,
   default_phone, default_website, logo_key, is_default, status, verified_at, last_verified_at`;
 
 const iso = (value: Date | string | null): string | null =>
@@ -49,6 +50,7 @@ export function toProfile(row: Row): OrganiserProfile {
     email: row.email,
     showDomain: row.show_domain,
     hidePersonalPart: row.hide_personal_part,
+    hideEmailFromPublic: row.hide_email_from_public,
     defaultAddress: row.default_address,
     defaultPhone: row.default_phone,
     defaultWebsite: row.default_website,
@@ -251,8 +253,8 @@ export async function createProfile(
   const rows = await db.query<Row>(
     `insert into organiser_profiles
        (owner_user_id, kind, organiser_name, email, show_domain, hide_personal_part, default_address,
-        default_phone, default_website, verified_at, last_verified_at)
-     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $10)
+        default_phone, default_website, verified_at, last_verified_at, hide_email_from_public)
+     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $10, $11)
      returning ${PROFILE_COLUMNS}`,
     [
       userId,
@@ -265,6 +267,7 @@ export async function createProfile(
       input.defaultPhone,
       input.defaultWebsite,
       verifies ? now : null,
+      input.hideEmailFromPublic,
     ],
   );
   return { ok: true, profile: toProfile(rows[0]) };
@@ -292,7 +295,7 @@ export async function updateProfile(
   }
   const rows = await db.query<Row>(
     `update organiser_profiles set kind = $3, organiser_name = $4, email = $5, show_domain = $6,
-       default_address = $7, default_phone = $8, default_website = $9, hide_personal_part = $12,
+       default_address = $7, default_phone = $8, default_website = $9, hide_personal_part = $12, hide_email_from_public = $14,
        verified_at = case when $10 then $11 when $13 then null else verified_at end,
        last_verified_at = case when $10 then $11 else last_verified_at end,
        updated_at = $11
@@ -312,6 +315,7 @@ export async function updateProfile(
       now,
       input.hidePersonalPart,
       !verifies && !existing.isDefault,
+      input.hideEmailFromPublic,
     ],
   );
   return { ok: true, profile: toProfile(rows[0]) };

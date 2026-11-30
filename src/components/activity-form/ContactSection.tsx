@@ -94,6 +94,9 @@ export function ContactSection({
               </Button>
             )}
           </div>
+          {f.key === "email" && contact.hideEmail && contact.email.trim() && (
+            <p className="text-sm text-[#6B7C7D]">Not shown to the public. This follows the organiser profile&apos;s Hide from public setting.</p>
+          )}
           {f.key === "email" && canInvite && <p className="text-xs text-[#6B7C7D]">{INVITE_REMARK}</p>}
           {f.key === "email" && invite && !simple && (
             <InviteToManage config={invite} open={inviteOpen} defaultEmail={contact.email} />
@@ -126,7 +129,6 @@ export function ContactSection({
           <Plus /> Add another link
         </Button>
       </div>
-      <p className="text-sm text-[#6B7C7D]">Anything you fill in here is shown publicly on the activity. Leave a field blank to keep it off.</p>
     </div>
   );
 }

@@ -53,6 +53,8 @@ export type OrganiserProfile = {
   showDomain: boolean;
   /** When verified, show only "@domain" (true) or the whole email (false). */
   hidePersonalPart: boolean;
+  /** Keep the contact email off this profile's activities. The profile itself still shows. */
+  hideEmailFromPublic: boolean;
   defaultAddress: string;
   defaultPhone: string;
   defaultWebsite: string;
@@ -100,6 +102,7 @@ export type ProfileInput = {
   email: string;
   showDomain: boolean;
   hidePersonalPart: boolean;
+  hideEmailFromPublic: boolean;
   defaultAddress: string;
   defaultPhone: string;
   defaultWebsite: string;
@@ -142,6 +145,7 @@ export function parseProfileInput(
       email,
       showDomain: typeof body.showDomain === "boolean" ? body.showDomain : defaultShowDomain(email),
       hidePersonalPart: typeof body.hidePersonalPart === "boolean" ? body.hidePersonalPart : true,
+      hideEmailFromPublic: body.hideEmailFromPublic === true,
       defaultAddress: short(body.defaultAddress, 300),
       defaultPhone: short(body.defaultPhone, 40),
       defaultWebsite,
