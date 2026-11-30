@@ -1,85 +1,43 @@
 import "server-only";
-import { sql } from "@/lib/db";
+import { appDb } from "@/lib/app-db";
+import {
+  isValidCoords,
+  saveLocation,
+  searchLocations,
+  type LocationHit,
+  type NewLocation,
+  type SaveResult,
+} from "@/lib/location-db";
+
+export { isValidCoords };
 
 export type PlaceSource = "seed" | "db" | "osm" | "user";
 
 export type PlaceHit = {
   id?: string;
   label: string;
+  address: string;
+  postcode: string;
   lat: number;
   lng: number;
   kind: string;
   source: PlaceSource;
+  scope: "public" | "personal";
   osmId?: string | null;
 };
 
-type SavedPlaceRow = {
-  id: string;
-  label: string;
-  lat: number;
-  lng: number;
-  kind: string;
-  osm_id: string | null;
-  source: string;
-};
-
-function normaliseLabel(label: string): string {
-  return label.trim().toLowerCase().replace(/\s+/g, " ");
-}
-
-export function isValidCoords(lat: number, lng: number): boolean {
-  return (
-    Number.isFinite(lat) &&
-    Number.isFinite(lng) &&
-    lat >= -90 &&
-    lat <= 90 &&
-    lng >= -180 &&
-    lng <= 180 &&
-    !(lat === 0 && lng === 0)
-  );
-}
-
-export async function searchSavedPlaces(
-  query: string,
-  limit = 8,
-): Promise<PlaceHit[]> {
-  const q = query.trim();
-  if (!q) {
-    const rows = await sql<SavedPlaceRow>(
-      `select id, label, lat, lng, kind, osm_id, source
-       from saved_places
-       order by last_used_at desc
-       limit $1`,
-      [limit],
-    );
-    return rows.map(rowToHit);
-  }
-  const pattern = `%${normaliseLabel(q)}%`;
-  const rows = await sql<SavedPlaceRow>(
-    `select id, label, lat, lng, kind, osm_id, source
-     from saved_places
-     where label_norm like $1
-     order by
-       case when label_norm = $2 then 0
-            when label_norm like $3 then 1
-            else 2 end,
-       last_used_at desc
-     limit $4`,
-    [pattern, normaliseLabel(q), `${normaliseLabel(q)}%`, limit],
-  );
-  return rows.map(rowToHit);
-}
-
-function rowToHit(row: SavedPlaceRow): PlaceHit {
+function toPlaceHit(hit: LocationHit): PlaceHit {
   return {
-    id: row.id,
-    label: row.label,
-    lat: Number(row.lat),
-    lng: Number(row.lng),
-    kind: row.kind,
-    // Anything already in the table is a local hit (seed or previously saved OSM).
-    source: row.source === "seed" ? "seed" : "db",
-    osmId: row.osm_id,
+    id: hit.id,
+    label: hit.label,
+    address: hit.address,
+    postcode: hit.postcode,
+    lat: hit.lat,
+    lng: hit.lng,
+    kind: hit.kind,
+    source: hit.source === "mhc" ? "db" : hit.source,
+    scope: hit.scope,
+    osmId: hit.osmId,
   };
 }
 
@@ -87,31 +45,36 @@ type NominatimItem = {
   place_id?: number;
   osm_id?: number;
   osm_type?: string;
+  name?: string;
   display_name?: string;
   lat?: string;
   lon?: string;
   type?: string;
   class?: string;
+  address?: { postcode?: string };
 };
 
-/** OSM Nominatim — call only when local DB has no useful matches. */
-export async function searchOpenStreetMap(
-  query: string,
-  limit = 5,
-): Promise<PlaceHit[]> {
+/**
+ * OpenStreetMap Nominatim, the only outside geocoder. Call it sparingly: the
+ * database is searched first and results are stored so the same place is not
+ * looked up twice. Its data is ODbL, so it may be stored with attribution.
+ */
+export async function searchOpenStreetMap(query: string, limit = 5): Promise<LocationHit[]> {
   const q = query.trim();
-  if (q.length < 2) return [];
+  if (q.length < 3) return [];
 
   const url = new URL("https://nominatim.openstreetmap.org/search");
   url.searchParams.set("q", q);
   url.searchParams.set("format", "json");
   url.searchParams.set("limit", String(limit));
-  url.searchParams.set("addressdetails", "0");
+  url.searchParams.set("addressdetails", "1");
+  const countries = (process.env.MHC_GEOCODER_COUNTRIES ?? "gb").trim();
+  if (countries) url.searchParams.set("countrycodes", countries);
 
   const res = await fetch(url.toString(), {
     headers: {
       Accept: "application/json",
-      "User-Agent": "MyHoodCircle/1.0 (place-cache; contact: mhc-local)",
+      "User-Agent": `MyHoodCircle/1.0 (${process.env.MHC_GEOCODER_CONTACT ?? "support@myhoodcircle.com"})`,
     },
     signal: AbortSignal.timeout(8000),
   });
@@ -119,11 +82,12 @@ export async function searchOpenStreetMap(
 
   const data = (await res.json()) as NominatimItem[];
   return data
-    .map((item): PlaceHit | null => {
+    .map((item): LocationHit | null => {
       const lat = Number(item.lat);
       const lng = Number(item.lon);
-      const label = item.display_name?.trim();
-      if (!label || !isValidCoords(lat, lng)) return null;
+      const display = item.display_name?.trim();
+      if (!display || !isValidCoords(lat, lng)) return null;
+      const name = item.name?.trim() || display.split(",")[0]?.trim() || display;
       const osmId =
         item.osm_type && item.osm_id != null
           ? `${item.osm_type}/${item.osm_id}`
@@ -131,29 +95,37 @@ export async function searchOpenStreetMap(
             ? `place/${item.place_id}`
             : null;
       return {
-        label: label.slice(0, 200),
+        label: name.slice(0, 200),
+        address: display.slice(0, 300),
+        postcode: item.address?.postcode?.slice(0, 12) ?? "",
         lat,
         lng,
         kind: item.type || item.class || "place",
         source: "osm",
+        scope: "public",
         osmId,
       };
     })
-    .filter((h): h is PlaceHit => h !== null);
+    .filter((h): h is LocationHit => h !== null);
 }
 
-/**
- * Search: DB first. If no local hits, query OSM.
- * Does not auto-save OSM hits — caller saves on pick.
- */
-export async function searchPlaces(query: string): Promise<{
-  results: PlaceHit[];
-  queriedOsm: boolean;
-}> {
-  const local = await searchSavedPlaces(query, 8);
-  if (local.length > 0 || query.trim().length < 2) {
-    return { results: local, queriedOsm: false };
-  }
-  const osm = await searchOpenStreetMap(query, 5);
-  return { results: osm, queriedOsm: true };
+/** Database first; the outside search runs only when nothing stored matches or `moreOnline` is set. */
+export async function searchPlaces(
+  query: string,
+  options: { userId?: string | null; moreOnline?: boolean } = {},
+): Promise<{ results: PlaceHit[]; queriedOsm: boolean }> {
+  const { results, queriedOutside } = await searchLocations(appDb, {
+    query,
+    userId: options.userId ?? null,
+    moreOnline: options.moreOnline,
+    outside: (q) => searchOpenStreetMap(q, 5),
+  });
+  return { results: results.map(toPlaceHit), queriedOsm: queriedOutside };
+}
+
+export async function savePlace(
+  input: NewLocation,
+): Promise<SaveResult & { place?: PlaceHit }> {
+  const saved = await saveLocation(appDb, input);
+  return saved.ok ? { ...saved, place: toPlaceHit(saved.location) } : saved;
 }

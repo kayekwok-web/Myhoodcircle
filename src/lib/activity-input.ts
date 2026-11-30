@@ -7,16 +7,23 @@ import {
   isAgeTag,
   isFacility,
   isPointType,
+  isLocationTag,
+  isPinScope,
   isPriceKind,
   isWheelchair,
   priceLabel,
+  MAX_HIGHLIGHTS,
+  LOCATION_TAGS,
+  type PinScope,
   type ContactForm,
   type PriceKind,
 } from "./activity-spec.ts";
 import { safeHttpUrl } from "./links.ts";
-import { isRepeatOption, repeatToPattern, resolveRepeatInput, normaliseWeekdays } from "./recurrence.ts";
+import { parseOccurrenceChanges, type OccurrenceChange } from "./occurrence-overrides.ts";
+import { isBookingMode, legacyPriceFromRows, parsePriceRows, priceSummary, type BookingMode } from "./price-rows.ts";
+import { isRepeatOption, parsePattern, repeatToPattern, resolveRepeatInput, normaliseWeekdays } from "./recurrence.ts";
 import { DEFAULT_SEND_ACCESS, isSendAccess, type SendAccess } from "./send-access.ts";
-import type { PlaceType, RecurrencePattern } from "./types.ts";
+import type { PlaceType, PriceRow, RecurrencePattern } from "./types.ts";
 import { isValidEmail, normaliseEmail } from "./webmail.ts";
 
 export const MAX_ACTIVITIES_PER_USER = 20;
@@ -51,7 +58,23 @@ export type ActivityBody = {
   description?: string;
   notes?: string;
   locationLabel?: string;
-  pins?: Array<{ label?: string; description?: string; lat: number; lng: number; type?: string }>;
+  highlights?: string;
+  pins?: Array<{
+    label?: string;
+    description?: string;
+    lat: number;
+    lng: number;
+    type?: string;
+    scope?: string;
+    address?: string;
+    locationId?: string;
+  }>;
+  pattern?: unknown;
+  priceRows?: unknown;
+  bookingMode?: string;
+  locationTags?: string[];
+  locationTagsOther?: string;
+  occurrenceChanges?: unknown;
   startsAt?: string | null;
   endsAt?: string | null;
   allDay?: boolean;
@@ -88,7 +111,22 @@ export type ParsedActivity = {
   description: string;
   notes: string;
   locationLabel: string;
-  pins: Array<{ label: string; description: string; lat: number; lng: number; type: PlaceType }>;
+  highlights: string;
+  pins: Array<{
+    label: string;
+    description: string;
+    lat: number;
+    lng: number;
+    type: PlaceType;
+    scope: PinScope;
+    address: string;
+    locationId: string;
+  }>;
+  priceRows: PriceRow[];
+  bookingMode: BookingMode;
+  locationTags: string[];
+  locationTagsOther: string;
+  occurrenceChanges: OccurrenceChange[];
   startsAt: string | null;
   endsAt: string | null;
   allDay: boolean;
@@ -147,8 +185,9 @@ function parseContact(input: ActivityBody["contact"]): { ok: true; value: Contac
   const name = text(c.name);
   const email = text(c.email);
   const phone = text(c.phone);
+  const address = text(c.address);
   const website = text(c.website);
-  for (const v of [name, email, phone, website]) {
+  for (const v of [name, email, phone, address, website]) {
     if (v.length > MAX_CONTACT_FIELD) return { ok: false, error: "A contact detail is too long." };
   }
   if (email && !isValidEmail(email)) return { ok: false, error: "The contact email does not look right." };
@@ -164,10 +203,12 @@ function parseContact(input: ActivityBody["contact"]): { ok: true; value: Contac
       name,
       email: email ? normaliseEmail(email) : "",
       phone,
+      address,
       website: site,
       hideName: Boolean(c.hideName),
       hideEmail: c.hideEmail === undefined ? true : Boolean(c.hideEmail),
       hidePhone: Boolean(c.hidePhone),
+      hideAddress: Boolean(c.hideAddress),
       hideWebsite: Boolean(c.hideWebsite),
     },
   };
@@ -185,23 +226,29 @@ export function parseActivityBody(body: ActivityBody, options: { draft: boolean 
   if (name.length > MAX_TITLE) return { ok: false, error: `The title can be at most ${MAX_TITLE} characters.` };
   if (!draft && !name) return { ok: false, error: VALIDATION.title };
 
+  const highlights = (body.highlights ?? "").trim();
+  if (highlights.length > MAX_HIGHLIGHTS) {
+    return { ok: false, error: `Highlights can be at most ${MAX_HIGHLIGHTS} characters.` };
+  }
+
   const pinsIn = Array.isArray(body.pins) ? body.pins : [];
   if (!draft && pinsIn.length === 0) return { ok: false, error: VALIDATION.location };
   const pins: ParsedActivity["pins"] = [];
-  for (const [index, pin] of pinsIn.entries()) {
+  for (const pin of pinsIn) {
     const lat = Number(pin.lat);
     const lng = Number(pin.lng);
-    if (!validCoords(lat, lng)) return { ok: false, error: "Each point needs a place on the map." };
+    if (!validCoords(lat, lng) || (lat === 0 && lng === 0)) return { ok: false, error: VALIDATION.pinOnMap };
     const label = (pin.label ?? "").trim().slice(0, MAX_PIN_LABEL);
-    if (!label && !draft) {
-      return { ok: false, error: `Please name map point ${index + 1}.` };
-    }
+    if (!label && !draft) return { ok: false, error: VALIDATION.pinName };
     pins.push({
       label: label || "Point",
       description: (pin.description ?? "").trim().slice(0, MAX_PIN_NOTE),
       lat,
       lng,
       type: isPointType(pin.type) ? pin.type : "other",
+      scope: isPinScope(pin.scope) ? pin.scope : "activity",
+      address: (pin.address ?? "").trim().slice(0, 300),
+      locationId: /^[0-9a-f-]{36}$/i.test(pin.locationId ?? "") ? (pin.locationId as string) : "",
     });
   }
 
@@ -251,15 +298,42 @@ export function parseActivityBody(body: ActivityBody, options: { draft: boolean 
   if (facilitiesIn.some((f) => !isFacility(f))) return { ok: false, error: "Choose facilities from the list." };
   const facilities = [...new Set(facilitiesIn)] as string[];
 
-  const priceKindIn = body.priceKind ?? "";
-  if (priceKindIn !== "" && !isPriceKind(priceKindIn)) return { ok: false, error: "Choose a valid price option." };
-  const priceKind = priceKindIn as PriceKind | "";
-  const priceAmount = priceKind === "paid" ? (body.priceAmount ?? "").trim() : "";
-  if (priceAmount.length > MAX_PRICE_AMOUNT) return { ok: false, error: "The price is too long." };
-  const priceFrom = priceKind === "paid" && Boolean(body.priceFrom);
-  const legacyPrice = (body.priceText ?? "").trim();
-  if (legacyPrice.length > MAX_PRICE_TEXT) return { ok: false, error: "Price text is too long." };
-  const priceText = priceKind ? priceLabel({ kind: priceKind, amount: priceAmount, from: priceFrom }) : legacyPrice;
+  let priceKind: PriceKind | "" = "";
+  let priceAmount = "";
+  let priceFrom = false;
+  let priceText = "";
+  let priceRows: PriceRow[] = [];
+  if (body.priceRows !== undefined) {
+    const parsed = parsePriceRows(body.priceRows);
+    if (!parsed.ok) return { ok: false, error: parsed.error };
+    priceRows = parsed.rows;
+    const legacy = legacyPriceFromRows(priceRows);
+    priceKind = legacy.kind;
+    priceAmount = legacy.amount ?? "";
+    priceFrom = legacy.from;
+    priceText = priceSummary(priceRows);
+  } else {
+    const priceKindIn = body.priceKind ?? "";
+    if (priceKindIn !== "" && !isPriceKind(priceKindIn)) return { ok: false, error: "Choose a valid price option." };
+    priceKind = priceKindIn as PriceKind | "";
+    priceAmount = priceKind === "paid" ? (body.priceAmount ?? "").trim() : "";
+    if (priceAmount.length > MAX_PRICE_AMOUNT) return { ok: false, error: "The price is too long." };
+    priceFrom = priceKind === "paid" && Boolean(body.priceFrom);
+    const legacyPrice = (body.priceText ?? "").trim();
+    if (legacyPrice.length > MAX_PRICE_TEXT) return { ok: false, error: "Price text is too long." };
+    priceText = priceKind ? priceLabel({ kind: priceKind, amount: priceAmount, from: priceFrom }) : legacyPrice;
+  }
+
+  if (body.bookingMode !== undefined && !isBookingMode(body.bookingMode)) {
+    return { ok: false, error: "Choose drop in, booking required or booking recommended." };
+  }
+  const bookingMode: BookingMode = isBookingMode(body.bookingMode) ? body.bookingMode : "drop_in";
+
+  const tagsInput = Array.isArray(body.locationTags) ? body.locationTags : [];
+  if (tagsInput.some((t) => !isLocationTag(t))) return { ok: false, error: "Choose place tags from the list." };
+  const locationTags = LOCATION_TAGS.map((t) => t.id as string).filter((id) => tagsInput.includes(id));
+  const locationTagsOther = (body.locationTagsOther ?? "").trim();
+  if (locationTagsOther.length > 200) return { ok: false, error: "The other place tags are too long." };
 
   const bookingRaw = (body.bookingUrl ?? "").trim();
   let bookingUrl = "";
@@ -298,10 +372,17 @@ export function parseActivityBody(body: ActivityBody, options: { draft: boolean 
   let recurrenceCount: number | null = null;
   let recurrenceSkip: string[] = [];
   if (!startsAt) {
-    const chosen = isRepeatOption(body.repeat) ? body.repeat : "none";
-    recurrence = repeatToPattern(chosen, normaliseWeekdays(body.repeatWeekdays ?? []));
+    if (body.pattern) {
+      const checked = parsePattern(body.pattern);
+      if (!checked.ok) return { ok: false, error: checked.error };
+      recurrence = checked.pattern;
+    } else {
+      const chosen = isRepeatOption(body.repeat) ? body.repeat : "none";
+      recurrence = repeatToPattern(chosen, normaliseWeekdays(body.repeatWeekdays ?? []));
+    }
   } else {
     const rule = resolveRepeatInput({
+      pattern: body.pattern,
       repeat: body.repeat,
       repeatUntil: body.repeatUntil,
       repeatCount: body.repeatCount,
@@ -317,6 +398,11 @@ export function parseActivityBody(body: ActivityBody, options: { draft: boolean 
     recurrenceSkip = rule.skip;
   }
 
+  if (!draft && !recurrence && !endsAt) return { ok: false, error: VALIDATION.endRequired };
+
+  const changes = parseOccurrenceChanges(body.occurrenceChanges);
+  if (!changes.ok) return { ok: false, error: changes.error };
+
   if (draft) {
     const hasContent = Boolean(name || description || notes || pins.length || locationLabel || sourceUrl);
     if (!hasContent) return { ok: false, error: "Add something before saving a draft." };
@@ -331,7 +417,13 @@ export function parseActivityBody(body: ActivityBody, options: { draft: boolean 
       description,
       notes,
       locationLabel,
+      highlights,
       pins,
+      priceRows,
+      bookingMode,
+      locationTags,
+      locationTagsOther,
+      occurrenceChanges: changes.changes,
       startsAt,
       endsAt,
       allDay: Boolean(body.allDay),

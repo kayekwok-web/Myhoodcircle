@@ -1,3 +1,4 @@
+import type { OccurrenceChange } from "./occurrence-overrides.ts";
 import type { RecurrencePattern } from "./types.ts";
 
 /** What savers care about: when and where. Other edits never prompt a notification. */
@@ -9,6 +10,7 @@ export type ChangeSnapshot = {
   recurrenceEndsOn: string | null;
   recurrenceCount: number | null;
   recurrenceSkip: string[];
+  occurrenceChanges?: OccurrenceChange[];
   locationLabel: string;
   pins: Array<{ label: string; lat: number; lng: number; type: string }>;
 };
@@ -27,7 +29,8 @@ export function significantChanges(before: ChangeSnapshot, after: ChangeSnapshot
     JSON.stringify(before.recurrence) !== JSON.stringify(after.recurrence) ||
     (before.recurrenceEndsOn ?? null) !== (after.recurrenceEndsOn ?? null) ||
     (before.recurrenceCount ?? null) !== (after.recurrenceCount ?? null) ||
-    JSON.stringify([...before.recurrenceSkip].sort()) !== JSON.stringify([...after.recurrenceSkip].sort());
+    JSON.stringify([...before.recurrenceSkip].sort()) !== JSON.stringify([...after.recurrenceSkip].sort()) ||
+    JSON.stringify(before.occurrenceChanges ?? []) !== JSON.stringify(after.occurrenceChanges ?? []);
   if (timeChanged) out.push("time");
 
   const pinKey = (p: ChangeSnapshot["pins"][number]) => `${round(p.lat)},${round(p.lng)},${p.label.trim()},${p.type}`;

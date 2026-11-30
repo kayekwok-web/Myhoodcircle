@@ -86,6 +86,7 @@ test("a complete activity parses; contact email is hidden by default; many point
       categoryId: "cat-nature",
       pins: Array.from({ length: 12 }, (_, i) => ({ ...pin, label: `Point ${i}`, type: "meeting_point" })),
       startsAt: "2027-05-01T10:00:00Z",
+      endsAt: "2027-05-01T12:00:00Z",
       contact: { email: "Hi@Example.com", phone: "01234" },
     },
     { draft: false },

@@ -39,6 +39,7 @@ export function snapshotFromRecord(record: OwnActivityRecord): ChangeSnapshot {
     recurrenceEndsOn: record.row.recurrence_ends_on ?? null,
     recurrenceCount: record.row.recurrence_count ?? null,
     recurrenceSkip: record.row.recurrence_skip ?? [],
+    occurrenceChanges: form.occurrenceChanges,
     locationLabel: form.locationLabel,
     pins: form.pins.map((p) => ({ label: p.label, lat: p.lat, lng: p.lng, type: p.type })),
   };
@@ -53,6 +54,7 @@ export function snapshotFromParsed(p: ParsedActivity): ChangeSnapshot {
     recurrenceEndsOn: p.recurrenceEndsOn,
     recurrenceCount: p.recurrenceCount,
     recurrenceSkip: p.recurrenceSkip,
+    occurrenceChanges: p.occurrenceChanges,
     locationLabel: p.locationLabel,
     pins: p.pins.map((x) => ({ label: x.label, lat: x.lat, lng: x.lng, type: x.type })),
   };

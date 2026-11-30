@@ -52,8 +52,7 @@ test("a co-organiser's body changes only the allowed fields", () => {
       categoryId: "cat-sport",
       description: "old",
       organiserProfileId: "profile-1",
-      priceKind: "paid",
-      priceAmount: "5",
+      priceRows: [{ kind: "age" as const, ageMin: null, ageMax: null, price: "5", remarks: "" }],
       bookingUrl: "https://example.com/book",
       couponId: "coupon-1",
     },
@@ -65,7 +64,7 @@ test("a co-organiser's body changes only the allowed fields", () => {
     categoryId: "cat-food",
     description: "new description",
     organiserProfileId: "someone-else",
-    priceKind: "free" as const,
+    priceRows: [],
     bookingUrl: "https://evil.example",
     couponId: "coupon-2",
     draft: true,
@@ -77,7 +76,7 @@ test("a co-organiser's body changes only the allowed fields", () => {
   assert.equal(merged.name, "Owner title");
   assert.equal(merged.categoryId, "cat-sport");
   assert.equal(merged.organiserProfileId, "profile-1");
-  assert.equal(merged.priceKind, "paid");
+  assert.equal(merged.priceRows.length, 1);
   assert.equal(merged.bookingUrl, "https://example.com/book");
   assert.equal(merged.couponId, "coupon-1");
   assert.equal(merged.draft, false);

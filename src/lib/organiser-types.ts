@@ -50,9 +50,12 @@ export type OrganiserProfile = {
   organiserName: string;
   email: string;
   showDomain: boolean;
+  /** When verified, show only "@domain" (true) or the whole email (false). */
+  hidePersonalPart: boolean;
   defaultAddress: string;
   defaultPhone: string;
   defaultWebsite: string;
+  logoUrl: string | null;
   isDefault: boolean;
   status: ProfileStatus;
   verifiedAt: string | null;
@@ -72,13 +75,22 @@ export function publicDomain(input: {
   email: string;
   showDomain: boolean;
   verifiedAt: string | Date | null;
+  hidePersonalPart?: boolean;
 }): string | null {
   if (!input.showDomain || !input.verifiedAt) return null;
+  if (input.hidePersonalPart === false && input.email.includes("@")) return input.email;
   return emailDomainOf(input.email) || null;
 }
 
+/** "✓ @domain", or "✓ name@domain" when the owner chose to show the whole address. */
 export function domainBadge(domain: string | null | undefined): string | null {
-  return domain ? `✓ @${domain}` : null;
+  if (!domain) return null;
+  return domain.includes("@") ? `✓ ${domain}` : `✓ @${domain}`;
+}
+
+/** Only government profiles are verified with a work email; the rest show nothing or "Not verified". */
+export function needsEmailVerification(kind: OrganiserKind): boolean {
+  return kind === "government";
 }
 
 export type ProfileInput = {
@@ -86,6 +98,7 @@ export type ProfileInput = {
   organiserName: string;
   email: string;
   showDomain: boolean;
+  hidePersonalPart: boolean;
   defaultAddress: string;
   defaultPhone: string;
   defaultWebsite: string;
@@ -108,7 +121,11 @@ export function parseProfileInput(
     return { ok: false, error: "The organiser name is too long." };
   }
   const email = normaliseEmail(typeof body.email === "string" ? body.email : "");
-  if (!isValidEmail(email)) return { ok: false, error: "Please enter a valid email address." };
+  if (needsEmailVerification(body.kind)) {
+    if (!isValidEmail(email)) return { ok: false, error: "Please enter a valid email address." };
+  } else if (email && !isValidEmail(email)) {
+    return { ok: false, error: "Please enter a valid email address." };
+  }
   const rawWebsite = short(body.defaultWebsite, 2048);
   let defaultWebsite = "";
   if (rawWebsite) {
@@ -123,6 +140,7 @@ export function parseProfileInput(
       organiserName,
       email,
       showDomain: typeof body.showDomain === "boolean" ? body.showDomain : defaultShowDomain(email),
+      hidePersonalPart: typeof body.hidePersonalPart === "boolean" ? body.hidePersonalPart : true,
       defaultAddress: short(body.defaultAddress, 300),
       defaultPhone: short(body.defaultPhone, 40),
       defaultWebsite,

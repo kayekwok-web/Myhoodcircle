@@ -1,7 +1,8 @@
-import { EMPTY_CONTACT, type ContactForm, type PriceKind } from "./activity-spec.ts";
-import type { RepeatOption } from "./recurrence.ts";
+import { EMPTY_CONTACT, type ContactForm, type PinScope } from "./activity-spec.ts";
+import type { OccurrenceChange } from "./occurrence-overrides.ts";
+import type { BookingMode } from "./price-rows.ts";
 import type { SendAccess } from "./send-access.ts";
-import type { PlaceType } from "./types.ts";
+import type { PlaceType, PriceRow, RecurrencePattern } from "./types.ts";
 
 export type FormPin = {
   label: string;
@@ -9,7 +10,14 @@ export type FormPin = {
   lat: number;
   lng: number;
   type: PlaceType;
+  /** Who can find this point later. Defaults to this activity only. */
+  scope: PinScope;
+  address: string;
+  /** The shared place it was picked from, if any. The pin keeps its own coordinates. */
+  locationId: string;
 };
+
+export const DEFAULT_PATTERN: RecurrencePattern = { kind: "every", interval: 1, unit: "week" };
 
 /** Everything the activity form edits. Never holds ids of other records, except the organiser profile. */
 export type ActivityFormData = {
@@ -19,24 +27,30 @@ export type ActivityFormData = {
   pins: FormPin[];
   name: string;
   categoryId: string;
+  highlights: string;
   description: string;
   /** ISO timestamps, or "" */
   startsAt: string;
   endsAt: string;
   allDay: boolean;
-  repeat: RepeatOption;
-  repeatWeekdays: number[];
+  /** "single": one activity (or a continuous multi-day one). "recurring": follows the master schedule. */
+  schedule: "single" | "recurring";
+  pattern: RecurrencePattern;
   repeatUntil: string;
   repeatCount: string;
+  /** Cancelled dates of the master schedule (YYYY-MM-DD). */
   skipDates: string[];
+  /** Edits to single dates and extra dates, kept apart from the master schedule. */
+  occurrenceChanges: OccurrenceChange[];
   ageTags: string[];
   sendAccess: SendAccess;
   wheelchair: string;
   facilities: string[];
-  priceKind: PriceKind | "";
-  priceAmount: string;
-  priceFrom: boolean;
+  priceRows: PriceRow[];
+  bookingMode: BookingMode;
   bookingUrl: string;
+  locationTags: string[];
+  locationTagsOther: string;
   notes: string;
   contact: ContactForm;
   notifySavers: boolean;
@@ -45,7 +59,6 @@ export type ActivityFormData = {
   keywords: string;
   suitableForText: string;
   sourceUrl: string;
-  priceText: string;
   ageMin: string;
   ageMax: string;
 };
@@ -56,23 +69,26 @@ export const EMPTY_ACTIVITY_FORM: ActivityFormData = {
   pins: [],
   name: "",
   categoryId: "",
+  highlights: "",
   description: "",
   startsAt: "",
   endsAt: "",
   allDay: false,
-  repeat: "none",
-  repeatWeekdays: [],
+  schedule: "single",
+  pattern: DEFAULT_PATTERN,
   repeatUntil: "",
   repeatCount: "",
   skipDates: [],
+  occurrenceChanges: [],
   ageTags: [],
   sendAccess: "none",
   wheelchair: "",
   facilities: [],
-  priceKind: "",
-  priceAmount: "",
-  priceFrom: false,
+  priceRows: [],
+  bookingMode: "drop_in",
   bookingUrl: "",
+  locationTags: [],
+  locationTagsOther: "",
   notes: "",
   contact: { ...EMPTY_CONTACT },
   notifySavers: true,
@@ -80,7 +96,6 @@ export const EMPTY_ACTIVITY_FORM: ActivityFormData = {
   keywords: "",
   suitableForText: "",
   sourceUrl: "",
-  priceText: "",
   ageMin: "",
   ageMax: "",
 };
@@ -124,8 +139,11 @@ export function reuseTemplate(form: ActivityFormData): { form: ActivityFormData 
       couponId: "",
       pins: form.pins.map((p) => ({ ...p })),
       contact: { ...form.contact },
-      repeatWeekdays: [...form.repeatWeekdays],
+      pattern: structuredClone(form.pattern),
       skipDates: [...form.skipDates],
+      occurrenceChanges: structuredClone(form.occurrenceChanges),
+      priceRows: form.priceRows.map((r) => ({ ...r })),
+      locationTags: [...form.locationTags],
       ageTags: [...form.ageTags],
       facilities: [...form.facilities],
     },
@@ -138,15 +156,18 @@ export type ActivityRequestBody = ReturnType<typeof activityFormToBody>;
 /** Body fields a co-organiser may change. Everything else keeps the owner's value. */
 const CO_ORGANISER_FIELDS = [
   "description",
+  "highlights",
   "startsAt",
   "endsAt",
   "allDay",
-  "repeat",
-  "repeatWeekdays",
+  "pattern",
   "repeatUntil",
   "repeatCount",
   "skipDates",
+  "occurrenceChanges",
   "locationLabel",
+  "locationTags",
+  "locationTagsOther",
   "pins",
   "ageTags",
   "sendAccess",
@@ -182,25 +203,27 @@ export function activityFormToBody(
     organiserProfileId: form.organiserProfileId || undefined,
     name: form.name,
     categoryId: form.categoryId || undefined,
+    highlights: form.highlights.trim() || undefined,
     description: form.description || undefined,
     notes: form.notes || undefined,
     locationLabel: form.locationLabel || undefined,
     startsAt: form.startsAt || null,
     endsAt: form.endsAt || null,
     allDay: form.allDay,
-    repeat: form.repeat,
-    repeatWeekdays: form.repeatWeekdays,
-    repeatUntil: form.repeatUntil || undefined,
-    repeatCount: form.repeatCount === "" ? null : Number(form.repeatCount),
-    skipDates: form.skipDates,
+    pattern: form.schedule === "recurring" ? form.pattern : null,
+    repeatUntil: form.schedule === "recurring" ? form.repeatUntil || undefined : undefined,
+    repeatCount: form.schedule === "recurring" && form.repeatCount !== "" ? Number(form.repeatCount) : null,
+    skipDates: form.schedule === "recurring" ? form.skipDates : [],
+    occurrenceChanges: form.occurrenceChanges,
     ageTags: form.ageTags,
     sendAccess: form.sendAccess,
     wheelchair: form.wheelchair,
     facilities: form.facilities,
-    priceKind: form.priceKind,
-    priceAmount: form.priceAmount,
-    priceFrom: form.priceFrom,
+    priceRows: form.priceRows,
+    bookingMode: form.bookingMode,
     bookingUrl: form.bookingUrl.trim() || undefined,
+    locationTags: form.locationTags,
+    locationTagsOther: form.locationTagsOther.trim() || undefined,
     contact: form.contact,
     notifySavers: form.notifySavers,
     couponId: options.includeCoupon ? form.couponId || undefined : undefined,
@@ -208,7 +231,6 @@ export function activityFormToBody(
     keywords: form.keywords.split(",").map((k) => k.trim()).filter(Boolean),
     suitableForText: form.suitableForText || undefined,
     sourceUrl: form.sourceUrl.trim() || undefined,
-    priceText: form.priceKind ? undefined : form.priceText || undefined,
     ageMin: form.ageMin === "" ? null : Number(form.ageMin),
     ageMax: form.ageMax === "" ? null : Number(form.ageMax),
     pins: form.pins.map((p) => ({
@@ -217,6 +239,9 @@ export function activityFormToBody(
       lat: p.lat,
       lng: p.lng,
       type: p.type,
+      scope: p.scope,
+      address: p.address || undefined,
+      locationId: p.locationId || undefined,
     })),
   };
 }

@@ -175,3 +175,43 @@ export async function deleteAccount(userId: string): Promise<void> {
   await sql(`delete from coupon_reports where user_id = $1`, [userId]);
   await sql(`delete from users where id = $1`, [userId]);
 }
+
+export async function saveOrganiserLogo(
+  profileId: string,
+  declaredType: string,
+  bytes: Uint8Array,
+): Promise<{ ok: true; url: string } | { ok: false; error: string }> {
+  const check = checkAvatarUpload(declaredType, bytes);
+  if (!check.ok) return check;
+  const normalised = await normalise(bytes, check.type);
+  if (!normalised) return { ok: false, error: "That image couldn't be read." };
+  const key = randomBytes(16).toString("hex");
+  await sql(
+    `insert into organiser_logos (profile_id, key, content_type, data)
+     values ($1, $2, $3, $4)
+     on conflict (profile_id) do update
+       set key = excluded.key, content_type = excluded.content_type,
+           data = excluded.data, updated_at = now()`,
+    [profileId, key, normalised.type, Buffer.from(normalised.data)],
+  );
+  await sql(`update organiser_profiles set logo_key = $2 where id = $1`, [profileId, key]);
+  return { ok: true, url: `/api/logo/${key}` };
+}
+
+export async function removeOrganiserLogo(profileId: string): Promise<void> {
+  await sql(`delete from organiser_logos where profile_id = $1`, [profileId]);
+  await sql(`update organiser_profiles set logo_key = null where id = $1`, [profileId]);
+}
+
+export async function getOrganiserLogoByKey(
+  key: string,
+): Promise<{ type: AvatarType; data: Uint8Array } | null> {
+  if (!KEY_RE.test(key)) return null;
+  const rows = await sql<{ content_type: AvatarType; data: Uint8Array }>(
+    `select content_type, data from organiser_logos where key = $1`,
+    [key],
+  );
+  const r = rows[0];
+  if (!r) return null;
+  return { type: r.content_type, data: new Uint8Array(r.data) };
+}

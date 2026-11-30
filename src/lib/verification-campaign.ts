@@ -216,7 +216,7 @@ export async function queueFirstEmails(
             p.last_verified_at, a.status as address_status
      from organiser_profiles p
      left join email_address_status a on a.email = p.email
-     where p.status = 'active' and not p.is_default
+     where p.status = 'active' and not p.is_default and p.kind = 'government'
        and (p.last_verified_at is null or p.last_verified_at <= $1)
        and not exists (
          select 1 from verification_profile_state s
@@ -260,7 +260,7 @@ export async function queueReminders(
      left join email_address_status a on a.email = p.email
      where s.campaign_id = $1 and s.first_email_sent_at is not null
        and s.first_email_sent_at <= $2 and s.reminder_queued_at is null
-       and s.verified_in_campaign_at is null and p.status = 'active' and not p.is_default
+       and s.verified_in_campaign_at is null and p.status = 'active' and not p.is_default and p.kind = 'government'
      order by s.profile_id
      limit $3`,
     [campaign.id, cutoff, deps.cfg.batchSize],
@@ -328,7 +328,7 @@ export async function runHideJob(
        where s.campaign_id = $1 and s.profile_id > $2
          and s.first_email_sent_at is not null and s.reminder_sent_at is not null
          and s.reminder_sent_at <= $3 and s.verified_in_campaign_at is null
-         and p.status = 'active' and not p.is_default
+         and p.status = 'active' and not p.is_default and p.kind = 'government'
        order by s.profile_id
        limit $4`,
       [campaign.id, after, reminderCutoff, deps.cfg.batchSize],

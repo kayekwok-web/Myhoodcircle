@@ -17,9 +17,9 @@ test("no raw HTML injection of user text", () => {
   assert.deepEqual(hits, []);
 });
 
-test("nothing in src writes to the shared saved_places table", () => {
+test("only the location library writes to the shared saved_places table", () => {
   const writes = /(insert\s+into|update|delete\s+from)\s+saved_places/i;
-  const hits = files.filter((f) => writes.test(readFileSync(f, "utf8")));
+  const hits = files.filter((f) => !f.endsWith("location-db.ts") && writes.test(readFileSync(f, "utf8")));
   assert.deepEqual(hits, []);
 });
 

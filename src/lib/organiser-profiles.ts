@@ -3,6 +3,7 @@ import { enqueueEmail } from "./email-queue.ts";
 import { verificationCodeEmail, type MailContext } from "./mail-templates.ts";
 import {
   MAX_CUSTOM_PROFILES,
+  needsEmailVerification,
   PROFILE_LIMIT_MESSAGE,
   type OrganiserProfile,
   type ProfileInput,
@@ -23,17 +24,19 @@ type Row = {
   organiser_name: string;
   email: string;
   show_domain: boolean;
+  hide_personal_part: boolean;
   default_address: string;
   default_phone: string;
   default_website: string;
+  logo_key: string | null;
   is_default: boolean;
   status: OrganiserProfile["status"];
   verified_at: Date | string | null;
   last_verified_at: Date | string | null;
 };
 
-export const PROFILE_COLUMNS = `id, kind, organiser_name, email, show_domain, default_address,
-  default_phone, default_website, is_default, status, verified_at, last_verified_at`;
+export const PROFILE_COLUMNS = `id, kind, organiser_name, email, show_domain, hide_personal_part, default_address,
+  default_phone, default_website, logo_key, is_default, status, verified_at, last_verified_at`;
 
 const iso = (value: Date | string | null): string | null =>
   value === null ? null : new Date(value).toISOString();
@@ -45,9 +48,11 @@ export function toProfile(row: Row): OrganiserProfile {
     organiserName: row.organiser_name,
     email: row.email,
     showDomain: row.show_domain,
+    hidePersonalPart: row.hide_personal_part,
     defaultAddress: row.default_address,
     defaultPhone: row.default_phone,
     defaultWebsite: row.default_website,
+    logoUrl: row.logo_key ? `/api/logo/${row.logo_key}` : null,
     isDefault: row.is_default,
     status: row.status,
     verifiedAt: iso(row.verified_at),
@@ -239,25 +244,27 @@ export async function createProfile(
   if (Number(count[0].n) >= MAX_CUSTOM_PROFILES) {
     return { ok: false, error: PROFILE_LIMIT_MESSAGE, code: "limit" };
   }
-  if (!(await isEmailVerifiedForUser(db, userId, input.email))) {
+  const verifies = needsEmailVerification(input.kind);
+  if (verifies && !(await isEmailVerifiedForUser(db, userId, input.email))) {
     return { ok: false, error: "Please verify this email first.", code: "email_unverified" };
   }
   const rows = await db.query<Row>(
     `insert into organiser_profiles
-       (owner_user_id, kind, organiser_name, email, show_domain, default_address,
+       (owner_user_id, kind, organiser_name, email, show_domain, hide_personal_part, default_address,
         default_phone, default_website, verified_at, last_verified_at)
-     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $9)
+     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $10)
      returning ${PROFILE_COLUMNS}`,
     [
       userId,
       input.kind,
       input.organiserName,
       input.email,
-      input.showDomain,
+      verifies && input.showDomain,
+      input.hidePersonalPart,
       input.defaultAddress,
       input.defaultPhone,
       input.defaultWebsite,
-      now,
+      verifies ? now : null,
     ],
   );
   return { ok: true, profile: toProfile(rows[0]) };
@@ -278,14 +285,15 @@ export async function updateProfile(
   if (kind === "myself" && !existing.isDefault) {
     return { ok: false, error: "Myself is added for you automatically." };
   }
-  const emailChanged = email !== existing.email;
+  const verifies = needsEmailVerification(kind) && !existing.isDefault;
+  const emailChanged = verifies && (email !== existing.email || !existing.verifiedAt);
   if (emailChanged && !(await isEmailVerifiedForUser(db, userId, email))) {
     return { ok: false, error: "Please verify this email first.", code: "email_unverified" };
   }
   const rows = await db.query<Row>(
     `update organiser_profiles set kind = $3, organiser_name = $4, email = $5, show_domain = $6,
-       default_address = $7, default_phone = $8, default_website = $9,
-       verified_at = case when $10 then $11 else verified_at end,
+       default_address = $7, default_phone = $8, default_website = $9, hide_personal_part = $12,
+       verified_at = case when $10 then $11 when $13 then null else verified_at end,
        last_verified_at = case when $10 then $11 else last_verified_at end,
        updated_at = $11
      where owner_user_id = $1 and id = $2
@@ -302,6 +310,8 @@ export async function updateProfile(
       input.defaultWebsite,
       emailChanged,
       now,
+      input.hidePersonalPart,
+      !verifies && !existing.isDefault,
     ],
   );
   return { ok: true, profile: toProfile(rows[0]) };

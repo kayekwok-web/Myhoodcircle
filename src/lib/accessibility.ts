@@ -13,6 +13,8 @@ export const ACCESSIBILITY_LABELS: Record<AccessibilityTag, string> = {
   parking: "Parking",
   changing: "Changing facilities",
   dogs_welcome: "Dogs welcome",
+  drop_in: "Drop in",
+  free_parking: "Free parking",
 };
 
 export function accessibilityLabel(tag: AccessibilityTag): string {

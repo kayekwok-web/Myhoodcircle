@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { getSessionUser } from "@/lib/auth";
 import { requireCursorPerson } from "@/lib/cursor-viewer";
 import { searchPlaces } from "@/lib/places";
 import { isRateLimited, routeRateKey } from "@/lib/rate-limit";
@@ -17,8 +18,13 @@ export async function GET(request: Request) {
       );
     }
 
-    const q = new URL(request.url).searchParams.get("q") ?? "";
-    const { results, queriedOsm } = await searchPlaces(q);
+    const params = new URL(request.url).searchParams;
+    const q = params.get("q") ?? "";
+    const user = await getSessionUser();
+    const { results, queriedOsm } = await searchPlaces(q, {
+      userId: user?.id ?? null,
+      moreOnline: params.get("online") === "1",
+    });
     return NextResponse.json({ results, queriedOsm });
   } catch {
     return NextResponse.json(

@@ -70,10 +70,25 @@ export const FAMILY_FACILITIES = [
   { id: "toilets", label: "Toilets" },
   { id: "quiet_space", label: "Quiet space" },
 ] as const;
-export type FacilityId = (typeof FAMILY_FACILITIES)[number]["id"];
+
+export const SENSORY_FACILITY = { id: "sensory_friendly", label: "Sensory-friendly / Quiet space available" } as const;
+
+export const ACCESS_FACILITIES = [
+  { id: "step_free", label: "Step-free access" },
+  { id: "accessible_toilet", label: "Accessible toilet" },
+  { id: "wheelchair_viewing", label: "Wheelchair viewing area" },
+] as const;
+export type FacilityId =
+  | (typeof FAMILY_FACILITIES)[number]["id"]
+  | (typeof ACCESS_FACILITIES)[number]["id"]
+  | typeof SENSORY_FACILITY.id;
 
 export function isFacility(value: unknown): value is FacilityId {
-  return FAMILY_FACILITIES.some((f) => f.id === value);
+  return (
+    FAMILY_FACILITIES.some((f) => f.id === value) ||
+    ACCESS_FACILITIES.some((f) => f.id === value) ||
+    value === SENSORY_FACILITY.id
+  );
 }
 
 export type PriceKind = "free" | "paid" | "donation";
@@ -106,10 +121,10 @@ export function tagsFromForm(input: {
   priceKind: string;
 }): AccessibilityTag[] {
   const tags: AccessibilityTag[] = [];
-  if (input.wheelchair === "full") tags.push("wheelchair");
+  if (input.wheelchair === "full" || input.facilities.includes("step_free")) tags.push("wheelchair");
   if (input.facilities.includes("baby_changing")) tags.push("changing");
   if (input.facilities.includes("buggy_access")) tags.push("pushchair");
-  if (input.facilities.includes("quiet_space")) tags.push("quiet");
+  if (input.facilities.includes("quiet_space") || input.facilities.includes("sensory_friendly")) tags.push("quiet");
   if (input.priceKind === "free") tags.push("free");
   return tags;
 }
@@ -118,10 +133,12 @@ export type ContactForm = {
   name: string;
   email: string;
   phone: string;
+  address: string;
   website: string;
   hideName: boolean;
   hideEmail: boolean;
   hidePhone: boolean;
+  hideAddress: boolean;
   hideWebsite: boolean;
 };
 
@@ -129,10 +146,12 @@ export const EMPTY_CONTACT: ContactForm = {
   name: "",
   email: "",
   phone: "",
+  address: "",
   website: "",
   hideName: false,
   hideEmail: true,
   hidePhone: false,
+  hideAddress: false,
   hideWebsite: false,
 };
 
@@ -143,6 +162,7 @@ export function publicContact(contact: Partial<ContactForm> | null | undefined):
   if (contact.name && !contact.hideName) out.name = contact.name;
   if (contact.email && !contact.hideEmail) out.email = contact.email;
   if (contact.phone && !contact.hidePhone) out.phone = contact.phone;
+  if (contact.address && !contact.hideAddress) out.address = contact.address;
   if (contact.website && !contact.hideWebsite) out.website = contact.website;
   return Object.keys(out).length > 0 ? out : undefined;
 }
@@ -154,8 +174,42 @@ export const NOTES_PLACEHOLDER =
 export const POINTS_HELPER =
   "The more detail, the better. Add entrances, parking, meeting points and wheelchair spaces.";
 export const MYSELF_SAFETY_NOTE = "Meet in a public place. Don't pin your home address.";
+export const MAX_HIGHLIGHTS = 100;
+export const TITLE_PLACEHOLDER = "e.g. Sunday morning basketball";
+export const HIGHLIGHTS_PLACEHOLDER =
+  "e.g. Free refreshments, love DJ, or beginners welcome (max 100 characters). ";
+
+export type PinScope = "public" | "saved" | "activity";
+export const PIN_SCOPES: ReadonlyArray<{ id: PinScope; label: string; hint: string }> = [
+  { id: "public", label: "Public venue", hint: "Shared: any organiser can search for it." },
+  { id: "saved", label: "My saved", hint: "Reusable, but only you can find it." },
+  { id: "activity", label: "This activity only", hint: "Temporary, just for this activity." },
+];
+export function isPinScope(value: unknown): value is PinScope {
+  return PIN_SCOPES.some((s) => s.id === value);
+}
+
+/** Place tags shown as search filters. All but "free_parking" reuse existing filter tags. */
+export const LOCATION_TAGS: ReadonlyArray<{ id: AccessibilityTag; label: string }> = [
+  { id: "wheelchair", label: "Wheelchair accessible" },
+  { id: "pushchair", label: "Buggy friendly" },
+  { id: "quiet", label: "Quiet or low sensory" },
+  { id: "indoor", label: "Indoor" },
+  { id: "outdoor", label: "Outdoor" },
+  { id: "parking", label: "Parking" },
+  { id: "free_parking", label: "Free parking" },
+  { id: "changing", label: "Changing facilities" },
+  { id: "dogs_welcome", label: "Dogs welcome" },
+];
+export function isLocationTag(value: unknown): value is AccessibilityTag {
+  return LOCATION_TAGS.some((t) => t.id === value);
+}
+
 export const VALIDATION = {
   title: "Please add a title.",
-  location: "Please choose a location.",
+  location: "Please choose a main location.",
+  pinName: "Please add a name for this map point.",
+  pinOnMap: "Please select a valid location on the map.",
+  endRequired: "Please choose an end date and time.",
   endBeforeStart: "The end time must be after the start time.",
 } as const;

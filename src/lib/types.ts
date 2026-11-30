@@ -45,6 +45,8 @@ export type RecurrencePattern =
   | {
       kind: "day_of_month";
       day: number;
+      /** Set for a yearly rule ("on the 25th of December"); absent means every month. */
+      month?: number;
     };
 
 export type AgeRule =
@@ -71,7 +73,9 @@ export type AccessibilityTag =
   | "baby_friendly"
   | "parking"
   | "changing"
-  | "dogs_welcome";
+  | "dogs_welcome"
+  | "drop_in"
+  | "free_parking";
 
 export interface Place {
   id: string;
@@ -85,6 +89,30 @@ export interface Place {
   time?: string;
   primary?: boolean;
 }
+
+export interface PriceRow {
+  kind: "age" | "tag";
+  tag?: PriceTag;
+  /** Text for the "Other" tag. */
+  otherLabel?: string;
+  ageMin: number | null;
+  ageMax: number | null;
+  /** Pounds as typed; empty means free. */
+  price: string;
+  remarks: string;
+}
+
+export type PriceTag =
+  | "donation"
+  | "family"
+  | "concession"
+  | "students"
+  | "baby_friendly"
+  | "sen_only"
+  | "sen_welcome"
+  | "disabled_welcome"
+  | "walking_independently"
+  | "other";
 
 export interface UsefulLink {
   id: string;
@@ -105,6 +133,19 @@ export interface Occurrence {
   endsAt: string;
   cancelled?: boolean;
   note?: string;
+  /** The schedule date this occurrence belongs to (YYYY-MM-DD); stays the same if its time moves. */
+  date?: string;
+  /** True when the organiser changed this occurrence from the master schedule. */
+  changed?: boolean;
+  /** True for an extra date added outside the repeating pattern. */
+  added?: boolean;
+  /** Details that differ from the activity's own for this date. */
+  name?: string;
+  description?: string;
+  notes?: string;
+  highlights?: string;
+  locationLabel?: string;
+  places?: Place[];
 }
 
 export interface Activity {
@@ -143,6 +184,12 @@ export interface Activity {
   facilities?: string[];
   price?: { kind: "free" | "paid" | "donation"; amount?: string; from?: boolean };
   bookingUrl?: string;
+  bookingMode?: "drop_in" | "required" | "recommended";
+  highlights?: string;
+  /** Free text from the "Others" box under the place tags. */
+  placeNotes?: string;
+  /** Age and tag price rows as entered; the summary on cards is built from these. */
+  priceRows?: PriceRow[];
   notes?: string;
   contact?: PublicContact;
   allDay?: boolean;
@@ -162,6 +209,7 @@ export interface PublicContact {
   name?: string;
   email?: string;
   phone?: string;
+  address?: string;
   website?: string;
 }
 

@@ -254,8 +254,8 @@ export async function resolveOrganiser(
   const profileId = mine.find((r) => r.organiser_profile_id)?.organiser_profile_id;
   const badge = profileId
     ? (
-        await sql<{ email: string; show_domain: boolean; verified_at: string | null }>(
-          `select email, show_domain, verified_at::text as verified_at from organiser_profiles where id = $1`,
+        await sql<{ email: string; show_domain: boolean; hide_personal_part: boolean; verified_at: string | null }>(
+          `select email, show_domain, hide_personal_part, verified_at::text as verified_at from organiser_profiles where id = $1`,
           [profileId],
         )
       )[0]
@@ -265,7 +265,7 @@ export async function resolveOrganiser(
       slug,
       name: mine[0].merchant_name,
       domain: badge
-        ? publicDomain({ email: badge.email, showDomain: badge.show_domain, verifiedAt: badge.verified_at })
+        ? publicDomain({ email: badge.email, showDomain: badge.show_domain, hidePersonalPart: badge.hide_personal_part, verifiedAt: badge.verified_at })
         : null,
       bio: extras.bio,
       links: [],

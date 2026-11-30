@@ -28,10 +28,11 @@ after(async () => {
 
 function input(email: string, name = "Acme Ltd"): ProfileInput {
   return {
-    kind: "business",
+    kind: "government",
     organiserName: name,
     email,
     showDomain: true,
+    hidePersonalPart: true,
     defaultAddress: "",
     defaultPhone: "",
     defaultWebsite: "",
@@ -130,4 +131,27 @@ test("removing a profile returns its activities to drafts and pauses its coupons
   const c = await db.query<{ paused_at: unknown }>(`select paused_at from user_coupons where id = $1`, [coupon[0].id]);
   assert.equal(a[0].published, false);
   assert.ok(c[0].paused_at);
+});
+
+test("only government profiles are verified; other types are created without a code", async () => {
+  const user = await insertUser(db, "non-gov@example.com");
+  const base = { ...input("", "Sunday Hoops"), kind: "community" as const, showDomain: false };
+  const community = await createProfile(db, user, base, t0);
+  assert.equal(community.ok, true);
+  if (community.ok) assert.equal(community.profile.verifiedAt, null);
+
+  const gov = await createProfile(db, user, input("clerk@council.example"), t0);
+  assert.equal(gov.ok, false);
+  if (!gov.ok) assert.equal(gov.code, "email_unverified");
+});
+
+test("the verification campaign only considers government profiles", async () => {
+  const user = await insertUser(db, "campaign-kinds@example.com");
+  await createProfile(db, user, { ...input("", "Quiet Charity"), kind: "charity", showDomain: false }, t0);
+  const rows = await db.query<{ n: number | string }>(
+    `select count(*) as n from organiser_profiles
+     where owner_user_id = $1 and not is_default and kind = 'government'`,
+    [user],
+  );
+  assert.equal(Number(rows[0].n), 0);
 });

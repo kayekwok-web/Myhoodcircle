@@ -1,13 +1,16 @@
 import { DEFAULT_SEND_ACCESS, isSendAccess } from "@/lib/send-access";
 import { createHash } from "node:crypto";
 import type { ParsedActivity } from "@/lib/activity-input";
-import { EMPTY_CONTACT, isPointType, publicContact, specialAgesFromTags, tagsFromForm, type ContactForm } from "@/lib/activity-spec";
+import { EMPTY_CONTACT, isLocationTag, isPinScope, isPointType, publicContact, specialAgesFromTags, tagsFromForm, type ContactForm } from "@/lib/activity-spec";
 import { sql } from "@/lib/db";
 import { safeHttpUrl } from "@/lib/links";
-import type { ActivityFormData } from "@/lib/activity-form";
+import { DEFAULT_PATTERN, type ActivityFormData } from "@/lib/activity-form";
 import { publicDomain } from "@/lib/organiser-types";
-import { expandOccurrences, patternToRepeat } from "@/lib/recurrence";
-import type { Activity, Place, RecurrencePattern, UsefulLink } from "@/lib/types";
+import { appDb } from "@/lib/app-db";
+import { resolvePinLocations } from "@/lib/location-db";
+import { expandSchedule, type OccurrenceChange } from "@/lib/occurrence-overrides";
+import { isBookingMode, priceRowsToAgeRules } from "@/lib/price-rows";
+import type { AccessibilityTag, Activity, Place, PriceRow, RecurrencePattern, UsefulLink } from "@/lib/types";
 
 /** Public org id — stable, not the raw user UUID. */
 export function publicOrganisationId(ownerUserId: string): string {
@@ -49,11 +52,18 @@ export type DbActivityRow = {
   recurrence_count?: number | null;
   recurrence_skip?: string[] | null;
   notify_savers?: boolean | null;
+  highlights?: string | null;
+  price_rows?: PriceRow[] | null;
+  booking_mode?: string | null;
+  location_tags?: string[] | null;
+  location_tags_other?: string | null;
+  occurrence_changes?: OccurrenceChange[] | null;
   cancelled_at?: string | null;
   profile_kind?: string | null;
   profile_status?: string | null;
   profile_email?: string | null;
   profile_show_domain?: boolean | null;
+  profile_hide_personal?: boolean | null;
   profile_verified_at?: string | null;
 };
 
@@ -66,6 +76,9 @@ export type DbPinRow = {
   lng: number;
   sort_order: number;
   point_type?: string | null;
+  scope?: string | null;
+  address?: string | null;
+  location_id?: string | null;
 };
 
 export function slugify(name: string): string {
@@ -79,7 +92,7 @@ export function slugify(name: string): string {
 
 /** Activity rows plus the organiser profile that posted them. */
 const ACTIVITY_SELECT = `select a.*, p.kind as profile_kind, p.status as profile_status,
-       p.email as profile_email, p.show_domain as profile_show_domain,
+       p.email as profile_email, p.show_domain as profile_show_domain, p.hide_personal_part as profile_hide_personal,
        p.verified_at as profile_verified_at
      from user_activities a
      left join organiser_profiles p on p.id = a.organiser_profile_id`;
@@ -133,6 +146,7 @@ async function hydrateActivity(row: DbActivityRow): Promise<Activity> {
     type: isPointType(pin.point_type) ? pin.point_type : "other",
     lat: Number(pin.lat),
     lng: Number(pin.lng),
+    address: pin.address || undefined,
     note: pin.description || undefined,
     primary: index === 0,
   }));
@@ -147,6 +161,13 @@ async function hydrateActivity(row: DbActivityRow): Promise<Activity> {
   const facilities = row.facilities ?? [];
   const skip = row.recurrence_skip ?? [];
   const priceKind = (row.price_kind ?? "") as "" | "free" | "paid" | "donation";
+  const priceRows = Array.isArray(row.price_rows) ? row.price_rows : [];
+  const bookingMode = isBookingMode(row.booking_mode) ? row.booking_mode : "drop_in";
+  const changes = Array.isArray(row.occurrence_changes) ? row.occurrence_changes : [];
+  const tags = new Set<AccessibilityTag>(tagsFromForm({ wheelchair: row.wheelchair ?? "", facilities, priceKind }));
+  for (const tag of row.location_tags ?? []) if (isLocationTag(tag)) tags.add(tag);
+  if (tags.has("free_parking")) tags.add("parking");
+  if (bookingMode === "drop_in") tags.add("drop_in");
 
   const organiser = row.organiser_profile_id
     ? {
@@ -155,6 +176,7 @@ async function hydrateActivity(row: DbActivityRow): Promise<Activity> {
         domain: publicDomain({
           email: row.profile_email ?? "",
           showDomain: Boolean(row.profile_show_domain),
+          hidePersonalPart: row.profile_hide_personal !== false,
           verifiedAt: row.profile_verified_at ?? null,
         }),
       }
@@ -168,7 +190,7 @@ async function hydrateActivity(row: DbActivityRow): Promise<Activity> {
     organisationName: row.organisation_name,
     categoryIds: [row.category || "cat-community"],
     keywords: row.keywords ?? [],
-    tags: tagsFromForm({ wheelchair: row.wheelchair ?? "", facilities, priceKind }),
+    tags: [...tags],
     sendAccess: isSendAccess(row.send_access) ? row.send_access : DEFAULT_SEND_ACCESS,
     suitableForText: row.suitable_for_text ?? undefined,
     description,
@@ -176,25 +198,29 @@ async function hydrateActivity(row: DbActivityRow): Promise<Activity> {
     ageMin: row.age_min ?? undefined,
     ageMax: row.age_max ?? undefined,
     ageSpecial: specialAgesFromTags(ageTags),
-    ageRules: priceText
-      ? [{ kind: "price", amount: 0, currency: "GBP", note: priceText }]
-      : [],
+    ageRules:
+      priceRows.length > 0
+        ? priceRowsToAgeRules(priceRows)
+        : priceText
+          ? [{ kind: "price", amount: 0, currency: "GBP", note: priceText }]
+          : [],
     places,
     links: sourceLinksFromUrl(row.source_url, row.booking_url),
     recurrence: repeats ? row.recurrence ?? undefined : undefined,
     recurrenceEndsOn: repeats ? row.recurrence_ends_on ?? undefined : undefined,
     recurrenceExceptions: repeats && skip.length > 0 ? skip : undefined,
-    occurrences: repeats
-      ? expandOccurrences({
-          idPrefix: `occ-${row.id}`,
-          startsAt,
-          endsAt,
-          pattern: row.recurrence as RecurrencePattern,
-          endsOn: row.recurrence_ends_on,
-          count: row.recurrence_count,
-          skip,
-        })
-      : [{ id: `occ-${row.id}`, startsAt, endsAt }],
+    occurrences: expandSchedule({
+      idPrefix: `occ-${row.id}`,
+      startsAt,
+      endsAt,
+      pattern: repeats ? (row.recurrence as RecurrencePattern) : null,
+      endsOn: row.recurrence_ends_on,
+      count: row.recurrence_count,
+      skip,
+      changes,
+      includePast: !repeats,
+      limit: repeats ? 8 : 50,
+    }),
     published: row.published,
     status: row.published ? "published" : "draft",
     organiser,
@@ -205,6 +231,10 @@ async function hydrateActivity(row: DbActivityRow): Promise<Activity> {
       ? { kind: priceKind, amount: row.price_amount || undefined, from: Boolean(row.price_from) }
       : undefined,
     bookingUrl: safeHttpUrl(row.booking_url) ?? undefined,
+    bookingMode,
+    highlights: row.highlights?.trim() || undefined,
+    placeNotes: row.location_tags_other?.trim() || undefined,
+    priceRows: priceRows.length > 0 ? priceRows : undefined,
     notes: row.notes?.trim() || undefined,
     contact: publicContact(row.contact),
     allDay: Boolean(row.all_day),
@@ -221,7 +251,8 @@ const WRITE_COLUMNS = `name, organisation_name, organiser_profile_id, category, 
   description, notes, price_text, price_kind, price_amount, price_from, booking_url, source_url,
   age_min, age_max, age_tags, send_access, wheelchair, facilities, starts_at, ends_at, all_day,
   recurrence, recurrence_ends_on, recurrence_count, recurrence_skip, location_label, contact,
-  notify_savers, published`;
+  notify_savers, published, highlights, price_rows, booking_mode, location_tags,
+  location_tags_other, occurrence_changes`;
 
 function writeValues(input: ActivityWrite, profileId: string | null): unknown[] {
   return [
@@ -256,16 +287,34 @@ function writeValues(input: ActivityWrite, profileId: string | null): unknown[] 
     JSON.stringify(input.contact),
     input.notifySavers,
     input.published,
+    input.highlights,
+    JSON.stringify(input.priceRows),
+    input.bookingMode,
+    input.locationTags,
+    input.locationTagsOther,
+    JSON.stringify(input.occurrenceChanges),
   ];
 }
 
-async function insertPins(activityId: string, pins: ParsedActivity["pins"]) {
+async function insertPins(activityId: string, ownerUserId: string, pins: ParsedActivity["pins"]) {
+  const linked = await resolvePinLocations(appDb, ownerUserId, pins);
   let order = 0;
-  for (const pin of pins) {
+  for (const pin of linked) {
     await sql(
-      `insert into activity_pins (activity_id, label, description, lat, lng, sort_order, point_type)
-       values ($1,$2,$3,$4,$5,$6,$7)`,
-      [activityId, pin.label.trim() || "Point", pin.description?.trim() || "", pin.lat, pin.lng, order++, pin.type],
+      `insert into activity_pins (activity_id, label, description, lat, lng, sort_order, point_type, scope, location_id, address)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+      [
+        activityId,
+        pin.label.trim() || "Point",
+        pin.description?.trim() || "",
+        pin.lat,
+        pin.lng,
+        order++,
+        pin.type,
+        pin.scope,
+        pin.locationId,
+        pin.address,
+      ],
     );
   }
 }
@@ -284,7 +333,7 @@ export async function createUserActivity(
      returning *`,
     [slugify(input.name), input.ownerUserId, ...values],
   );
-  await insertPins(rows[0].id, input.pins);
+  await insertPins(rows[0].id, input.ownerUserId, input.pins);
   return (await getUserActivityBySlugOrId(rows[0].id, { includeUnpublished: true })) as Activity;
 }
 
@@ -381,7 +430,7 @@ export async function updateUserActivity(
   );
   if (!rows[0]) return undefined;
   await sql(`delete from activity_pins where activity_id = $1`, [rows[0].id]);
-  await insertPins(rows[0].id, input.pins);
+  await insertPins(rows[0].id, ownerUserId, input.pins);
   return getUserActivityBySlugOrId(rows[0].id, { includeUnpublished: true });
 }
 
@@ -399,7 +448,8 @@ export async function updateCoOrganisedActivity(
        description = $3, notes = $4, age_min = $5, age_max = $6, age_tags = $7, send_access = $8,
        wheelchair = $9, facilities = $10, starts_at = $11, ends_at = $12, all_day = $13,
        recurrence = $14, recurrence_ends_on = $15, recurrence_count = $16, recurrence_skip = $17,
-       location_label = $18, contact = $19, notify_savers = $20
+       location_label = $18, contact = $19, notify_savers = $20, highlights = $21,
+       location_tags = $22, location_tags_other = $23, occurrence_changes = $24
      where a.id::text = $1
        and exists (select 1 from activity_co_organisers c
                    where c.activity_id = a.id and c.user_id = $2 and c.status = 'accepted')
@@ -425,11 +475,15 @@ export async function updateCoOrganisedActivity(
       input.locationLabel,
       JSON.stringify(input.contact),
       input.notifySavers,
+      input.highlights,
+      input.locationTags,
+      input.locationTagsOther,
+      JSON.stringify(input.occurrenceChanges),
     ],
   );
   if (!rows[0]) return undefined;
   await sql(`delete from activity_pins where activity_id = $1`, [rows[0].id]);
-  await insertPins(rows[0].id, input.pins);
+  await insertPins(rows[0].id, userId, input.pins);
   return getUserActivityBySlugOrId(rows[0].id, { includeUnpublished: true });
 }
 
@@ -457,26 +511,32 @@ export function activityFormFromRecord(record: OwnActivityRecord): ActivityFormD
       lat: Number(p.lat),
       lng: Number(p.lng),
       type: isPointType(p.point_type) ? p.point_type : "other",
+      scope: isPinScope(p.scope) ? p.scope : "activity",
+      address: p.address ?? "",
+      locationId: p.location_id ?? "",
     })),
     name: row.name,
     categoryId: row.category ?? "",
+    highlights: row.highlights ?? "",
     description: row.description ?? "",
     startsAt: row.starts_at ? new Date(row.starts_at).toISOString() : "",
     endsAt: row.ends_at ? new Date(row.ends_at).toISOString() : "",
     allDay: Boolean(row.all_day),
-    repeat: patternToRepeat(recurrence),
-    repeatWeekdays: recurrence?.kind === "every" ? recurrence.weekdays ?? [] : [],
+    schedule: recurrence ? "recurring" : "single",
+    pattern: recurrence ?? DEFAULT_PATTERN,
     repeatUntil: row.recurrence_ends_on ?? "",
     repeatCount: row.recurrence_count ? String(row.recurrence_count) : "",
     skipDates: row.recurrence_skip ?? [],
+    occurrenceChanges: Array.isArray(row.occurrence_changes) ? row.occurrence_changes : [],
     ageTags: row.age_tags ?? [],
     sendAccess: isSendAccess(row.send_access) ? row.send_access : DEFAULT_SEND_ACCESS,
     wheelchair: row.wheelchair ?? "",
     facilities: row.facilities ?? [],
-    priceKind: (row.price_kind ?? "") as ActivityFormData["priceKind"],
-    priceAmount: row.price_amount ?? "",
-    priceFrom: Boolean(row.price_from),
+    priceRows: Array.isArray(row.price_rows) ? row.price_rows : [],
+    bookingMode: isBookingMode(row.booking_mode) ? row.booking_mode : "drop_in",
     bookingUrl: safeHttpUrl(row.booking_url) ?? "",
+    locationTags: row.location_tags ?? [],
+    locationTagsOther: row.location_tags_other ?? "",
     notes: row.notes ?? "",
     contact,
     notifySavers: row.notify_savers ?? true,
@@ -484,7 +544,6 @@ export function activityFormFromRecord(record: OwnActivityRecord): ActivityFormD
     keywords: (row.keywords ?? []).join(", "),
     suitableForText: row.suitable_for_text ?? "",
     sourceUrl: safeHttpUrl(row.source_url) ?? "",
-    priceText: row.price_text ?? "",
     ageMin: row.age_min === null ? "" : String(row.age_min),
     ageMax: row.age_max === null ? "" : String(row.age_max),
   };

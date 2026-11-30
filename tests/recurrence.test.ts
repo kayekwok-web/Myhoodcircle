@@ -84,3 +84,168 @@ test("repeat until or number of times, not both required", () => {
 test("weekday lists are cleaned up", () => {
   assert.deepEqual(normaliseWeekdays([7, 1, 1, 9, 0, "x"]), [1, 7]);
 });
+
+import { expandSchedule, parseOccurrenceChanges } from "../src/lib/occurrence-overrides.ts";
+import { formatRecurrence, parsePattern } from "../src/lib/recurrence.ts";
+import type { RecurrencePattern } from "../src/lib/types.ts";
+
+const EARLY = new Date("2027-01-01T00:00:00Z");
+const run = (
+  pattern: RecurrencePattern,
+  startsAt: string,
+  extra: Partial<Parameters<typeof expandOccurrences>[0]> = {},
+) =>
+  days(
+    expandOccurrences({
+      idPrefix: "x",
+      startsAt,
+      endsAt: startsAt,
+      pattern,
+      now: EARLY,
+      limit: 12,
+      ...extra,
+    }),
+  );
+
+test("pattern A: every 3 months on the 31st skips months without a 31st", () => {
+  const out = run({ kind: "every", interval: 1, unit: "month" }, "2027-01-31T10:00:00Z");
+  assert.deepEqual(out.slice(0, 5), ["2027-01-31", "2027-03-31", "2027-05-31", "2027-07-31", "2027-08-31"]);
+});
+
+test("pattern A: every year on 29 February only happens in leap years", () => {
+  const out = run({ kind: "every", interval: 1, unit: "year" }, "2028-02-29T10:00:00Z", { limit: 3 });
+  assert.deepEqual(out, ["2028-02-29", "2032-02-29", "2036-02-29"]);
+});
+
+test("pattern B: the 31st of every month never moves to another day", () => {
+  const out = run({ kind: "day_of_month", day: 31 }, "2027-01-01T10:00:00Z", { limit: 6 });
+  assert.deepEqual(out, ["2027-01-31", "2027-03-31", "2027-05-31", "2027-07-31", "2027-08-31", "2027-10-31"]);
+});
+
+test("pattern B: the 30th skips February and a count only counts real dates", () => {
+  const out = run({ kind: "day_of_month", day: 30 }, "2027-01-01T10:00:00Z", { count: 3 });
+  assert.deepEqual(out, ["2027-01-30", "2027-03-30", "2027-04-30"]);
+});
+
+test("pattern B: yearly on a date starts at the next one on or after the start", () => {
+  const out = run({ kind: "day_of_month", day: 25, month: 12 }, "2027-03-01T10:00:00Z", { limit: 2 });
+  assert.deepEqual(out, ["2027-12-25", "2028-12-25"]);
+});
+
+test("pattern C: first Saturday and last Friday of the month", () => {
+  assert.deepEqual(
+    run({ kind: "nth_weekday", nth: "first", weekday: "saturday" }, "2027-01-01T10:00:00Z", { limit: 3 }),
+    ["2027-01-02", "2027-02-06", "2027-03-06"],
+  );
+  assert.deepEqual(
+    run({ kind: "nth_weekday", nth: "last", weekday: "friday" }, "2027-01-01T10:00:00Z", { limit: 3 }),
+    ["2027-01-29", "2027-02-26", "2027-03-26"],
+  );
+});
+
+test("pattern C: a start after this month's match begins next month", () => {
+  const out = run({ kind: "nth_weekday", nth: "second", weekday: "monday" }, "2027-01-20T10:00:00Z", { limit: 2 });
+  assert.deepEqual(out, ["2027-02-08", "2027-03-08"]);
+});
+
+test("patterns are validated", () => {
+  assert.equal(parsePattern({ kind: "day_of_month", day: 32 }).ok, false);
+  assert.equal(parsePattern({ kind: "day_of_month", day: 30, month: 2 }).ok, false);
+  assert.equal(parsePattern({ kind: "every", interval: 0, unit: "week" }).ok, false);
+  assert.equal(parsePattern({ kind: "nth_weekday", nth: "fifth", weekday: "monday" }).ok, false);
+  assert.equal(parsePattern({ kind: "every", interval: 3, unit: "month" }).ok, true);
+  const rule = resolveRepeatInput({
+    pattern: { kind: "nth_weekday", nth: "last", weekday: "sunday" },
+    startsAt: "2027-03-01T10:00:00Z",
+  });
+  assert.ok(rule.ok && rule.pattern?.kind === "nth_weekday");
+});
+
+test("recurrence is described in plain words", () => {
+  assert.equal(formatRecurrence({ kind: "day_of_month", day: 31 }), "31st of every month");
+  assert.equal(formatRecurrence({ kind: "day_of_month", day: 25, month: 12 }), "25th of December every year");
+  assert.equal(formatRecurrence({ kind: "nth_weekday", nth: "last", weekday: "friday" }), "Last Friday of every month");
+  assert.equal(formatRecurrence({ kind: "every", interval: 3, unit: "week" }), "Every 3 weeks");
+});
+
+const weekly: RecurrencePattern = { kind: "every", interval: 1, unit: "week" };
+const schedule = (extra: Partial<Parameters<typeof expandSchedule>[0]> = {}) =>
+  expandSchedule({
+    idPrefix: "x",
+    startsAt: "2027-03-01T10:00:00Z",
+    endsAt: "2027-03-01T11:00:00Z",
+    pattern: weekly,
+    now: NOW,
+    count: 6,
+    limit: 12,
+    ...extra,
+  });
+
+test("a cancelled date stays cancelled and an edit survives regeneration", () => {
+  const changes = [
+    { kind: "one" as const, date: "2027-03-15", details: { locationLabel: "Village hall" } },
+  ];
+  const first = schedule({ skip: ["2027-03-08"], changes });
+  const again = schedule({ skip: ["2027-03-08"], changes });
+  assert.deepEqual(days(first), ["2027-03-01", "2027-03-15", "2027-03-22", "2027-03-29", "2027-04-05"]);
+  assert.deepEqual(first, again);
+  const edited = first.find((o) => o.date === "2027-03-15");
+  assert.equal(edited?.locationLabel, "Village hall");
+  assert.equal(edited?.changed, true);
+  assert.equal(first.find((o) => o.date === "2027-03-22")?.locationLabel, undefined);
+});
+
+test("one occurrence can move to another time without moving the schedule", () => {
+  const out = schedule({
+    changes: [
+      { kind: "one", date: "2027-03-08", startsAt: "2027-03-08T14:00:00Z", endsAt: "2027-03-08T15:30:00Z" },
+    ],
+  });
+  const moved = out.find((o) => o.date === "2027-03-08");
+  assert.equal(moved?.startsAt, "2027-03-08T14:00:00.000Z");
+  assert.equal(moved?.endsAt, "2027-03-08T15:30:00.000Z");
+  assert.equal(out.find((o) => o.date === "2027-03-15")?.startsAt, "2027-03-15T10:00:00.000Z");
+});
+
+test("this and future changes the time from that date on, not before", () => {
+  const out = schedule({
+    changes: [{ kind: "future", from: "2027-03-15", startTime: "18:00", details: { highlights: "Evening session" } }],
+  });
+  assert.equal(out.find((o) => o.date === "2027-03-08")?.startsAt, "2027-03-08T10:00:00.000Z");
+  const later = out.find((o) => o.date === "2027-03-22");
+  assert.equal(later?.startsAt, "2027-03-22T18:00:00.000Z");
+  assert.equal(later?.endsAt, "2027-03-22T19:00:00.000Z");
+  assert.equal(later?.highlights, "Evening session");
+});
+
+test("extra dates are independent, sorted in and never duplicated", () => {
+  const out = schedule({
+    changes: [
+      { kind: "add", id: "e1", startsAt: "2027-03-10T10:00:00Z", endsAt: "2027-03-10T11:00:00Z" },
+      { kind: "add", id: "e2", startsAt: "2027-03-08T10:00:00Z", endsAt: "2027-03-08T11:00:00Z" },
+    ],
+  });
+  assert.deepEqual(days(out).slice(0, 4), ["2027-03-01", "2027-03-08", "2027-03-10", "2027-03-15"]);
+  assert.equal(out.filter((o) => o.startsAt.startsWith("2027-03-08")).length, 1, "no duplicate occurrence");
+  assert.equal(out.find((o) => o.id === "e1")?.added, true);
+});
+
+test("past occurrences are kept when asked for", () => {
+  const out = schedule({ now: new Date("2027-03-20T00:00:00Z"), includePast: true });
+  assert.equal(out[0].date, "2027-03-01");
+  assert.equal(schedule({ now: new Date("2027-03-20T00:00:00Z") })[0].date, "2027-03-22");
+});
+
+test("date changes from the form are validated and de-duplicated", () => {
+  const ok = parseOccurrenceChanges([
+    { kind: "one", date: "2027-03-08", details: { notes: "  Bring a mat  ", junk: 1 } },
+    { kind: "one", date: "2027-03-08" },
+    { kind: "future", from: "2027-04-01", startTime: "09:30", durationMinutes: 90 },
+    { kind: "add", id: "e1", startsAt: "2027-05-01T10:00:00Z", endsAt: "2027-05-01T11:00:00Z" },
+  ]);
+  assert.ok(ok.ok);
+  assert.equal(ok.ok && ok.changes.length, 3);
+  assert.equal(parseOccurrenceChanges([{ kind: "one", date: "soon" }]).ok, false);
+  assert.equal(parseOccurrenceChanges([{ kind: "future", from: "2027-04-01", startTime: "9am" }]).ok, false);
+  assert.equal(parseOccurrenceChanges("x").ok, false);
+});

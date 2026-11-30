@@ -24,7 +24,22 @@ const NTH: Record<
   last: "Last",
 };
 
-function ordinal(n: number): string {
+export const MONTH_NAMES = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+];
+
+export function ordinal(n: number): string {
   const j = n % 10;
   const k = n % 100;
   if (j === 1 && k !== 11) return `${n}st`;
@@ -50,6 +65,9 @@ export function formatRecurrence(pattern: RecurrencePattern): string {
     return `${NTH[pattern.nth]} ${WEEKDAYS[pattern.weekday]} of every month`;
   }
 
+  if (pattern.month) {
+    return `${ordinal(pattern.day)} of ${MONTH_NAMES[pattern.month - 1]} every year`;
+  }
   return `${ordinal(pattern.day)} of every month`;
 }
 
@@ -129,17 +147,19 @@ type WallParts = {
   minute: number;
 };
 
+const LONDON_FORMAT = new Intl.DateTimeFormat("en-GB", {
+  timeZone: LONDON,
+  hourCycle: "h23",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+});
+
 function londonParts(ms: number): WallParts {
   const out: Record<string, number> = {};
-  for (const p of new Intl.DateTimeFormat("en-GB", {
-    timeZone: LONDON,
-    hourCycle: "h23",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).formatToParts(ms)) {
+  for (const p of LONDON_FORMAT.formatToParts(ms)) {
     if (p.type !== "literal") out[p.type] = Number(p.value);
   }
   return out as WallParts;
@@ -174,8 +194,70 @@ function isoWeekday(year: number, month: number, day: number): number {
 
 type YMD = { y: number; m: number; d: number };
 
-/** The series' calendar dates in order, forever; callers stop it. */
-function* seriesDates(base: WallParts, pattern: Extract<RecurrencePattern, { kind: "every" }>): Generator<YMD> {
+const WEEKDAY_NUMBER: Record<Extract<RecurrencePattern, { kind: "nth_weekday" }>["weekday"], number> = {
+  monday: 1,
+  tuesday: 2,
+  wednesday: 3,
+  thursday: 4,
+  friday: 5,
+  saturday: 6,
+  sunday: 7,
+};
+
+export function daysInMonth(year: number, month: number): number {
+  return new Date(Date.UTC(year, month, 0)).getUTCDate();
+}
+
+function nthWeekdayOfMonth(
+  year: number,
+  month: number,
+  nth: Extract<RecurrencePattern, { kind: "nth_weekday" }>["nth"],
+  weekday: number,
+): number {
+  if (nth === "last") {
+    const last = daysInMonth(year, month);
+    return last - ((isoWeekday(year, month, last) - weekday + 7) % 7);
+  }
+  const first = 1 + ((weekday - isoWeekday(year, month, 1) + 7) % 7);
+  const index = { first: 0, second: 1, third: 2, fourth: 3 }[nth];
+  return first + 7 * index;
+}
+
+const cmpYMD = (a: YMD, b: YMD) => a.y - b.y || a.m - b.m || a.d - b.d;
+
+/**
+ * The series' calendar dates in order, never before the start date; callers stop it.
+ * A date that does not exist in a month (the 31st of April, 29 February in a common
+ * year) is not part of the series: it is skipped, never moved to another day.
+ */
+function* seriesDates(base: WallParts, pattern: RecurrencePattern): Generator<YMD> {
+  const start: YMD = { y: base.year, m: base.month, d: base.day };
+
+  if (pattern.kind === "nth_weekday") {
+    const weekday = WEEKDAY_NUMBER[pattern.weekday];
+    for (let k = 0; k < MAX_STEPS; k++) {
+      const total = base.month - 1 + k;
+      const y = base.year + Math.floor(total / 12);
+      const m = (total % 12) + 1;
+      const date = { y, m, d: nthWeekdayOfMonth(y, m, pattern.nth, weekday) };
+      if (cmpYMD(date, start) >= 0) yield date;
+    }
+    return;
+  }
+
+  if (pattern.kind === "day_of_month") {
+    const yearly = Boolean(pattern.month);
+    for (let k = 0; k < MAX_STEPS; k++) {
+      const total = base.month - 1 + k;
+      const y = yearly ? base.year + k : base.year + Math.floor(total / 12);
+      const m = yearly ? (pattern.month as number) : (total % 12) + 1;
+      if (pattern.day > daysInMonth(y, m)) continue;
+      const date = { y, m, d: pattern.day };
+      if (cmpYMD(date, start) >= 0) yield date;
+    }
+    return;
+  }
+
   if (pattern.unit === "day" || (pattern.unit === "week" && (pattern.weekdays?.length ?? 0) > 0)) {
     const days = pattern.unit === "week" ? pattern.weekdays ?? [] : [];
     const startMonday = Date.UTC(base.year, base.month - 1, base.day) -
@@ -202,16 +284,19 @@ function* seriesDates(base: WallParts, pattern: Extract<RecurrencePattern, { kin
       const total = base.month - 1 + pattern.interval * k * (pattern.unit === "year" ? 12 : 1);
       const y = base.year + Math.floor(total / 12);
       const m = (total % 12) + 1;
-      yield { y, m, d: Math.min(base.day, new Date(Date.UTC(y, m, 0)).getUTCDate()) };
+      if (base.day > daysInMonth(y, m)) continue;
+      yield { y, m, d: base.day };
     }
   }
 }
 
 /**
- * Upcoming occurrences for a daily / weekly / fortnightly / monthly rule, stepped in UK
- * wall-clock time so a 10:00 class stays at 10:00 across the clock change.
+ * The dates of a repeating schedule, stepped in UK wall-clock time so a 10:00 class
+ * stays at 10:00 across the clock change. This is the one engine for every frequency
+ * and knows nothing about edits: those are layered on by occurrence-overrides.ts.
  * `count` is the number of dates in the series (skipped dates still use up a slot);
- * `skip` lists YYYY-MM-DD dates that do not happen.
+ * `skip` lists YYYY-MM-DD dates that do not happen. Past dates are left out unless
+ * `includePast` is set.
  */
 export function expandOccurrences(input: {
   idPrefix: string;
@@ -222,9 +307,10 @@ export function expandOccurrences(input: {
   count?: number | null;
   skip?: readonly string[];
   now?: Date;
+  limit?: number;
+  includePast?: boolean;
 }): Occurrence[] {
   const { pattern } = input;
-  if (pattern.kind !== "every") return [];
   const startMs = Date.parse(input.startsAt);
   const endMs = Date.parse(input.endsAt);
   if (!Number.isFinite(startMs) || !Number.isFinite(endMs)) return [];
@@ -232,25 +318,104 @@ export function expandOccurrences(input: {
   const now = (input.now ?? new Date()).getTime();
   const base = londonParts(startMs);
   const skip = new Set(input.skip ?? []);
+  const limit = input.limit ?? MAX_EXPANDED;
   const out: Occurrence[] = [];
 
   let k = 0;
   for (const date of seriesDates(base, pattern)) {
-    if (out.length >= MAX_EXPANDED) break;
+    if (out.length >= limit) break;
     if (input.count && k >= input.count) break;
     const index = k++;
     const occStart = londonWallToUtc(date.y, date.m, date.d, base.hour, base.minute);
     const key = dateKey(londonParts(occStart));
     if (input.endsOn && key > input.endsOn) break;
     if (skip.has(key)) continue;
-    if (occStart + duration < now) continue;
+    if (!input.includePast && occStart + duration < now) continue;
     out.push({
       id: `${input.idPrefix}-${index}`,
       startsAt: new Date(occStart).toISOString(),
       endsAt: new Date(occStart + duration).toISOString(),
+      date: key,
     });
   }
   return out;
+}
+
+/** The UTC instant for a UK wall-clock date ("2027-03-14") and time ("10:30"), or null if invalid. */
+export function londonWallIso(date: string, time: string): string | null {
+  const d = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+  const t = /^(\d{2}):(\d{2})$/.exec(time);
+  if (!d || !t) return null;
+  const [y, m, day, h, min] = [d[1], d[2], d[3], t[1], t[2]].map(Number);
+  if (m < 1 || m > 12 || day < 1 || day > daysInMonth(y, m) || h > 23 || min > 59) return null;
+  return new Date(londonWallToUtc(y, m, day, h, min)).toISOString();
+}
+
+/** UK wall-clock time of an instant as "HH:MM". */
+export function londonTimeOf(iso: string): string | null {
+  const ms = Date.parse(iso);
+  if (!Number.isFinite(ms)) return null;
+  const w = londonParts(ms);
+  return `${String(w.hour).padStart(2, "0")}:${String(w.minute).padStart(2, "0")}`;
+}
+
+export function londonDateKey(iso: string): string | null {
+  const ms = Date.parse(iso);
+  return Number.isFinite(ms) ? dateKey(londonParts(ms)) : null;
+}
+
+export type PatternCheck = { ok: true; pattern: RecurrencePattern } | { ok: false; error: string };
+
+const NTH_VALUES = ["first", "second", "third", "fourth", "last"] as const;
+const WEEKDAY_VALUES = Object.keys(WEEKDAY_NUMBER);
+
+/** Checks a repeat rule sent by the form: any frequency, any interval. */
+export function parsePattern(value: unknown): PatternCheck {
+  const bad = (error: string): PatternCheck => ({ ok: false, error });
+  if (!value || typeof value !== "object") return bad("Choose how the activity repeats.");
+  const v = value as Record<string, unknown>;
+  if (v.kind === "every") {
+    const interval = Number(v.interval);
+    if (!Number.isInteger(interval) || interval < 1 || interval > 999) {
+      return bad("Repeat every must be a whole number, 1 or more.");
+    }
+    if (v.unit !== "day" && v.unit !== "week" && v.unit !== "month" && v.unit !== "year") {
+      return bad("Choose day, week, month or year.");
+    }
+    const weekdays = v.unit === "week" && Array.isArray(v.weekdays) ? normaliseWeekdays(v.weekdays) : [];
+    return {
+      ok: true,
+      pattern:
+        weekdays.length > 0
+          ? { kind: "every", interval, unit: v.unit, weekdays }
+          : { kind: "every", interval, unit: v.unit },
+    };
+  }
+  if (v.kind === "day_of_month") {
+    const day = Number(v.day);
+    if (!Number.isInteger(day) || day < 1 || day > 31) return bad("Choose a day of the month from 1 to 31.");
+    if (v.month === undefined || v.month === null || v.month === "") {
+      return { ok: true, pattern: { kind: "day_of_month", day } };
+    }
+    const month = Number(v.month);
+    if (!Number.isInteger(month) || month < 1 || month > 12) return bad("Choose a month.");
+    const longest = month === 2 ? 29 : daysInMonth(2027, month);
+    if (day > longest) return bad(`${MONTH_NAMES[month - 1]} has no ${ordinal(day)}.`);
+    return { ok: true, pattern: { kind: "day_of_month", day, month } };
+  }
+  if (v.kind === "nth_weekday") {
+    if (!NTH_VALUES.includes(v.nth as (typeof NTH_VALUES)[number])) return bad("Choose first, second, third, fourth or last.");
+    if (!WEEKDAY_VALUES.includes(v.weekday as string)) return bad("Choose a weekday.");
+    return {
+      ok: true,
+      pattern: {
+        kind: "nth_weekday",
+        nth: v.nth as (typeof NTH_VALUES)[number],
+        weekday: v.weekday as Extract<RecurrencePattern, { kind: "nth_weekday" }>["weekday"],
+      },
+    };
+  }
+  return bad("Choose how the activity repeats.");
 }
 
 export type RepeatRule =
@@ -263,6 +428,7 @@ export type RepeatRule =
  * times" may be given; with neither, the default end date applies.
  */
 export function resolveRepeatInput(input: {
+  pattern?: unknown;
   repeat?: unknown;
   repeatUntil?: unknown;
   repeatCount?: unknown;
@@ -271,9 +437,16 @@ export function resolveRepeatInput(input: {
   startsAt?: string | null;
   endsAt?: string | null;
 }): RepeatRule {
-  const option = isRepeatOption(input.repeat) ? input.repeat : "none";
-  const weekdays = Array.isArray(input.repeatWeekdays) ? normaliseWeekdays(input.repeatWeekdays) : [];
-  const pattern = repeatToPattern(option, weekdays);
+  let pattern: RecurrencePattern | null;
+  if (input.pattern) {
+    const checked = parsePattern(input.pattern);
+    if (!checked.ok) return checked;
+    pattern = checked.pattern;
+  } else {
+    const option = isRepeatOption(input.repeat) ? input.repeat : "none";
+    const weekdays = Array.isArray(input.repeatWeekdays) ? normaliseWeekdays(input.repeatWeekdays) : [];
+    pattern = repeatToPattern(option, weekdays);
+  }
   if (!pattern) return { ok: true, pattern: null, endsOn: null, count: null, skip: [] };
   if (!input.startsAt) {
     return { ok: false, error: "Add a start time to repeat an activity." };

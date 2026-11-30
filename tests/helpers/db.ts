@@ -46,7 +46,7 @@ export async function insertProfile(
   const rows = await db.query<{ id: string }>(
     `insert into organiser_profiles
        (owner_user_id, kind, organiser_name, email, status, verified_at, last_verified_at)
-     values ($1, 'business', $2, $3, $4, $5, $5) returning id`,
+     values ($1, 'government', $2, $3, $4, $5, $5) returning id`,
     [
       ownerId,
       overrides.name ?? `Org ${n}`,
