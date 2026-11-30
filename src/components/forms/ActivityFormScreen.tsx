@@ -514,7 +514,7 @@ export function ActivityFormScreen({
         </Section>
 
         <Section title="Entry Details">
-          <WhoForSection form={form} set={set} showPrice={owner && !postingAsMyself} lockedPrice={!owner} />
+          <WhoForSection form={form} set={set} lockedPrice={!owner} />
         </Section>
 
         <Section title="Location & Map Pins">

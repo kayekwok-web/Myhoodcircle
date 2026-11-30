@@ -5,14 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { ActivityFormData } from "@/lib/activity-form";
-import {
-  ACCESS_FACILITIES,
-  BOOKING_CONTACT_PLACEHOLDER,
-  AGE_TAGS,
-  FAMILY_FACILITIES,
-  SENSORY_FACILITY,
-  WHEELCHAIR_OPTIONS,
-} from "@/lib/activity-spec";
+import { BOOKING_CONTACT_PLACEHOLDER } from "@/lib/activity-spec";
 import {
   BOOKING_MODES,
   PRICE_TAGS,
@@ -20,21 +13,14 @@ import {
   priceAndBookingLine,
   priceTagLabel,
 } from "@/lib/price-rows";
-import { SEND_ACCESS_OPTIONS, type SendAccess } from "@/lib/send-access";
 import type { PriceRow, PriceTag } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 type Props = {
   form: ActivityFormData;
   set: <K extends keyof ActivityFormData>(key: K, value: ActivityFormData[K]) => void;
-  /** Hide price and booking (shown only to owners posting as an organiser). */
-  showPrice: boolean;
   lockedPrice: boolean;
 };
-
-function toggle(list: string[], id: string): string[] {
-  return list.includes(id) ? list.filter((x) => x !== id) : [...list, id];
-}
 
 function Chip({ on, onClick, children, disabled }: { on: boolean; onClick: () => void; children: React.ReactNode; disabled?: boolean }) {
   return (
@@ -194,112 +180,41 @@ function PriceRowsEditor({
   );
 }
 
-/** Who it's for: ages, SEN, wheelchair access, family facilities, then price rows and booking. */
-export function WhoForSection({ form, set, showPrice, lockedPrice }: Props) {
+/** Entry Details: price rows (age or tag, price, remarks) and how people join. */
+export function WhoForSection({ form, set, lockedPrice }: Props) {
   return (
     <div className="space-y-5">
-      <fieldset className="space-y-2">
-        <legend className="text-sm font-medium">Age suitability</legend>
-        <div className="flex flex-wrap gap-2">
-          {AGE_TAGS.map((tag) => (
-            <Chip key={tag.id} on={form.ageTags.includes(tag.id)} onClick={() => set("ageTags", toggle(form.ageTags, tag.id))}>
-              {tag.label}
+      <fieldset className="space-y-2" disabled={lockedPrice}>
+        <legend className="text-sm font-medium">Price</legend>
+        <PriceRowsEditor rows={form.priceRows} onChange={(rows) => set("priceRows", rows)} disabled={lockedPrice} />
+      </fieldset>
+
+      <fieldset className="space-y-2" disabled={lockedPrice}>
+        <legend className="text-sm font-medium">Booking</legend>
+        <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Booking">
+          {BOOKING_MODES.map((m) => (
+            <Chip key={m.id} on={form.bookingMode === m.id} disabled={lockedPrice} onClick={() => set("bookingMode", m.id)}>
+              {m.label}
             </Chip>
           ))}
         </div>
+        {form.bookingMode !== "drop_in" && (
+          <div className="space-y-2">
+            <Label htmlFor="booking-url">Booking link or contact number</Label>
+            <Input
+              id="booking-url"
+              value={form.bookingUrl}
+              disabled={lockedPrice}
+              onChange={(e) => set("bookingUrl", e.target.value)}
+              placeholder={BOOKING_CONTACT_PLACEHOLDER}
+              className="h-11 rounded-xl"
+            />
+          </div>
+        )}
       </fieldset>
-
-      <fieldset className="space-y-2">
-        <legend className="text-sm font-medium">Special educational needs and disabilities (SEN)</legend>
-        <div className="flex flex-wrap gap-2">
-          {SEND_ACCESS_OPTIONS.map((o) => (
-            <Chip key={o.id} on={form.sendAccess === o.id} onClick={() => set("sendAccess", o.id as SendAccess)}>
-              {o.label}
-            </Chip>
-          ))}
-        </div>
-        <p className="text-xs text-[#6B7C7D]">{SEND_ACCESS_OPTIONS.find((o) => o.id === form.sendAccess)?.hint}</p>
-        <label className="flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            className="size-4 accent-[#167C80]"
-            checked={form.facilities.includes(SENSORY_FACILITY.id)}
-            onChange={() => set("facilities", toggle(form.facilities, SENSORY_FACILITY.id))}
-          />
-          {SENSORY_FACILITY.label}
-        </label>
-      </fieldset>
-
-      <fieldset className="space-y-2">
-        <legend className="text-sm font-medium">Wheelchair accessibility</legend>
-        <select
-          id="wheelchair"
-          aria-label="Wheelchair access"
-          value={form.wheelchair}
-          onChange={(e) => set("wheelchair", e.target.value)}
-          className="h-11 w-full rounded-xl border border-input bg-background px-3 text-base sm:w-72"
-        >
-          {WHEELCHAIR_OPTIONS.map((o) => (
-            <option key={o.id} value={o.id}>
-              {o.label}
-            </option>
-          ))}
-        </select>
-        <div className="flex flex-wrap gap-2">
-          {ACCESS_FACILITIES.map((f) => (
-            <Chip key={f.id} on={form.facilities.includes(f.id)} onClick={() => set("facilities", toggle(form.facilities, f.id))}>
-              {f.label}
-            </Chip>
-          ))}
-        </div>
-      </fieldset>
-
-      <fieldset className="space-y-2">
-        <legend className="text-sm font-medium">Family facilities</legend>
-        <div className="flex flex-wrap gap-2">
-          {FAMILY_FACILITIES.map((f) => (
-            <Chip key={f.id} on={form.facilities.includes(f.id)} onClick={() => set("facilities", toggle(form.facilities, f.id))}>
-              {f.label}
-            </Chip>
-          ))}
-        </div>
-      </fieldset>
-
-      {showPrice && (
-        <>
-          <fieldset className="space-y-2" disabled={lockedPrice}>
-            <legend className="text-sm font-medium">Price</legend>
-            <PriceRowsEditor rows={form.priceRows} onChange={(rows) => set("priceRows", rows)} disabled={lockedPrice} />
-          </fieldset>
-
-          <fieldset className="space-y-2" disabled={lockedPrice}>
-            <legend className="text-sm font-medium">Booking</legend>
-            <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Booking">
-              {BOOKING_MODES.map((m) => (
-                <Chip key={m.id} on={form.bookingMode === m.id} disabled={lockedPrice} onClick={() => set("bookingMode", m.id)}>
-                  {m.label}
-                </Chip>
-              ))}
-            </div>
-            {form.bookingMode !== "drop_in" && (
-              <div className="space-y-2">
-                <Label htmlFor="booking-url">Booking link or contact number</Label>
-                <Input
-                  id="booking-url"
-                  value={form.bookingUrl}
-                  disabled={lockedPrice}
-                  onChange={(e) => set("bookingUrl", e.target.value)}
-                  placeholder={BOOKING_CONTACT_PLACEHOLDER}
-                  className="h-11 rounded-xl"
-                />
-              </div>
-            )}
-          </fieldset>
-          <p className="text-sm text-[#5A6A6B]" data-testid="price-preview">
-            Shown on activity cards: <strong className="text-[#14383A]">{priceAndBookingLine(form.priceRows, form.bookingMode)}</strong>
-          </p>
-        </>
-      )}
+      <p className="text-sm text-[#5A6A6B]" data-testid="price-preview">
+        Shown on activity cards: <strong className="text-[#14383A]">{priceAndBookingLine(form.priceRows, form.bookingMode)}</strong>
+      </p>
     </div>
   );
 }
