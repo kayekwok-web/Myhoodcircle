@@ -52,7 +52,7 @@ export default function CookiesPage() {
           is a request for a result, not a cookie we store. If you open
           directions, your browser goes to Google Maps under Google’s own terms.
           Read how we use personal information in the{" "}
-          <Link href="/privacy">privacy policy</Link>.
+          <Link href="/privacy">privacy</Link>.
         </p>
       </section>
 

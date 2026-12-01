@@ -14,7 +14,7 @@ export default function TermsPage() {
       <p>
         These terms apply when you browse or post on My Hood Circle. By creating
         an account, signing in, or posting, you agree to them and to the{" "}
-        <Link href="/privacy">privacy policy</Link>. If you do not agree, do not
+        <Link href="/privacy">privacy</Link>. If you do not agree, do not
         use the site. Questions:{" "}
         <a href={`mailto:${GENERAL_EMAIL}`}>{GENERAL_EMAIL}</a>.
       </p>

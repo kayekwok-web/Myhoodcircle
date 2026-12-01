@@ -4,13 +4,13 @@ import { LegalDocument } from "@/components/legal/LegalDocument";
 import { GENERAL_EMAIL } from "@/lib/contact";
 
 export const metadata: Metadata = {
-  title: "Privacy policy",
+  title: "Privacy",
   description: "How My Hood Circle uses personal information.",
 };
 
 export default function PrivacyPage() {
   return (
-    <LegalDocument title="Privacy policy" updated="1 December 2026">
+    <LegalDocument title="Privacy" updated="1 December 2026">
       <p>
         My Hood Circle helps neighbours find activities, coupons and local
         stories, and lets organisers post them. This policy explains what

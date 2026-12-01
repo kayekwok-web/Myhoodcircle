@@ -269,7 +269,7 @@ export default function AccountPage() {
               </Link>{" "}
               and the{" "}
               <Link href="/privacy" className="font-semibold text-[#167C80] underline">
-                Privacy policy
+                Privacy
               </Link>
               .
             </p>
