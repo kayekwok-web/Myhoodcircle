@@ -21,9 +21,8 @@ export function SiteFooter() {
             Cookies
           </Link>
         </nav>
-        <div className="h-8" aria-hidden />
-        <p className={muted}>My Hood Circle</p>
         <div className="h-4" aria-hidden />
+        <p className={muted}>My Hood Circle</p>
         <p className={muted}>
           <a href={`mailto:${GENERAL_EMAIL}`} className="text-[#8A9798] hover:underline">
             {GENERAL_EMAIL}
