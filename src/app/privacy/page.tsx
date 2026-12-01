@@ -89,7 +89,7 @@ export default function PrivacyPage() {
         </p>
       </section>
       <p className="pt-8 text-right text-[11px] font-normal leading-4 text-[#9AA8A9]">
-        Operated by Man Kit Kwok, sole trader.
+        Operated by Man Kit Kwok
       </p>
     </LegalDocument>
   );
