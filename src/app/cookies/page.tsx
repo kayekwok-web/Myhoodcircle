@@ -4,13 +4,13 @@ import { LegalDocument } from "@/components/legal/LegalDocument";
 import { GENERAL_EMAIL } from "@/lib/contact";
 
 export const metadata: Metadata = {
-  title: "Cookie notice",
+  title: "Cookie policy",
   description: "The cookies and on-device storage My Hood Circle uses.",
 };
 
 export default function CookiesPage() {
   return (
-    <LegalDocument title="Cookie notice" updated="1 December 2026">
+    <LegalDocument title="Cookie policy" updated="1 December 2026">
       <p>
         My Hood Circle uses only essential cookies. They keep you signed in and
         make Google sign-in safe. We do not use
@@ -41,7 +41,7 @@ export default function CookiesPage() {
         <ul>
           <li>Hearts you tap, so saved activities and coupons stay on this device.</li>
           <li>The organiser profile you last posted as, so the form can remember it.</li>
-          <li>Whether you have dismissed the short cookie notice at the bottom of the page.</li>
+          <li>Whether you have dismissed the short cookie banner at the bottom of the page.</li>
         </ul>
       </section>
 
@@ -52,7 +52,7 @@ export default function CookiesPage() {
           is a request for a result, not a cookie we store. If you open
           directions, your browser goes to Google Maps under Google’s own terms.
           Read how we use personal information in the{" "}
-          <Link href="/privacy">privacy notice</Link>.
+          <Link href="/privacy">privacy policy</Link>.
         </p>
       </section>
 

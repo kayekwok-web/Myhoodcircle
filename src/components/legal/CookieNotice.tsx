@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 
 const STORAGE_KEY = "mhc-cookie-notice";
 
-/** Essential-cookie notice. There is nothing optional to accept or reject. */
+/** Essential-cookie policy banner. There is nothing optional to accept or reject. */
 export function CookieNotice() {
   const [open, setOpen] = useState(false);
 
@@ -30,7 +30,7 @@ export function CookieNotice() {
           We use essential cookies to keep you signed in. We do not use
           advertising or analytics cookies.{" "}
           <Link href="/cookies" className="font-semibold text-[#167C80] underline">
-            Cookie notice
+            Cookie policy
           </Link>
         </p>
         <button
