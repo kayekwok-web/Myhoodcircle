@@ -9,19 +9,19 @@ export function SiteFooter() {
       data-testid="site-footer"
       className="relative border-t border-[#E3EEEE] bg-white/70"
     >
-      <div className="mx-auto flex w-full max-w-6xl flex-col items-center gap-1 px-4 py-6 text-center sm:px-6">
+      <div className="mx-auto flex w-full max-w-6xl flex-col items-center px-4 pt-4 pb-6 text-center sm:px-6">
         <nav aria-label="Legal" className="flex flex-wrap items-center justify-center gap-x-5 gap-y-1">
-          <Link href="/terms" className={`inline-flex min-h-10 items-center font-normal hover:underline ${muted}`}>
+          <Link href="/terms" className={`font-normal hover:underline ${muted}`}>
             Terms
           </Link>
-          <Link href="/privacy" className={`inline-flex min-h-10 items-center font-normal hover:underline ${muted}`}>
+          <Link href="/privacy" className={`font-normal hover:underline ${muted}`}>
             Privacy
           </Link>
-          <Link href="/cookies" className={`inline-flex min-h-10 items-center font-normal hover:underline ${muted}`}>
+          <Link href="/cookies" className={`font-normal hover:underline ${muted}`}>
             Cookies
           </Link>
         </nav>
-        <div className="h-4" aria-hidden />
+        <div className="h-8" aria-hidden />
         <p className={muted}>My Hood Circle</p>
         <div className="h-4" aria-hidden />
         <p className={muted}>
