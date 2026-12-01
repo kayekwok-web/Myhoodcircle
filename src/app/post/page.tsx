@@ -37,7 +37,7 @@ export default async function PostPage() {
 
         <ul className="grid gap-4 sm:grid-cols-2">
           {choices.map(({ href, title, body, cta, icon: Icon }) => (
-            <li key={href}>
+            <li key={href} className="flex flex-col">
               <Link
                 href={href}
                 className="group flex h-full flex-col gap-3 rounded-2xl border border-[#D7E4E5] bg-white/90 p-5 shadow-[0_8px_24px_rgba(22,124,128,0.06)] transition hover:border-[#167C80]/50 hover:shadow-[0_10px_28px_rgba(22,124,128,0.12)]"
@@ -57,6 +57,16 @@ export default async function PostPage() {
                   />
                 </span>
               </Link>
+              {href === "/activities/new" && (
+                <p className="px-1 pt-2 text-[11px] leading-4 text-[#8A9798]">
+                  <a
+                    href="mailto:organizer@myhoodcircle.com"
+                    className="text-[#8A9798] hover:underline"
+                  >
+                    organizer@myhoodcircle.com
+                  </a>
+                </p>
+              )}
             </li>
           ))}
         </ul>

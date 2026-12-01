@@ -279,6 +279,15 @@ export function CouponFormScreen({
               Cancel
             </Link>
           </div>
+          <p className="text-[11px] leading-4 text-[#8A9798]">
+            Questions? Contact{" "}
+            <a
+              href="mailto:coupon@myhoodcircle.com"
+              className="text-[#8A9798] hover:underline"
+            >
+              coupon@myhoodcircle.com
+            </a>
+          </p>
         </form>
       </div>
     </AppShell>
