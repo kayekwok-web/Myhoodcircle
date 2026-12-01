@@ -19,7 +19,7 @@ export function LegalDocument({
           </h1>
           <p className="text-sm text-[#5A6A6B]">Last updated {updated}</p>
         </header>
-        <div className="space-y-5 text-sm leading-6 text-[#14383A] [&_h2]:font-[family-name:var(--font-display)] [&_h2]:text-xl [&_h2]:font-bold [&_h2]:text-[#14383A] [&_a]:font-semibold [&_a]:text-[#167C80] [&_a]:underline [&_ul]:list-disc [&_ul]:space-y-1 [&_ul]:pl-5">
+        <div className="space-y-5 text-sm leading-6 text-[#14383A] [&_h2]:font-[family-name:var(--font-display)] [&_h2]:text-xl [&_h2]:font-bold [&_h2]:text-[#14383A] [&_h3]:font-[family-name:var(--font-display)] [&_h3]:text-base [&_h3]:font-semibold [&_h3]:text-[#14383A] [&_a]:font-semibold [&_a]:text-[#167C80] [&_a]:underline [&_ul]:list-disc [&_ul]:space-y-1 [&_ul]:pl-5">
           {children}
         </div>
       </article>

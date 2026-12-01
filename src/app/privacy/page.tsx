@@ -8,8 +8,6 @@ export const metadata: Metadata = {
   description: "How My Hood Circle uses personal information.",
 };
 
-const subheading = "font-semibold text-[#14383A]";
-
 export default function PrivacyPage() {
   return (
     <LegalDocument title="Privacy Policy" updated="1 December 2026">
@@ -43,7 +41,7 @@ export default function PrivacyPage() {
       <section className="space-y-2">
         <h2>2. Information we collect</h2>
         <p>Depending on how you use the platform, we may collect:</p>
-        <h3 className={subheading}>Account information</h3>
+        <h3>Account information</h3>
         <ul>
           <li>Email address.</li>
           <li>Password hash, if you create a password.</li>
@@ -51,7 +49,7 @@ export default function PrivacyPage() {
           <li>Postal code, if provided.</li>
           <li>Google account name and email address, if you choose Google sign-in.</li>
         </ul>
-        <h3 className={subheading}>Profile and organiser information</h3>
+        <h3>Profile and organiser information</h3>
         <ul>
           <li>Profile photograph or logo.</li>
           <li>Short biography.</li>
@@ -59,7 +57,7 @@ export default function PrivacyPage() {
           <li>Organisation name and type.</li>
           <li>Organiser contact details, including email, telephone number, website and address where provided.</li>
         </ul>
-        <h3 className={subheading}>Published content</h3>
+        <h3>Published content</h3>
         <ul>
           <li>Activities and event descriptions.</li>
           <li>Dates, times, prices and locations.</li>
@@ -69,7 +67,7 @@ export default function PrivacyPage() {
           <li>Photographs and other uploaded material.</li>
           <li>Messages, reports and co-organiser invitations.</li>
         </ul>
-        <h3 className={subheading}>Platform activity</h3>
+        <h3>Platform activity</h3>
         <ul>
           <li>Saved or hidden items.</li>
           <li>Organiser profile selections.</li>
@@ -184,28 +182,28 @@ export default function PrivacyPage() {
         <h2>7. Third-party services</h2>
         <p>We use third-party services to operate and maintain My Hood Circle.</p>
         <p>These may include:</p>
-        <h3 className={subheading}>Website hosting and database providers</h3>
+        <h3>Website hosting and database providers</h3>
         <p>
           Our hosting and database infrastructure providers store and process account
           information, profiles and published content on our behalf.
         </p>
-        <h3 className={subheading}>Resend</h3>
+        <h3>Resend</h3>
         <p>
           Used to deliver service and permitted promotional emails and provide email
           delivery information, such as bounces and complaints.
         </p>
-        <h3 className={subheading}>Google</h3>
+        <h3>Google</h3>
         <p>
           If you choose Google sign-in, Google authenticates your account and shares
           the information needed for sign-in.
         </p>
-        <h3 className={subheading}>OpenStreetMap</h3>
+        <h3>OpenStreetMap</h3>
         <p>
           Used to display maps and provide address suggestions when you search for
           locations. Your browser or our server may send the relevant search request
           and technical information, including IP address.
         </p>
-        <h3 className={subheading}>Google Maps</h3>
+        <h3>Google Maps</h3>
         <p>
           If you choose to open directions, your browser may connect to Google Maps.
           Google processes information under its own privacy terms.
@@ -234,38 +232,38 @@ export default function PrivacyPage() {
           the purposes described in this policy.
         </p>
         <p>In general:</p>
-        <h3 className={subheading}>Account information</h3>
+        <h3>Account information</h3>
         <p>
           Retained while your account remains active. When you delete your account,
           we remove the associated information from the live platform, subject to
           information we are legally required or permitted to retain.
         </p>
-        <h3 className={subheading}>Published activities and coupons</h3>
+        <h3>Published activities and coupons</h3>
         <p>
           Retained until you delete the content or your account, subject to necessary
           legal and safety records.
         </p>
-        <h3 className={subheading}>Verification information</h3>
+        <h3>Verification information</h3>
         <p>
           Temporary verification codes expire after their stated validity period.
           Stored verification codes are protected using hashing where applicable.
         </p>
-        <h3 className={subheading}>Reports and messages</h3>
+        <h3>Reports and messages</h3>
         <p>
           Retained while needed to investigate reports, maintain platform safety or
           resolve disputes.
         </p>
-        <h3 className={subheading}>Email delivery and unsubscribe records</h3>
+        <h3>Email delivery and unsubscribe records</h3>
         <p>
           May be retained as necessary to respect unsubscribe requests, investigate
           delivery issues and prevent further unwanted communications.
         </p>
-        <h3 className={subheading}>Backups</h3>
+        <h3>Backups</h3>
         <p>
           Information in routine system backups may remain until those backups are
           overwritten in accordance with the applicable backup retention cycle.
         </p>
-        <h3 className={subheading}>Legal and safety records</h3>
+        <h3>Legal and safety records</h3>
         <p>
           Relevant information may be retained for as long as necessary to comply
           with legal obligations, investigate disputes or establish, exercise or
