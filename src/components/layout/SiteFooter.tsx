@@ -21,6 +21,7 @@ export function SiteFooter() {
             Cookies
           </Link>
         </nav>
+        <div className="h-4" aria-hidden />
         <p className={muted}>My Hood Circle</p>
         <p className={muted}>61 Bridge Street, Kington, HR5 3DJ</p>
         <p className={muted}>
