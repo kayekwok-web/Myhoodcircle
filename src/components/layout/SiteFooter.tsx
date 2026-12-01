@@ -46,8 +46,8 @@ export function SiteFooter() {
           <br />
           61 Bridge Street, Kington, HR5 3DJ
           <br />
-          <a href="mailto:office@myhoodcircle.com" className="text-[#8A9798] hover:underline">
-            office@myhoodcircle.com
+          <a href={`mailto:${GENERAL_EMAIL}`} className="text-[#8A9798] hover:underline">
+            {GENERAL_EMAIL}
           </a>
         </p>
       </div>
