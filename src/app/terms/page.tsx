@@ -34,8 +34,7 @@ export default function TermsPage() {
         <p>
           My Hood Circle is operated by Man Kit Kwok trading as My Hood Circle.
           Business address: 61 Bridge Street, Kington, HR5 3DJ, United Kingdom.
-          Email: <a href={`mailto:${GENERAL_EMAIL}`}>{GENERAL_EMAIL}</a>. Website:{" "}
-          <a href="https://www.myhoodcircle.com">https://www.myhoodcircle.com</a>
+          Email: {GENERAL_EMAIL}.
         </p>
       </section>
 
