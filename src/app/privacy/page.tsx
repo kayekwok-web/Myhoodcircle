@@ -30,34 +30,65 @@ export default function PrivacyPage() {
       </section>
 
       <section className="space-y-2">
-        <h2>Why we use it</h2>
-        <ul>
-          <li>To create your account and show the activities and coupons you post. This is necessary to provide the service you ask for.</li>
-          <li>To keep the site reliable and to look into reports of harmful or misleading posts. This is our legitimate interest in running a safe neighbourhood site.</li>
-          <li>To send service emails you trigger, such as a sign-in or verification message, a co-organiser invite, or the yearly organiser check. These are part of running the account, not a marketing list.</li>
-          <li>We do not sell personal information, and we do not use advertising or analytics cookies.</li>
-        </ul>
+        <h2>Who is responsible</h2>
+        <p>
+          My Hood Circle is operated by Man Kit Kwok, who is the controller of
+          your personal information under UK data protection law. Postal
+          address: [Operator’s registered address]. Email:{" "}
+          <a href={`mailto:${GENERAL_EMAIL}`}>{GENERAL_EMAIL}</a>.
+        </p>
       </section>
 
       <section className="space-y-2">
-        <h2>Who else sees it</h2>
+        <h2>Why we use it, and our legal basis</h2>
         <ul>
-          <li>Anything you publish, such as an activity, coupon or organiser name, is visible to people using the site. Contact details stay hidden when you choose that option.</li>
-          <li>Google, only if you choose Google sign-in, receives the sign-in request. Opening directions can also take you to Google Maps. That is your choice to leave this site.</li>
-          <li>When you search for a place, the search text is sent to OpenStreetMap’s Nominatim service so we can suggest addresses.</li>
-          <li>Our email provider sends the service emails described above.</li>
-          <li>We may share information if the law requires it.</li>
+          <li><strong>Account and profile details</strong> (email, password hash, name, postal code, bio, organiser details): to create your account, sign you in and run the service you asked for. Legal basis: contract.</li>
+          <li><strong>Google sign-in details</strong>, only if you choose it: to sign you in with the email and name Google shares. Legal basis: contract.</li>
+          <li><strong>Activities, pins, coupons and messages you post</strong>: to publish what you ask us to and deliver your messages, reports and co-organiser invites. Legal basis: contract.</li>
+          <li><strong>Service emails</strong> you trigger, such as sign-in codes, verification links, co-organiser invites and the yearly organiser check: to run the account. Legal basis: contract, and legitimate interests in keeping organiser listings accurate.</li>
+          <li><strong>Outreach emails</strong> to organisations we think may want to list activities, which carry a one-click unsubscribe: legal basis is legitimate interests in telling local organisers about the service. We stop as soon as you unsubscribe.</li>
+          <li><strong>Reports, hides and abuse checks</strong>: to look into harmful or misleading posts and keep the site reliable and safe. Legal basis: legitimate interests.</li>
+          <li><strong>Place search</strong>: the text you type is sent to OpenStreetMap to suggest addresses when our own database has no match. Legal basis: contract, because you asked for the search.</li>
+          <li><strong>Strictly necessary cookies</strong> (sign-in and Google sign-in check): to keep you signed in and make Google sign-in safe. These need no consent. We do not use advertising or analytics cookies, so there is no consent request. If that changes we will ask first and rely on your consent.</li>
+          <li><strong>Legal requests</strong>: we may use or share information where the law requires it. Legal basis: legal obligation.</li>
         </ul>
+        <p>We do not sell personal information.</p>
+      </section>
+
+      <section className="space-y-2">
+        <h2>Who else handles it</h2>
+        <p>
+          Anything you publish, such as an activity, coupon or organiser name, is
+          visible to people using the site. Contact details stay hidden when you
+          choose that option. These companies process information for us or
+          receive it when you use a feature:
+        </p>
+        <ul>
+          <li><strong>[Hosting provider, to be confirmed]</strong>: hosts the website and the database that stores accounts and posts. It acts as our processor.</li>
+          <li><strong>Resend</strong> (Resend, Inc.): sends service and outreach emails and tells us about bounces and complaints. It receives the recipient email address and message content. It acts as our processor.</li>
+          <li><strong>Google</strong>, only if you choose Google sign-in: authenticates you and shares your email address and name with us. Google acts as its own controller under its privacy policy.</li>
+          <li><strong>OpenStreetMap</strong> (OpenStreetMap Foundation): provides map tiles and, through Nominatim, the place suggestions when you search for an address. Your browser and our server contact it, so it sees your IP address and the search text. It acts as its own controller.</li>
+          <li><strong>Google Maps</strong>: only when you open directions. Your browser leaves this site and Google handles the request under its own terms.</li>
+        </ul>
+        <p>
+          Some of these companies may process information outside the UK. Where
+          they do, we rely on legal safeguards for international transfers, such as
+          the UK’s approved transfer mechanisms or standard contractual clauses.
+        </p>
       </section>
 
       <section className="space-y-2">
         <h2>How long we keep it</h2>
-        <p>
-          We keep your account and the posts on it until you delete the account
-          or remove the post. A sign-in cookie lasts up to 30 days. The short
-          cookie used to start Google sign-in lasts about 10 minutes. You can
-          also read the <Link href="/cookies">cookie notice</Link>.
-        </p>
+        <ul>
+          <li><strong>Account and profile details</strong>: until you delete your account. Deleting it removes your account, profile, logo or avatar, posts, coupons, saves and reports from the live site straight away. Copies in routine database backups are overwritten on the host’s normal backup cycle.</li>
+          <li><strong>Activities, pins, coupons and organiser profiles</strong>: until you delete them or your account.</li>
+          <li><strong>Sign-in and verification codes</strong>: a code expires after 15 minutes and is stored only as a hash.</li>
+          <li><strong>Sign-in cookie</strong>: up to 30 days. The short Google sign-in cookie lasts about 10 minutes and is deleted when sign-in finishes. See the <Link href="/cookies">cookie notice</Link>.</li>
+          <li><strong>Reports and messages</strong>: reports you make are removed with your account. Reports about a post are removed when that post or its owner’s account is deleted.</li>
+          <li><strong>Email delivery records and unsubscribe choices</strong>: kept while needed to stop further email to an address that unsubscribed, bounced or complained.</li>
+          <li><strong>Place suggestions saved from OpenStreetMap</strong>: kept so the same place is not looked up twice. These are public place data, not personal data about you.</li>
+          <li><strong>Legal and safety records</strong>: if we need them to deal with a complaint, dispute or legal claim, we keep the relevant information until the matter is resolved and the legal time limit has passed.</li>
+        </ul>
       </section>
 
       <section className="space-y-2">
