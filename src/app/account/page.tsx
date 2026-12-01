@@ -343,7 +343,7 @@ export default function AccountPage() {
             <Button
               type="submit"
               disabled={busy}
-              className="bg-[#167C80] hover:bg-[#126568]"
+              className="h-11 w-full bg-[#167C80] hover:bg-[#126568]"
             >
               {busy ? "Please wait…" : "Continue"}
             </Button>
