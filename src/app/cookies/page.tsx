@@ -93,9 +93,7 @@ export default function CookiesPage() {
         <h2>8. Contact</h2>
         <p>
           If you have questions about cookies or website privacy, contact{" "}
-          <a href={`mailto:${GENERAL_EMAIL}`}>{GENERAL_EMAIL}</a>, or write to Man Kit
-          Kwok trading as My Hood Circle, 61 Bridge Street, Kington, HR5 3DJ, United
-          Kingdom.
+          <a href={`mailto:${GENERAL_EMAIL}`}>{GENERAL_EMAIL}</a>.
         </p>
       </section>
     </LegalDocument>
