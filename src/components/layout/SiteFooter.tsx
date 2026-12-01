@@ -35,7 +35,7 @@ export function SiteFooter() {
             Terms
           </Link>
           <Link href="/privacy" className="inline-flex min-h-10 items-center font-semibold text-[#167C80] hover:underline">
-            Privacy notice
+            Privacy
           </Link>
           <Link href="/cookies" className="inline-flex min-h-10 items-center font-semibold text-[#167C80] hover:underline">
             Cookie notice
