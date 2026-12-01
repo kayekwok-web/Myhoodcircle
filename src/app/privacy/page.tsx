@@ -4,118 +4,341 @@ import { LegalDocument } from "@/components/legal/LegalDocument";
 import { GENERAL_EMAIL } from "@/lib/contact";
 
 export const metadata: Metadata = {
-  title: "Privacy",
+  title: "Privacy Policy",
   description: "How My Hood Circle uses personal information.",
 };
 
+const subheading = "font-semibold text-[#14383A]";
+
 export default function PrivacyPage() {
   return (
-    <LegalDocument title="Privacy" updated="1 December 2026">
+    <LegalDocument title="Privacy Policy" updated="1 December 2026">
       <p>
-        My Hood Circle helps neighbours find activities, coupons and local
-        stories, and lets organisers post them. This policy explains what
-        personal information we use and why. Contact us at{" "}
-        <a href={`mailto:${GENERAL_EMAIL}`}>{GENERAL_EMAIL}</a>.
+        My Hood Circle helps people discover local activities, offers and
+        community information. It also allows organisers and users to publish
+        content.
+      </p>
+      <p>
+        This Privacy Policy explains what personal information we collect, why we
+        use it, who we share it with and the choices available to you.
       </p>
 
       <section className="space-y-2">
-        <h2>What we collect</h2>
+        <h2>1. Who is responsible for your information?</h2>
+        <p>The data controller is:</p>
+        <p>Man Kit Kwok trading as My Hood Circle</p>
+        <p>
+          Business address:
+          <br />
+          61 Bridge Street, Kington, HR5 3DJ, United Kingdom
+        </p>
+        <p>
+          Email: <a href={`mailto:${GENERAL_EMAIL}`}>{GENERAL_EMAIL}</a>
+          <br />
+          Website:{" "}
+          <a href="https://www.myhoodcircle.com">https://www.myhoodcircle.com</a>
+        </p>
+      </section>
+
+      <section className="space-y-2">
+        <h2>2. Information we collect</h2>
+        <p>Depending on how you use the platform, we may collect:</p>
+        <h3 className={subheading}>Account information</h3>
         <ul>
-          <li>Account details: email address, a password hash if you set a password, display name and postal code if you add them.</li>
-          <li>If you sign in with Google: the email address and name Google shares with us. We do not receive your Google password.</li>
-          <li>Profile details you add: a short bio, language, and organiser information such as organisation name, type, contact email, phone, website and address.</li>
-          <li>What you post: activities, map pins, coupons, and messages you send through the site, including reports and co-organiser invites.</li>
-          <li>Saves and hides you choose, including hearts stored on this device and items you hide from your own lists.</li>
+          <li>Email address.</li>
+          <li>Password hash, if you create a password.</li>
+          <li>Display name.</li>
+          <li>Postal code, if provided.</li>
+          <li>Google account name and email address, if you choose Google sign-in.</li>
+        </ul>
+        <h3 className={subheading}>Profile and organiser information</h3>
+        <ul>
+          <li>Profile photograph or logo.</li>
+          <li>Short biography.</li>
+          <li>Language preferences.</li>
+          <li>Organisation name and type.</li>
+          <li>Organiser contact details, including email, telephone number, website and address where provided.</li>
+        </ul>
+        <h3 className={subheading}>Published content</h3>
+        <ul>
+          <li>Activities and event descriptions.</li>
+          <li>Dates, times, prices and locations.</li>
+          <li>Map pins and meeting points.</li>
+          <li>Coupons and offers.</li>
+          <li>Community stories.</li>
+          <li>Photographs and other uploaded material.</li>
+          <li>Messages, reports and co-organiser invitations.</li>
+        </ul>
+        <h3 className={subheading}>Platform activity</h3>
+        <ul>
+          <li>Saved or hidden items.</li>
+          <li>Organiser profile selections.</li>
+          <li>Information required to maintain your login session.</li>
+          <li>Technical information necessary to protect the platform and investigate misuse.</li>
         </ul>
       </section>
 
       <section className="space-y-2">
-        <h2>Who is responsible</h2>
+        <h2>3. How and why we use your information</h2>
         <p>
-          My Hood Circle is operated by Man Kit Kwok, who is the controller of
-          your personal information under UK data protection law. Postal
-          address: 61 Bridge Street, Kington, HR5 3DJ. Email: {GENERAL_EMAIL}.
+          We only use personal information where we have an appropriate legal basis
+          under UK data protection law.
         </p>
+        <div className="overflow-x-auto">
+          <table className="w-full border-collapse text-left text-sm">
+            <thead>
+              <tr>
+                <th className="border border-[#D7E4E5] bg-[#F0F7F7] px-3 py-2 font-semibold">Purpose</th>
+                <th className="border border-[#D7E4E5] bg-[#F0F7F7] px-3 py-2 font-semibold">Legal basis</th>
+              </tr>
+            </thead>
+            <tbody>
+              {[
+                ["Creating and managing accounts", "Contract"],
+                ["Signing in and account authentication", "Contract"],
+                ["Creating and displaying profiles and published content", "Contract"],
+                ["Sending account verification and requested service emails", "Contract"],
+                ["Processing reports and investigating misuse", "Legitimate interests"],
+                ["Maintaining website security and preventing abuse", "Legitimate interests"],
+                ["Keeping records required by law", "Legal obligation"],
+                ["Sending permitted business-to-business promotional emails", "Legitimate interests, where applicable"],
+              ].map(([purpose, basis]) => (
+                <tr key={purpose}>
+                  <td className="border border-[#D7E4E5] px-3 py-2 align-top">{purpose}</td>
+                  <td className="border border-[#D7E4E5] px-3 py-2 align-top">{basis}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p>
+          Where we rely on legitimate interests, we consider our interests alongside
+          your rights and expectations.
+        </p>
+        <p>You can object to processing based on legitimate interests.</p>
       </section>
 
       <section className="space-y-2">
-        <h2>Why we use it, and our legal basis</h2>
+        <h2>4. Public information</h2>
+        <p>Some information you publish may be visible to other website visitors, including:</p>
         <ul>
-          <li><strong>Account and profile details</strong> (email, password hash, name, postal code, bio, organiser details): to create your account, sign you in and run the service you asked for. Legal basis: contract.</li>
-          <li><strong>Google sign-in details</strong>, only if you choose it: to sign you in with the email and name Google shares. Legal basis: contract.</li>
-          <li><strong>Activities, pins, coupons and messages you post</strong>: to publish what you ask us to and deliver your messages, reports and co-organiser invites. Legal basis: contract.</li>
-          <li><strong>Service emails</strong> you trigger, such as sign-in codes, verification links, co-organiser invites and the yearly organiser check: to run the account. Legal basis: contract, and legitimate interests in keeping organiser listings accurate.</li>
-          <li><strong>Outreach emails</strong> to organisations we think may want to list activities, which carry a one-click unsubscribe: legal basis is legitimate interests in telling local organisers about the service. We stop as soon as you unsubscribe.</li>
-          <li><strong>Reports, hides and abuse checks</strong>: to look into harmful or misleading posts and keep the site reliable and safe. Legal basis: legitimate interests.</li>
-          <li><strong>Place search</strong>: the text you type is sent to OpenStreetMap to suggest addresses when our own database has no match. Legal basis: contract, because you asked for the search.</li>
-          <li><strong>Strictly necessary cookies</strong> (sign-in and Google sign-in check): to keep you signed in and make Google sign-in safe. These need no consent. We do not use advertising or analytics cookies, so there is no consent request. If that changes we will ask first and rely on your consent.</li>
-          <li><strong>Legal requests</strong>: we may use or share information where the law requires it. Legal basis: legal obligation.</li>
+          <li>Activity and event details.</li>
+          <li>Public organiser names and profiles.</li>
+          <li>Business and organisation information.</li>
+          <li>Coupons and community stories.</li>
         </ul>
-        <p>We do not sell personal information.</p>
+        <p>
+          Please avoid publishing personal or confidential information that you do
+          not want to be publicly available.
+        </p>
+        <p>
+          Where available, you can choose whether certain organiser contact details
+          are displayed publicly.
+        </p>
       </section>
 
       <section className="space-y-2">
-        <h2>Who else handles it</h2>
-        <p>
-          Anything you publish, such as an activity, coupon or organiser name, is
-          visible to people using the site. Contact details stay hidden when you
-          choose that option. These companies process information for us or
-          receive it when you use a feature:
-        </p>
+        <h2>5. Emails and communications</h2>
+        <p>We send service-related emails when necessary, including:</p>
         <ul>
-          <li><strong>[Hosting provider, to be confirmed]</strong>: hosts the website and the database that stores accounts and posts. It acts as our processor.</li>
-          <li><strong>Resend</strong> (Resend, Inc.): sends service and outreach emails and tells us about bounces and complaints. It receives the recipient email address and message content. It acts as our processor.</li>
-          <li><strong>Google</strong>, only if you choose Google sign-in: authenticates you and shares your email address and name with us. Google acts as its own controller under its privacy policy.</li>
-          <li><strong>OpenStreetMap</strong> (OpenStreetMap Foundation): provides map tiles and, through Nominatim, the place suggestions when you search for an address. Your browser and our server contact it, so it sees your IP address and the search text. It acts as its own controller.</li>
-          <li><strong>Google Maps</strong>: only when you open directions. Your browser leaves this site and Google handles the request under its own terms.</li>
+          <li>Sign-in and verification messages.</li>
+          <li>Co-organiser invitations.</li>
+          <li>Account-related notifications.</li>
+          <li>Organiser profile verification or renewal messages.</li>
         </ul>
+        <p>We may also contact relevant organisations about listing local activities on My Hood Circle.</p>
         <p>
-          Some of these companies may process information outside the UK. Where
-          they do, we rely on legal safeguards for international transfers, such as
-          the UK’s approved transfer mechanisms or standard contractual clauses.
+          Business-to-business promotional emails are sent only where permitted by
+          applicable electronic marketing and data protection laws.
         </p>
+        <p>We identify ourselves in these communications and provide a way to opt out.</p>
+        <p>
+          We do not send unsolicited marketing emails to individual subscribers,
+          including sole traders and certain partnerships, unless the required consent
+          or another lawful exception applies.
+        </p>
+        <p>You can unsubscribe from promotional communications at any time.</p>
       </section>
 
       <section className="space-y-2">
-        <h2>How long we keep it</h2>
+        <h2>6. Cookies and device storage</h2>
+        <p>
+          We use essential cookies and certain browser storage technologies to
+          operate website features.
+        </p>
+        <p>These may include:</p>
         <ul>
-          <li><strong>Account and profile details</strong>: until you delete your account. Deleting it removes your account, profile, logo or avatar, posts, coupons, saves and reports from the live site straight away. Copies in routine database backups are overwritten on the host’s normal backup cycle.</li>
-          <li><strong>Activities, pins, coupons and organiser profiles</strong>: until you delete them or your account.</li>
-          <li><strong>Sign-in and verification codes</strong>: a code expires after 15 minutes and is stored only as a hash.</li>
-          <li><strong>Sign-in cookie</strong>: up to 30 days. The short Google sign-in cookie lasts about 10 minutes and is deleted when sign-in finishes. See the <Link href="/cookies">cookies</Link>.</li>
-          <li><strong>Reports and messages</strong>: reports you make are removed with your account. Reports about a post are removed when that post or its owner’s account is deleted.</li>
-          <li><strong>Email delivery records and unsubscribe choices</strong>: kept while needed to stop further email to an address that unsubscribed, bounced or complained.</li>
-          <li><strong>Place suggestions saved from OpenStreetMap</strong>: kept so the same place is not looked up twice. These are public place data, not personal data about you.</li>
-          <li><strong>Legal and safety records</strong>: if we need them to deal with a complaint, dispute or legal claim, we keep the relevant information until the matter is resolved and the legal time limit has passed.</li>
+          <li>Keeping you signed in.</li>
+          <li>Supporting Google sign-in.</li>
+          <li>Remembering saved items.</li>
+          <li>Remembering your last selected organiser profile.</li>
         </ul>
-      </section>
-
-      <section className="space-y-2">
-        <h2>Your choices</h2>
+        <p>We do not use personal information stored on your device for advertising purposes.</p>
         <p>
-          You can update your profile on Account, hide contact details on an
-          organiser profile, and delete your account there. You can ask us for
-          a copy of your information, ask us to correct it, or object to how we
-          use it, by emailing{" "}
-          <a href={`mailto:${GENERAL_EMAIL}`}>{GENERAL_EMAIL}</a>. You can also
-          complain to the Information Commissioner’s Office in the UK.
+          Please see our <Link href="/cookies">Cookies Policy</Link> for further
+          information.
         </p>
       </section>
 
       <section className="space-y-2">
-        <h2>Children</h2>
+        <h2>7. Third-party services</h2>
+        <p>We use third-party services to operate and maintain My Hood Circle.</p>
+        <p>These may include:</p>
+        <h3 className={subheading}>Website hosting and database providers</h3>
         <p>
-          My Hood Circle is for adults who post neighbourhood activities. We do
-          not knowingly create accounts for children under 13. If you believe a
-          child has given us personal information, email us and we will delete it.
+          Our hosting and database infrastructure providers store and process account
+          information, profiles and published content on our behalf.
+        </p>
+        <h3 className={subheading}>Resend</h3>
+        <p>
+          Used to deliver service and permitted promotional emails and provide email
+          delivery information, such as bounces and complaints.
+        </p>
+        <h3 className={subheading}>Google</h3>
+        <p>
+          If you choose Google sign-in, Google authenticates your account and shares
+          the information needed for sign-in.
+        </p>
+        <h3 className={subheading}>OpenStreetMap</h3>
+        <p>
+          Used to display maps and provide address suggestions when you search for
+          locations. Your browser or our server may send the relevant search request
+          and technical information, including IP address.
+        </p>
+        <h3 className={subheading}>Google Maps</h3>
+        <p>
+          If you choose to open directions, your browser may connect to Google Maps.
+          Google processes information under its own privacy terms.
+        </p>
+        <p>
+          Third-party services may process information under their own privacy
+          policies and contractual arrangements.
+        </p>
+        <p>We do not sell your personal information.</p>
+      </section>
+
+      <section className="space-y-2">
+        <h2>8. International data transfers</h2>
+        <p>Some service providers may process personal information outside the United Kingdom.</p>
+        <p>
+          Where a transfer is restricted under UK data protection law, we will ensure
+          an appropriate legal transfer mechanism is in place, such as UK adequacy
+          regulations or approved contractual safeguards.
         </p>
       </section>
 
       <section className="space-y-2">
-        <h2>Changes</h2>
+        <h2>9. How long we keep information</h2>
         <p>
-          If this policy changes, we will update the date at the top. The{" "}
-          <Link href="/terms">terms</Link> explain the rules for using the site.
+          We keep personal information only for as long as reasonably necessary for
+          the purposes described in this policy.
+        </p>
+        <p>In general:</p>
+        <h3 className={subheading}>Account information</h3>
+        <p>
+          Retained while your account remains active. When you delete your account,
+          we remove the associated information from the live platform, subject to
+          information we are legally required or permitted to retain.
+        </p>
+        <h3 className={subheading}>Published activities and coupons</h3>
+        <p>
+          Retained until you delete the content or your account, subject to necessary
+          legal and safety records.
+        </p>
+        <h3 className={subheading}>Verification information</h3>
+        <p>
+          Temporary verification codes expire after their stated validity period.
+          Stored verification codes are protected using hashing where applicable.
+        </p>
+        <h3 className={subheading}>Reports and messages</h3>
+        <p>
+          Retained while needed to investigate reports, maintain platform safety or
+          resolve disputes.
+        </p>
+        <h3 className={subheading}>Email delivery and unsubscribe records</h3>
+        <p>
+          May be retained as necessary to respect unsubscribe requests, investigate
+          delivery issues and prevent further unwanted communications.
+        </p>
+        <h3 className={subheading}>Backups</h3>
+        <p>
+          Information in routine system backups may remain until those backups are
+          overwritten in accordance with the applicable backup retention cycle.
+        </p>
+        <h3 className={subheading}>Legal and safety records</h3>
+        <p>
+          Relevant information may be retained for as long as necessary to comply
+          with legal obligations, investigate disputes or establish, exercise or
+          defend legal claims.
+        </p>
+      </section>
+
+      <section className="space-y-2">
+        <h2>10. Your data protection rights</h2>
+        <p>Depending on the circumstances, you may have the right to:</p>
+        <ul>
+          <li>Request access to your personal information.</li>
+          <li>Ask us to correct inaccurate information.</li>
+          <li>Request deletion of your information.</li>
+          <li>Request restriction of processing.</li>
+          <li>Object to processing based on legitimate interests.</li>
+          <li>Request data portability where the legal conditions apply.</li>
+          <li>Withdraw consent where processing is based on consent.</li>
+        </ul>
+        <p>To exercise your rights, email:</p>
+        <p>
+          <a href={`mailto:${GENERAL_EMAIL}`}>{GENERAL_EMAIL}</a>
+        </p>
+        <p>We may need to verify your identity before responding.</p>
+        <p>We normally respond within one month, subject to any lawful extension.</p>
+      </section>
+
+      <section className="space-y-2">
+        <h2>11. Complaints</h2>
+        <p>
+          If you are unhappy with how we handle your personal information, please
+          contact us first so we can try to resolve your concerns.
+        </p>
+        <p>You also have the right to complain to the Information Commissioner’s Office (ICO).</p>
+        <p>
+          Website:{" "}
+          <a href="https://ico.org.uk/make-a-complaint/">https://ico.org.uk/make-a-complaint/</a>
+        </p>
+      </section>
+
+      <section className="space-y-2">
+        <h2>12. Children’s information</h2>
+        <p>My Hood Circle is intended for people who create accounts and publish neighbourhood activities.</p>
+        <p>We do not knowingly create accounts for children under 13.</p>
+        <p>
+          Activities listed on the platform may be intended for children, but the
+          responsibility for organising and supervising those activities remains with
+          the organiser and relevant adults.
+        </p>
+        <p>
+          If you believe a child under 13 has provided personal information through an
+          account, please contact us so we can investigate and take appropriate action.
+        </p>
+      </section>
+
+      <section className="space-y-2">
+        <h2>13. Changes to this policy</h2>
+        <p>
+          We may update this Privacy Policy when our services, technology or legal
+          requirements change.
+        </p>
+        <p>The latest version will always be available on this page, together with its updated date.</p>
+      </section>
+
+      <section className="space-y-2">
+        <h2>14. Contact</h2>
+        <p>For privacy questions or requests concerning your personal information:</p>
+        <p>
+          Man Kit Kwok trading as My Hood Circle
+          <br />
+          61 Bridge Street, Kington, HR5 3DJ, United Kingdom
+          <br />
+          <a href={`mailto:${GENERAL_EMAIL}`}>{GENERAL_EMAIL}</a>
         </p>
       </section>
     </LegalDocument>
