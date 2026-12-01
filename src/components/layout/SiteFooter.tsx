@@ -8,15 +8,20 @@ export function SiteFooter() {
       className="relative border-t border-[#E3EEEE] bg-white/70"
     >
       <div className="mx-auto flex w-full max-w-6xl flex-col gap-3 px-4 py-6 text-xs text-[#4A5C5D] sm:px-6">
-        <p className="font-semibold text-[#14383A]">
-          We would love to hear from you via{" "}
-          <a
-            href={`mailto:${GENERAL_EMAIL}`}
-            className="text-[#167C80] hover:underline"
-          >
-            {GENERAL_EMAIL}
-          </a>
-        </p>
+        <div className="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
+          <p className="font-semibold text-[#14383A]">
+            My Hood Circle would love to hear from you via{" "}
+            <a
+              href={`mailto:${GENERAL_EMAIL}`}
+              className="text-[#167C80] hover:underline"
+            >
+              {GENERAL_EMAIL}
+            </a>
+          </p>
+          <p className="shrink-0 text-right text-[11px] leading-4 text-[#8A9798] sm:pt-0.5">
+            61 Bridge Street, Kington, HR5 3DJ
+          </p>
+        </div>
         <ul className="flex flex-wrap gap-x-5 gap-y-1">
           {CONTACT_ADDRESSES.map((c) => (
             <li key={c.id}>
@@ -41,15 +46,6 @@ export function SiteFooter() {
             Cookies
           </Link>
         </nav>
-        <p className="text-center text-[11px] leading-4 text-[#8A9798]">
-          My Hood Circle
-          <br />
-          61 Bridge Street, Kington, HR5 3DJ
-          <br />
-          <a href={`mailto:${GENERAL_EMAIL}`} className="text-[#8A9798] hover:underline">
-            {GENERAL_EMAIL}
-          </a>
-        </p>
       </div>
     </footer>
   );
