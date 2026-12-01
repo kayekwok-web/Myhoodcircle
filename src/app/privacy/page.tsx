@@ -83,7 +83,7 @@ export default function PrivacyPage() {
           <li><strong>Account and profile details</strong>: until you delete your account. Deleting it removes your account, profile, logo or avatar, posts, coupons, saves and reports from the live site straight away. Copies in routine database backups are overwritten on the host’s normal backup cycle.</li>
           <li><strong>Activities, pins, coupons and organiser profiles</strong>: until you delete them or your account.</li>
           <li><strong>Sign-in and verification codes</strong>: a code expires after 15 minutes and is stored only as a hash.</li>
-          <li><strong>Sign-in cookie</strong>: up to 30 days. The short Google sign-in cookie lasts about 10 minutes and is deleted when sign-in finishes. See the <Link href="/cookies">cookie policy</Link>.</li>
+          <li><strong>Sign-in cookie</strong>: up to 30 days. The short Google sign-in cookie lasts about 10 minutes and is deleted when sign-in finishes. See the <Link href="/cookies">cookies</Link>.</li>
           <li><strong>Reports and messages</strong>: reports you make are removed with your account. Reports about a post are removed when that post or its owner’s account is deleted.</li>
           <li><strong>Email delivery records and unsubscribe choices</strong>: kept while needed to stop further email to an address that unsubscribed, bounced or complained.</li>
           <li><strong>Place suggestions saved from OpenStreetMap</strong>: kept so the same place is not looked up twice. These are public place data, not personal data about you.</li>

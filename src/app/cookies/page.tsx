@@ -4,13 +4,13 @@ import { LegalDocument } from "@/components/legal/LegalDocument";
 import { GENERAL_EMAIL } from "@/lib/contact";
 
 export const metadata: Metadata = {
-  title: "Cookie policy",
+  title: "Cookies",
   description: "The cookies and on-device storage My Hood Circle uses.",
 };
 
 export default function CookiesPage() {
   return (
-    <LegalDocument title="Cookie policy" updated="1 December 2026">
+    <LegalDocument title="Cookies" updated="1 December 2026">
       <p>
         My Hood Circle uses only essential cookies. They keep you signed in and
         make Google sign-in safe. We do not use
