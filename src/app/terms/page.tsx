@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 
 export default function TermsPage() {
   return (
-    <LegalDocument title="Terms" updated="30 November 2026">
+    <LegalDocument title="Terms" updated="1 December 2026">
       <p>
         These terms apply when you browse or post on My Hood Circle. By creating
         an account, signing in, or posting, you agree to them and to the{" "}

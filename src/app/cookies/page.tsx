@@ -10,12 +10,13 @@ export const metadata: Metadata = {
 
 export default function CookiesPage() {
   return (
-    <LegalDocument title="Cookie notice" updated="30 November 2026">
+    <LegalDocument title="Cookie notice" updated="1 December 2026">
       <p>
         My Hood Circle uses only essential cookies. They keep you signed in and
-        make Google sign-in safe. We do not use advertising cookies or
-        analytics cookies, so we do not ask you to opt in before the site loads.
-        Questions: <a href={`mailto:${GENERAL_EMAIL}`}>{GENERAL_EMAIL}</a>.
+        make Google sign-in safe. We do not use
+        advertising cookies or analytics cookies, so we do not ask you to opt in
+        before the site loads. Questions:{" "}
+        <a href={`mailto:${GENERAL_EMAIL}`}>{GENERAL_EMAIL}</a>.
       </p>
 
       <section className="space-y-2">

@@ -10,11 +10,11 @@ export const metadata: Metadata = {
 
 export default function PrivacyPage() {
   return (
-    <LegalDocument title="Privacy notice" updated="30 November 2026">
+    <LegalDocument title="Privacy notice" updated="1 December 2026">
       <p>
-        My Hood Circle (“we”) runs this website so neighbours can find activities,
-        coupons and local stories, and so organisers can post them. This notice
-        explains what personal information we use and why. Contact us at{" "}
+        My Hood Circle helps neighbours find activities, coupons and local
+        stories, and lets organisers post them. This notice explains what
+        personal information we use and why. Contact us at{" "}
         <a href={`mailto:${GENERAL_EMAIL}`}>{GENERAL_EMAIL}</a>.
       </p>
 

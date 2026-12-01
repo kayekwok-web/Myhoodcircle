@@ -22,6 +22,9 @@ export function LegalDocument({
         <div className="space-y-5 text-sm leading-6 text-[#14383A] [&_h2]:font-[family-name:var(--font-display)] [&_h2]:text-xl [&_h2]:font-bold [&_h2]:text-[#14383A] [&_a]:font-semibold [&_a]:text-[#167C80] [&_a]:underline [&_ul]:list-disc [&_ul]:space-y-1 [&_ul]:pl-5">
           {children}
         </div>
+        <p className="pt-10 text-right text-[11px] font-normal leading-4 text-[#9AA8A9]">
+          Man Kit Kwok
+        </p>
       </article>
     </AppShell>
   );
