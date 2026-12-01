@@ -3,12 +3,12 @@
  * - Network-first for navigations so activity/coupon listings stay fresh
  * - Never offline-serves stale discovery pages as if they were live data
  */
-const SHELL_CACHE = "mhc-shell-v1";
+const SHELL_CACHE = "mhc-shell-v2";
 const SHELL_URLS = [
   "/manifest.webmanifest",
-  "/icons/icon-192.png",
-  "/icons/icon-512.png",
-  "/icons/apple-touch-icon.png",
+  "/icons/icon-192.png?v=2",
+  "/icons/icon-512.png?v=2",
+  "/icons/apple-touch-icon.png?v=2",
   "/brand/logo.svg",
 ];
 
