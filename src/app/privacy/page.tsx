@@ -258,9 +258,8 @@ export default function PrivacyPage() {
       <section className="space-y-1">
         <h2>14. Contact</h2>
         <p>
-          For privacy questions or requests concerning your personal information, contact
-          Man Kit Kwok trading as My Hood Circle, 61 Bridge Street, Kington, HR5 3DJ,
-          United Kingdom, <a href={`mailto:${GENERAL_EMAIL}`}>{GENERAL_EMAIL}</a>.
+          For privacy questions or requests concerning your personal information, email{" "}
+          <a href={`mailto:${GENERAL_EMAIL}`}>{GENERAL_EMAIL}</a>.
         </p>
       </section>
     </LegalDocument>
