@@ -282,10 +282,6 @@ export default function AccountPage() {
             onSubmit={(e) => void onSubmit(e)}
             className="space-y-4"
           >
-            <p className="rounded-xl bg-[#E8F4F4] px-3 py-2 text-sm text-[#14383A]">
-              Google sign-in uses the email Google has verified. Password
-              sign-in still uses the email on your Cursor account.
-            </p>
             <div className="space-y-2">
               <Label htmlFor="password">Password</Label>
               <Input
