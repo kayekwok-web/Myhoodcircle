@@ -35,15 +35,18 @@ export function SiteFooter() {
             Cookie notice
           </Link>
         </nav>
-        <p>
-          Anything else? Say hello at{" "}
-          <a
-            href={`mailto:${GENERAL_EMAIL}`}
-            className="font-semibold text-[#167C80] hover:underline"
-          >
-            {GENERAL_EMAIL}
-          </a>
-          .
+        <p className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+          <span>
+            Anything else? Say hello at{" "}
+            <a
+              href={`mailto:${GENERAL_EMAIL}`}
+              className="font-semibold text-[#167C80] hover:underline"
+            >
+              {GENERAL_EMAIL}
+            </a>
+            .
+          </span>
+          <span className="text-[11px] font-normal text-[#9AA8A9]">Man Kit Kwok</span>
         </p>
       </div>
     </footer>
