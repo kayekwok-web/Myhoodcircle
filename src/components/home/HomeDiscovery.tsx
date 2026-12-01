@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { ActivityCard } from "@/components/activity/ActivityCard";
-import { LocalBuzzCard } from "@/components/buzz/LocalBuzzCard";
 import { CouponCard } from "@/components/coupon/CouponCard";
 import { FilterScreen } from "@/components/filters/FilterScreen";
 import { PeekCarousel } from "@/components/home/PeekCarousel";
@@ -13,7 +12,6 @@ import { InstallGuide } from "@/components/pwa/InstallGuide";
 import { activities as seedActivities, coupons } from "@/lib/data";
 import { createDefaultFilters, filterActivities } from "@/lib/filters";
 import { selectHomeActivities } from "@/lib/home-selection";
-import { localBuzzPosts, sortLocalBuzzNearest } from "@/lib/local-buzz";
 import { isActivityHidden, isCouponHidden } from "@/lib/hides";
 import type { Activity, Coupon } from "@/lib/types";
 import { useHiddenKeys } from "@/store/hides";
@@ -177,14 +175,7 @@ export function HomeDiscovery({
         {mode === "home" && <InstallGuide />}
       </section>
 
-      <div
-        className={
-          mode === "home"
-            ? "grid gap-8 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start"
-            : "contents"
-        }
-      >
-        <div className="flex min-w-0 flex-col gap-8">
+      <div className="flex min-w-0 flex-col gap-8">
           {/* Row 1 — Activities */}
           <section aria-live="polite" className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -374,33 +365,6 @@ export function HomeDiscovery({
               )}
             </section>
           )}
-        </div>
-
-        {mode === "home" && (
-          <aside className="space-y-3 lg:sticky lg:top-20">
-            <div>
-              <h2 className="font-[family-name:var(--font-display)] text-xl font-bold text-[#14383A]">
-                Local Buzz
-              </h2>
-              <p className="text-xs text-[#6B7C7D]">
-                Good news stories near you
-              </p>
-            </div>
-            <div className="space-y-3">
-              {sortLocalBuzzNearest(localBuzzPosts, filters.where)
-                .slice(0, 3)
-                .map((post) => (
-                  <LocalBuzzCard key={post.id} post={post} />
-                ))}
-            </div>
-            <Link
-              href="/local-buzz"
-              className="inline-flex min-h-11 items-center rounded-full border border-[#167C80] px-4 text-sm font-semibold text-[#167C80] hover:bg-[#E8F4F4]"
-            >
-              See all
-            </Link>
-          </aside>
-        )}
       </div>
 
       <FilterScreen
