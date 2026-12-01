@@ -23,12 +23,13 @@ export function SiteFooter() {
         </nav>
         <div className="h-4" aria-hidden />
         <p className={muted}>My Hood Circle</p>
-        <p className={muted}>61 Bridge Street, Kington, HR5 3DJ</p>
+        <div className="h-4" aria-hidden />
         <p className={muted}>
           <a href={`mailto:${GENERAL_EMAIL}`} className="text-[#8A9798] hover:underline">
             {GENERAL_EMAIL}
           </a>
         </p>
+        <p className={muted}>61 Bridge Street, Kington, HR5 3DJ</p>
       </div>
     </footer>
   );
