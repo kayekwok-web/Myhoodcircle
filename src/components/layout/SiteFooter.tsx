@@ -30,15 +30,15 @@ export function SiteFooter() {
             </li>
           ))}
         </ul>
-        <nav aria-label="Legal" className="flex flex-wrap gap-x-5 gap-y-1">
-          <Link href="/terms" className="inline-flex min-h-10 items-center font-semibold text-[#167C80] hover:underline">
+        <nav aria-label="Legal" className="flex flex-wrap items-center justify-center gap-x-5 gap-y-1">
+          <Link href="/terms" className="inline-flex min-h-10 items-center font-normal text-[#6B7C7D] hover:underline">
             Terms
           </Link>
-          <Link href="/privacy" className="inline-flex min-h-10 items-center font-semibold text-[#167C80] hover:underline">
+          <Link href="/privacy" className="inline-flex min-h-10 items-center font-normal text-[#6B7C7D] hover:underline">
             Privacy
           </Link>
-          <Link href="/cookies" className="inline-flex min-h-10 items-center font-semibold text-[#167C80] hover:underline">
-            Cookie notice
+          <Link href="/cookies" className="inline-flex min-h-10 items-center font-normal text-[#6B7C7D] hover:underline">
+            Cookies
           </Link>
         </nav>
       </div>
