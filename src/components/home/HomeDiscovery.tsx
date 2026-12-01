@@ -19,6 +19,9 @@ import { filterCoupons, useCouponFilters } from "@/store/coupon-filters";
 import { useDiscoveryFilters } from "@/store/discovery-filters";
 import { useUiState } from "@/store/ui-state";
 
+/** Set to true to show the Add to Home Screen guide on the homepage again. */
+const SHOW_INSTALL_GUIDE = false;
+
 const HOME_ACTIVITY_PREVIEW = 4;
 const HOME_COUPON_PREVIEW = 4;
 
@@ -172,7 +175,7 @@ export function HomeDiscovery({
         <h1 className="font-[family-name:var(--font-display)] text-[1.85rem] font-bold leading-tight tracking-tight text-[#14383A] sm:text-[2.25rem]">
           {title}
         </h1>
-        {mode === "home" && <InstallGuide />}
+        {mode === "home" && SHOW_INSTALL_GUIDE && <InstallGuide />}
       </section>
 
       <div className="flex min-w-0 flex-col gap-8">
