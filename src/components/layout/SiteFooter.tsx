@@ -42,7 +42,7 @@ export function SiteFooter() {
           </Link>
         </nav>
         <p className="text-center text-[11px] leading-4 text-[#8A9798]">
-          Man Kit Kwok
+          Myhood Circle
           <br />
           61 Bridge Street, Kington, HR5 3DJ
           <br />
