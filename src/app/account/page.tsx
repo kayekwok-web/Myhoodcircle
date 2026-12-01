@@ -284,6 +284,9 @@ export default function AccountPage() {
             onSubmit={(e) => void onSubmit(e)}
             className="space-y-4"
           >
+            <p className="text-xs leading-5 text-[#5A6A6B]">
+              Google sign-in uses the email Google has verified. Password sign-in uses the email you enter below.
+            </p>
             <div className="space-y-2">
               <Label htmlFor="email">Email</Label>
               <Input
