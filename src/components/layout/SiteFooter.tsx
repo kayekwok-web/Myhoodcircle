@@ -9,7 +9,13 @@ export function SiteFooter() {
     >
       <div className="mx-auto flex w-full max-w-6xl flex-col gap-3 px-4 py-6 text-sm text-[#4A5C5D] sm:px-6">
         <p className="font-semibold text-[#14383A]">
-          We would love to hear from you.
+          We would love to hear from you via{" "}
+          <a
+            href={`mailto:${GENERAL_EMAIL}`}
+            className="text-[#167C80] hover:underline"
+          >
+            {GENERAL_EMAIL}
+          </a>
         </p>
         <ul className="flex flex-wrap gap-x-5 gap-y-1">
           {CONTACT_ADDRESSES.map((c) => (
@@ -35,16 +41,6 @@ export function SiteFooter() {
             Cookie notice
           </Link>
         </nav>
-        <p>
-          Anything else? Say hello at{" "}
-          <a
-            href={`mailto:${GENERAL_EMAIL}`}
-            className="font-semibold text-[#167C80] hover:underline"
-          >
-            {GENERAL_EMAIL}
-          </a>
-          .
-        </p>
       </div>
     </footer>
   );
