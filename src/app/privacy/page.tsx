@@ -23,7 +23,7 @@ export default function PrivacyPage() {
         <p>
           The data controller is Man Kit Kwok trading as My Hood Circle. Business
           address: 61 Bridge Street, Kington, HR5 3DJ, United Kingdom. Email:{" "}
-          <a href={`mailto:${GENERAL_EMAIL}`}>{GENERAL_EMAIL}</a>.
+          {GENERAL_EMAIL}.
         </p>
       </section>
 
