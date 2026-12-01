@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
 import { authenticateUser, setSessionCookie } from "@/lib/auth";
-import { requireCursorPerson } from "@/lib/cursor-viewer";
 import {
   emailRateKey,
   isRateLimited,
@@ -18,26 +17,11 @@ export async function POST(request: Request) {
       );
     }
 
-    const cursor = await requireCursorPerson(request);
-    if (!cursor.ok) {
-      return NextResponse.json({ error: cursor.error }, { status: 403 });
-    }
-
     const body = (await request.json()) as {
       email?: string;
       password?: string;
     };
-    // Bind login to the Cursor-verified mailbox only.
-    const email = cursor.person.email;
-    if (body.email?.trim() && body.email.trim().toLowerCase() !== email) {
-      return NextResponse.json(
-        {
-          error:
-            "Account email must match the email on your signed-in Cursor account.",
-        },
-        { status: 403 },
-      );
-    }
+    const email = (body.email ?? "").trim().toLowerCase();
 
     if (isRateLimited(emailRateKey("login", email), 8, 60_000)) {
       return NextResponse.json(
@@ -46,7 +30,11 @@ export async function POST(request: Request) {
       );
     }
 
-    const user = await authenticateUser(email, body.password ?? "");
+    if (!email || !body.password) {
+      return NextResponse.json({ error: GENERIC_AUTH_ERROR }, { status: 401 });
+    }
+
+    const user = await authenticateUser(email, body.password);
     if (!user) {
       return NextResponse.json({ error: GENERIC_AUTH_ERROR }, { status: 401 });
     }

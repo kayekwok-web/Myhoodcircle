@@ -31,6 +31,7 @@ type AuthResponse = {
 };
 
 export default function AccountPage() {
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [postcode, setPostcode] = useState("");
@@ -75,7 +76,7 @@ export default function AccountPage() {
       const loginRes = await fetch("/api/auth/login", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ password }),
+        body: JSON.stringify({ email, password }),
       });
       const loginData = (await loginRes.json()) as AuthResponse;
       if (loginRes.ok && loginData.user) {
@@ -90,6 +91,7 @@ export default function AccountPage() {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
+          email,
           password,
           displayName,
           postcode: postcode || undefined,
@@ -283,6 +285,18 @@ export default function AccountPage() {
             className="space-y-4"
           >
             <div className="space-y-2">
+              <Label htmlFor="email">Email</Label>
+              <Input
+                id="email"
+                type="email"
+                autoComplete="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className="h-11 rounded-xl"
+              />
+            </div>
+            <div className="space-y-2">
               <Label htmlFor="password">Password</Label>
               <Input
                 id="password"
@@ -306,12 +320,11 @@ export default function AccountPage() {
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="postcode">Postal code (optional)</Label>
+              <Label htmlFor="postcode">Postcode (optional)</Label>
               <Input
                 id="postcode"
                 value={postcode}
                 onChange={(e) => setPostcode(e.target.value)}
-                placeholder="e.g. NR18 0PH"
                 className="h-11 rounded-xl"
               />
             </div>

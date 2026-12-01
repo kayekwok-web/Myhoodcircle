@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server";
-import { createUser, setSessionCookie } from "@/lib/auth";
-import { requireCursorPerson } from "@/lib/cursor-viewer";
+import {
+  MAX_PASSWORD_BYTES,
+  MIN_PASSWORD_LENGTH,
+  createUser,
+  setSessionCookie,
+} from "@/lib/auth";
 import {
   emailRateKey,
   isRateLimited,
@@ -9,6 +13,8 @@ import {
 
 const GENERIC_AUTH_ERROR = "Email or password is incorrect.";
 const GENERIC_CREATE_ERROR = "Could not create account.";
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const MAX_EMAIL_LENGTH = 254;
 
 export async function POST(request: Request) {
   try {
@@ -19,19 +25,13 @@ export async function POST(request: Request) {
       );
     }
 
-    const cursor = await requireCursorPerson(request);
-    if (!cursor.ok) {
-      return NextResponse.json({ error: cursor.error }, { status: 403 });
-    }
-
     const body = (await request.json()) as {
+      email?: string;
       password?: string;
       displayName?: string;
       postcode?: string;
     };
-
-    // Ignore client-supplied email — ownership is the Cursor-verified address only.
-    const email = cursor.person.email;
+    const email = (body.email ?? "").trim().toLowerCase();
     const password = body.password ?? "";
 
     if (isRateLimited(emailRateKey("register", email), 5, 60_000)) {
@@ -41,15 +41,27 @@ export async function POST(request: Request) {
       );
     }
 
-    if (!password) {
+    if (!email || !password) {
       return NextResponse.json(
-        { error: "Password is required." },
+        { error: "Email and password are required." },
         { status: 400 },
       );
     }
-    if (password.length < 8) {
+    if (email.length > MAX_EMAIL_LENGTH || !EMAIL_PATTERN.test(email)) {
       return NextResponse.json(
-        { error: "Password must be at least 8 characters." },
+        { error: "Enter a valid email address." },
+        { status: 400 },
+      );
+    }
+    if (password.length < MIN_PASSWORD_LENGTH) {
+      return NextResponse.json(
+        { error: `Password must be at least ${MIN_PASSWORD_LENGTH} characters.` },
+        { status: 400 },
+      );
+    }
+    if (Buffer.byteLength(password, "utf8") > MAX_PASSWORD_BYTES) {
+      return NextResponse.json(
+        { error: "Password is too long." },
         { status: 400 },
       );
     }
@@ -58,7 +70,7 @@ export async function POST(request: Request) {
       const user = await createUser({
         email,
         password,
-        displayName: body.displayName || cursor.person.name || undefined,
+        displayName: body.displayName,
         postcode: body.postcode,
       });
       await setSessionCookie(user);
