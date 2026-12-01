@@ -9,7 +9,7 @@ export function SiteFooter() {
       data-testid="site-footer"
       className="relative border-t border-[#E3EEEE] bg-white/70"
     >
-      <div className="mx-auto flex w-full max-w-6xl flex-col items-center px-4 pt-4 pb-6 text-center sm:px-6">
+      <div className="mx-auto flex w-full max-w-6xl flex-col items-center px-4 pt-2 pb-6 text-center sm:px-6">
         <nav aria-label="Legal" className="flex flex-wrap items-center justify-center gap-x-5 gap-y-1">
           <Link href="/terms" className={`font-normal hover:underline ${muted}`}>
             Terms
