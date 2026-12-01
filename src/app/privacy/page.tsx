@@ -34,7 +34,7 @@ export default function PrivacyPage() {
         <p>
           My Hood Circle is operated by Man Kit Kwok, who is the controller of
           your personal information under UK data protection law. Postal
-          address: [Operator’s registered address]. Email:{" "}
+          address: 61 Bridge Street, Kington, HR5 3DJ. Email:{" "}
           <a href={`mailto:${GENERAL_EMAIL}`}>{GENERAL_EMAIL}</a>.
         </p>
       </section>
