@@ -119,9 +119,6 @@ export default function PrivacyPage() {
           <Link href="/terms">terms</Link> explain the rules for using the site.
         </p>
       </section>
-      <p className="pt-10 text-right text-[9px] font-normal leading-3 text-[#C9D3D4]">
-        My Hood Circle is operated by Man Kit Kwok
-      </p>
     </LegalDocument>
   );
 }
