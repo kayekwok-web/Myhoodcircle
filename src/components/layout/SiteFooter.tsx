@@ -7,7 +7,7 @@ export function SiteFooter() {
       data-testid="site-footer"
       className="relative border-t border-[#E3EEEE] bg-white/70"
     >
-      <div className="mx-auto flex w-full max-w-6xl flex-col gap-3 px-4 py-6 text-sm text-[#4A5C5D] sm:px-6">
+      <div className="mx-auto flex w-full max-w-6xl flex-col gap-3 px-4 py-6 text-xs text-[#4A5C5D] sm:px-6">
         <p className="font-semibold text-[#14383A]">
           We would love to hear from you via{" "}
           <a
@@ -41,6 +41,15 @@ export function SiteFooter() {
             Cookies
           </Link>
         </nav>
+        <p className="text-center text-[11px] leading-4 text-[#8A9798]">
+          Man Kit Kwok
+          <br />
+          61 Bridge Street, Kington, HR5 3DJ
+          <br />
+          <a href="mailto:office@myhoodcircle.com" className="text-[#8A9798] hover:underline">
+            office@myhoodcircle.com
+          </a>
+        </p>
       </div>
     </footer>
   );
