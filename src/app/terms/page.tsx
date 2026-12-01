@@ -92,6 +92,9 @@ export default function TermsPage() {
           you that choice.
         </p>
       </section>
+      <p className="pt-8 text-right text-[11px] font-normal leading-4 text-[#9AA8A9]">
+        Operated by Man Kit Kwok, sole trader.
+      </p>
     </LegalDocument>
   );
 }
