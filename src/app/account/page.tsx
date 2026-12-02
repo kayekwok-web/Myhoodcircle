@@ -1,13 +1,13 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { AppShell } from "@/components/layout/AppShell";
 import { DeleteAccountSection } from "@/components/account/DeleteAccountSection";
 import { NotificationsSection } from "@/components/account/NotificationsSection";
 import { OrganiserProfilesSection } from "@/components/account/OrganiserProfilesSection";
 import { SavedPinsSection } from "@/components/account/SavedPinsSection";
-import { ProfileSection } from "@/components/account/ProfileSection";
 import { HiddenList } from "@/components/hide/HiddenList";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -30,7 +30,10 @@ type AuthResponse = {
   message?: string;
 };
 
+const AFTER_LOGIN_PATH = "/activities/new";
+
 export default function AccountPage() {
+  const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [displayName, setDisplayName] = useState("");
@@ -80,10 +83,9 @@ export default function AccountPage() {
       });
       const loginData = (await loginRes.json()) as AuthResponse;
       if (loginRes.ok && loginData.user) {
-        setUser(loginData.user);
         void useHides.getState().load();
-        setMessage("Signed in.");
         setPassword("");
+        router.push(AFTER_LOGIN_PATH);
         return;
       }
 
@@ -99,10 +101,9 @@ export default function AccountPage() {
       });
       const registerData = (await registerRes.json()) as AuthResponse;
       if (registerRes.ok && registerData.user) {
-        setUser(registerData.user);
         void useHides.getState().load();
-        setMessage(registerData.message ?? "Account created.");
         setPassword("");
+        router.push(AFTER_LOGIN_PATH);
         return;
       }
 
@@ -169,27 +170,6 @@ export default function AccountPage() {
           <p className="text-sm text-[#5A6A6B]">Loading account…</p>
         ) : user ? (
           <div className="space-y-4">
-            <ProfileSection />
-
-            <NotificationsSection />
-
-            <OrganiserProfilesSection />
-
-            <SavedPinsSection />
-
-            <section
-              aria-label="Hidden"
-              className="space-y-3 rounded-2xl border border-[#E3EEEE] bg-white p-4"
-            >
-              <div>
-                <h2 className="font-semibold text-[#14383A]">Hidden</h2>
-                <p className="text-xs text-[#5A6A6B]">
-                  Things you&rsquo;ve hidden. Only you can see this list.
-                </p>
-              </div>
-              <HiddenList />
-            </section>
-
             <section
               aria-label="Email"
               className="space-y-1 rounded-2xl border border-[#E3EEEE] bg-white p-4"
@@ -248,6 +228,25 @@ export default function AccountPage() {
                   {passwordBusy ? "Saving…" : "Change password"}
                 </Button>
               </form>
+            </section>
+
+            <NotificationsSection />
+
+            <OrganiserProfilesSection />
+
+            <SavedPinsSection />
+
+            <section
+              aria-label="Hidden"
+              className="space-y-3 rounded-2xl border border-[#E3EEEE] bg-white p-4"
+            >
+              <div>
+                <h2 className="font-semibold text-[#14383A]">Hidden</h2>
+                <p className="text-xs text-[#5A6A6B]">
+                  Things you&rsquo;ve hidden. Only you can see this list.
+                </p>
+              </div>
+              <HiddenList />
             </section>
 
             {message && (

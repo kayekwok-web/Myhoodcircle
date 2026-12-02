@@ -49,7 +49,7 @@ export async function GET(request: Request) {
     if (!account) return fail(request, "unverified");
     const user = await signInGoogleAccount(account);
     await setSessionCookie(user);
-    return NextResponse.redirect(new URL("/account", request.url));
+    return NextResponse.redirect(new URL("/activities/new", request.url));
   } catch {
     return fail(request, "failed");
   }
