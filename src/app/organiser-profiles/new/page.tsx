@@ -55,7 +55,7 @@ export default function NewOrganiserProfilePage() {
             <AddOrganiserProfileForm
               onSuccess={(profile) => {
                 rememberPostingAs(profile.id);
-                router.push(RETURN_PATH);
+                router.push("/");
               }}
               onCancel={() => router.push(RETURN_PATH)}
             />
