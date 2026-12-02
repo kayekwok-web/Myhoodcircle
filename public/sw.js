@@ -3,7 +3,7 @@
  * - Network-first for navigations so activity/coupon listings stay fresh
  * - Never offline-serves stale discovery pages as if they were live data
  */
-const SHELL_CACHE = "mhc-shell-v2";
+const SHELL_CACHE = "mhc-shell-v3";
 const SHELL_URLS = [
   "/manifest.webmanifest",
   "/icons/icon-192.png?v=2",
