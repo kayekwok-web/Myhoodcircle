@@ -1,8 +1,7 @@
 "use client";
 
 import { Plus } from "lucide-react";
-import { useState } from "react";
-import { AddOrganiserProfileDialog } from "@/components/organiser/AddOrganiserProfileDialog";
+import Link from "next/link";
 import { Label } from "@/components/ui/label";
 import {
   MAX_CUSTOM_PROFILES,
@@ -40,14 +39,13 @@ export function PostingAsSelect({
   profiles,
   selectedId,
   onSelect,
-  onCreated,
+  onCreated: _onCreated,
 }: {
   profiles: OrganiserProfile[];
   selectedId: string;
   onSelect: (id: string) => void;
   onCreated: (profile: OrganiserProfile) => void;
 }) {
-  const [adding, setAdding] = useState(false);
   const usable = profiles.filter((p) => p.status === "active");
   const ordered = [...usable.filter((p) => p.isDefault), ...usable.filter((p) => !p.isDefault)];
   const atLimit = profiles.filter((p) => !p.isDefault).length >= MAX_CUSTOM_PROFILES;
@@ -76,24 +74,27 @@ export function PostingAsSelect({
           ))}
         </select>
         <span title={atLimit ? PROFILE_LIMIT_MESSAGE : undefined}>
-          <button
-            type="button"
-            disabled={atLimit}
-            aria-disabled={atLimit}
-            title={atLimit ? PROFILE_LIMIT_MESSAGE : undefined}
-            onClick={() => setAdding(true)}
-            className="inline-flex min-h-11 items-center gap-1 rounded-xl border border-dashed border-[#167C80] px-3 text-sm font-medium text-[#167C80] hover:bg-[#E8F4F4] disabled:cursor-not-allowed disabled:border-[#D7E4E5] disabled:text-[#8A9A9B] disabled:hover:bg-transparent"
-          >
-            <Plus className="size-4" /> Add organiser profile
-          </button>
+          {atLimit ? (
+            <button
+              type="button"
+              disabled
+              aria-disabled
+              title={PROFILE_LIMIT_MESSAGE}
+              className="inline-flex min-h-11 cursor-not-allowed items-center gap-1 rounded-xl border border-dashed border-[#D7E4E5] px-3 text-sm font-medium text-[#8A9A9B]"
+            >
+              <Plus className="size-4" /> Add organiser profile
+            </button>
+          ) : (
+            <Link
+              href="/organiser-profiles/new"
+              className="inline-flex min-h-11 items-center gap-1 rounded-xl border border-dashed border-[#167C80] px-3 text-sm font-medium text-[#167C80] hover:bg-[#E8F4F4]"
+            >
+              <Plus className="size-4" /> Add organiser profile
+            </Link>
+          )}
         </span>
       </div>
       {atLimit && <p className="text-xs text-[#5A6A6B]">{PROFILE_LIMIT_MESSAGE}</p>}
-      <AddOrganiserProfileDialog
-        open={adding}
-        onOpenChange={setAdding}
-        onCreated={onCreated}
-      />
     </section>
   );
 }
